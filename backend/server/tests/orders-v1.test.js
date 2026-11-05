@@ -153,6 +153,51 @@ test('Baraan request uses exact nine checked RPC arguments; guest, Bank Transfer
   const inactive=await issuedInput(bank,input(),customerId);bank.db.profiles[0].status = 'Inactive'
   await assert.rejects(new OrdersV1Service(bank).create(inactive, customerId), { code: 'CUSTOMER_UNAVAILABLE' })
 })
+test('V1 submission and matching replay return only saved order-item descriptions', async () => {
+  const client = memoryClient(), body = await issuedInput(client), lineId = randomUUID(), reads = []
+  const rpc = client.rpc.bind(client), from = client.from.bind(client)
+  client.rpc = async (name, args) => {
+    const result = await rpc(name, args)
+    if (name === 'create_order_transaction_v1_checked' && result.data?.id) {
+      const row = client.db.order_items.find(item => item.order_id === result.data.id)
+      if (!row.id) Object.assign(row, { id: lineId, product_name: 'Baraan', size: '50 ml', unit_price: 2900, line_total: 2900 })
+      result.data.lines = [{ id: lineId, variantId, quantity: 1, unitPrice: 2900, lineTotal: 2900 }]
+    }
+    return result
+  }
+  client.from = table => {
+    const query = from(table)
+    if (table === 'order_items') {
+      const eq = query.eq.bind(query), inRows = query.in.bind(query)
+      query.eq = (column, value) => { reads.push([column, value]); return eq(column, value) }
+      query.in = (column, values) => { reads.push([column, values]); return inRows(column, values) }
+    }
+    return query
+  }
+  const service = new OrdersV1Service(client, { logger })
+  const first = await service.create(body)
+  assert.deepEqual(first.lines[0], { id: lineId, variantId, quantity: 1, unitPrice: 2900, lineTotal: 2900, name: 'Baraan', size: '50 ml' })
+  assert.deepEqual(reads, [['order_id', first.id], ['id', [lineId]]])
+  client.db.order_items.push({ id: randomUUID(), order_id: randomUUID(), variant_id: variantId, quantity: 1,
+    unit_price: 2900, line_total: 2900, product_name: 'Unrelated', size: '100 ml' })
+  const replay = await service.create(body)
+  assert.equal(replay.idempotent, true)
+  assert.deepEqual(replay.lines, first.lines)
+  assert.equal(client.db.orders.length, 1)
+  client.db.order_items[0].product_name = ''
+  const fallback = await service.create(body)
+  assert.equal(fallback.lines[0].name, undefined)
+  assert.equal(fallback.lines[0].size, undefined)
+  const originalFrom = client.from
+  client.from = table => table === 'order_items' ? { select() { throw new Error('Read unavailable') } } : originalFrom(table)
+  assert.equal((await service.create(body)).lines[0].name, undefined)
+  assert.equal((await new OrdersV1Service(client, { logger: { warn() { throw new Error('Logger unavailable') } } }).create(body)).lines[0].name, undefined)
+  client.from = originalFrom
+  const readCount = reads.length
+  client.rpc = async () => ({ error: { code: 'P0001', message: 'V2_IDEMPOTENCY_CONFLICT' } })
+  await assert.rejects(service.create(body), { code: 'IDEMPOTENCY_CONFLICT' })
+  assert.equal(reads.length, readCount, 'Rejected submissions must never read order snapshots')
+})
 test('strict schema rejects injection, invalid UUID, quantities, methods and aggregates', () => {
   for (const body of [input({ price: 1 }), input({ total: 1 }), input({ customerId }), input({ status: 'Paid' }), input({ shippingFee: 0 }),
     input({ items: [{ variantId, quantity: 1, unitPrice: 1 }] }), input({ contact: { ...input().contact, customerId } })]) {

@@ -55,8 +55,13 @@ before(async () => {
           function Harness() {
             const { refresh, isLoading, catalogError, products } = useStorefront();
             const navigate = useNavigate();
+            const [completedRefreshes, setCompletedRefreshes] = React.useState(0);
+            async function refreshFromButton() {
+              await refresh();
+              setCompletedRefreshes(count => count + 1);
+            }
             return h(React.Fragment, null,
-              h('button', { 'data-testid': 'refresh', disabled: isLoading, onClick: refresh }, 'Refresh catalog'),
+              h('button', { 'data-testid': 'refresh', 'data-refresh-completed': completedRefreshes, disabled: isLoading, onClick: refreshFromButton }, 'Refresh catalog'),
               h('output', { 'data-testid': 'catalog' }, isLoading ? 'loading' : catalogError ?? 'success:' + products.length),
               h('button', { onClick: () => navigate('/__phase2/product/royal-test') }, 'Change product'),
               h('button', { onClick: () => useCartStore.getState().openCart() }, 'Open test cart'),
@@ -149,6 +154,10 @@ export async function pageFixture(t, { admin = null, webLocks = true, checkout =
       const {subtotal,discount,shippingFee,total}=attempt.quote
       attempt.receipt=receiptFor(body,{subtotal,discount,shippingFee,total},false);
       if(attempt.quote.lines)attempt.receipt.lines=attempt.quote.lines.map(line=>({...structuredClone(line),id:randomUUID()}));
+      if (checkout.v1ReceiptLines && url.pathname.endsWith('/v1/public/orders')) {
+        delete attempt.receipt.contractVersion; delete attempt.receipt.snapshotVersion
+        attempt.receipt.lines = structuredClone(checkout.v1ReceiptLines)
+      }
       if(attempt.quote.pricingOutcome){
         attempt.receipt.pricingOutcome=structuredClone(attempt.quote.pricingOutcome)
         if(url.pathname.endsWith('/v1/public/orders')){
@@ -161,6 +170,7 @@ export async function pageFixture(t, { admin = null, webLocks = true, checkout =
     if (url.pathname.endsWith('/v1/auth/session')) return route.fulfill({ json: { data: admin?.session ?? { authenticated: false, csrfToken: 'fixture-csrf' } } })
     if (url.pathname.endsWith('/checkout/quote') && checkout) {
       const body = route.request().postDataJSON(); checkout.quotes ??= []; checkout.quotes.push(body)
+      checkout.quotePaths ??= []; checkout.quotePaths.push(url.pathname)
       if(checkout.invalidCoupon && body.couponCode)return route.fulfill({status:422,json:{error:{code:'INVALID_COUPON',message:'This coupon cannot be applied to your order.'}}})
       const lineList = body.lines ?? body.items ?? []
       const subtotal = lineList.reduce((sum, item) => sum + item.quantity * 2900, 0), shippingFee = checkout.shippingFee ?? 777

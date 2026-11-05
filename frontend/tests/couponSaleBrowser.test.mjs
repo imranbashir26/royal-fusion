@@ -13,10 +13,10 @@ for(const [kind,message]of [['applied','Coupon applied to regular prices.'],['sa
  const checkout=fixture(kind),{page,orders}=await pageFixture(t,{legacy:cart(),checkout});await page.goto(origin+'/checkout');await page.getByLabel('Coupon code',{exact:true}).fill('ROYAL10');await fill(page)
  await page.getByText(message,{exact:true}).waitFor();const prices=page.getByRole('list',{name:'Quoted item charges'});await prices.waitFor();assert.match(await prices.innerText(),kind==='applied'?/1,000.00/:/900.00/);assert.doesNotMatch(await page.locator('aside').innerText(),/Catalog estimate/)
  assert.equal(await page.getByText('Applied coupon: ROYAL10',{exact:true}).count(),kind==='applied'?1:0)
- await page.getByRole('checkbox',{name:/I confirm the quoted total/}).check();await page.getByRole('button',{name:'Place Order',exact:true}).click();await page.getByRole('heading',{name:/Thank you/}).waitFor()
- await page.getByRole('list',{name:'Frozen item charges'}).waitFor();await page.getByText(message,{exact:true}).waitFor();assert.equal(orders.length,1);assert(!('total'in orders[0]));assert(!('unitPrice'in orders[0].items[0]))
+ await page.getByRole('checkbox',{name:/I confirm the quoted total/}).check();await page.getByRole('button',{name:'Place Order',exact:true}).click();await page.getByRole('heading',{name:/thank you/i}).waitFor()
+ await page.getByRole('list',{name:'Items Ordered'}).waitFor();await page.getByText(message,{exact:true}).waitFor();assert.equal(orders.length,1);assert(!('total'in orders[0]));assert(!('unitPrice'in orders[0].items[0]))
  const stored=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('royal-fusion-checkout-intent-v1')).completion.receipt);assert.deepEqual(stored.lines.map(({id,...line})=>line),checkout.selectedLines);assert.equal(stored.total,checkout.amounts.total)
- await page.reload();await page.getByRole('list',{name:'Frozen item charges'}).waitFor();assert.equal(orders.length,1)
+ await page.reload();await page.getByRole('list',{name:'Items Ordered'}).waitFor();assert.equal(orders.length,1)
 })
 test('HTTP-fixture browser: changing/removing coupon requires new confirmation',{timeout:60000},async t=>{
  const checkout=fixture('applied'),{page}=await pageFixture(t,{legacy:cart(),checkout});await page.goto(origin+'/checkout');await page.getByLabel('Coupon code',{exact:true}).fill('ROYAL10');await fill(page);const box=page.getByRole('checkbox',{name:/I confirm the quoted total/});await box.check();assert(await box.isChecked())

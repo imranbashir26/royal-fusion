@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validPricingEvidence, moneyCents } from '../src/services/checkoutPricing.ts'
-import { isQuote, isOrderReceipt } from '../src/services/checkoutClient.ts'
+import { createCheckoutClient, isQuote, isOrderReceipt } from '../src/services/checkoutClient.ts'
+import { createCheckoutIntentStore } from '../src/store/checkoutIntentStore.ts'
 
 const V1 = 'b35b3be7-a7dd-4c70-9c14-d1a9394d4711'
 const V2 = '1f13a011-20fb-4c1d-930c-fe42a420ed5e'
@@ -269,4 +270,29 @@ test('Explicit null and undefined variantId behavior', () => {
   assert.equal(validPricingEvidence({ contractVersion: 2, subtotal: 750, lines: [{ id: ITEM1, kind: 'fixed_tester_pack', packId: PACK1, definitionRevision: '1', variantId: null, quantity: 1, unitPrice: 750, lineTotal: 750 }] }, true), true)
   // Fixed pack receipt: undefined variantId accepted
   assert.equal(validPricingEvidence({ contractVersion: 2, subtotal: 750, lines: [{ id: ITEM1, kind: 'fixed_tester_pack', packId: PACK1, definitionRevision: '1', quantity: 1, unitPrice: 750, lineTotal: 750 }] }, true), true)
+})
+
+test('saved V1 descriptions survive receipt validation and refresh; older and V2 receipts remain valid', async () => {
+  const token = '70000000-0000-4000-8000-000000000001'
+  const request = { items: [{ variantId: V1, quantity: 2 }],
+    contact: { name: 'Fictional Customer', email: 'customer@example.invalid', phone: '00000000000' },
+    shipping: { address: 'Fictional Address', city: 'Lahore', province: 'Punjab', notes: '' },
+    paymentMethod: 'Cash on Delivery', couponCode: '' }
+  const saved = { id: '80000000-0000-4000-8000-000000000001', idempotencyKey: token,
+    orderNumber: 'RF-20261002-1234ABCD', status: 'Pending', paymentStatus: 'Unpaid', paymentMethod: 'Cash on Delivery',
+    subtotal: 5800, discount: 0, shippingFee: 250, total: 6050, currency: 'PKR', idempotent: false,
+    lines: [{ id: ITEM1, variantId: V1, quantity: 2, unitPrice: 2900, lineTotal: 5800, name: 'Baraan', size: '50 ml' }] }
+  const client = createCheckoutClient(async url => Response.json(url.endsWith('/session')
+    ? { data: { csrfToken: '' } } : { data: saved }), '/api')
+  const response = await client.createOrder({ ...request, idempotencyKey: token })
+  assert.deepEqual(response.lines, saved.lines)
+  const rows = new Map(), disk = { getItem: key => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value) }
+  const store = createCheckoutIntentStore(disk, () => token, async () => 'consumed')
+  store.getState().freeze(request, [{ lineId: JSON.stringify(['45852db8-8b83-425e-8d1f-4112958ed505', V1]),
+    entryId: ITEM1, variantId: V1, quantity: 2 }])
+  await store.getState().complete(response)
+  assert.deepEqual(createCheckoutIntentStore(disk).getState().receipt.lines, saved.lines)
+  assert.equal(createCheckoutIntentStore(disk).getState().hydrationStatus, 'completed')
+  assert.equal(isOrderReceipt({ ...saved, lines: saved.lines.map(({ name, size, ...line }) => line) }), true)
+  assert.equal(isOrderReceipt({ ...saved, contractVersion: 2, lines: saved.lines.map(line => ({ ...line, kind: 'normal_variant' })) }), true)
 })

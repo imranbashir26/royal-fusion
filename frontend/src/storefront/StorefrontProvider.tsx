@@ -18,17 +18,21 @@ export function StorefrontProvider({ children, legacyBlogs = true }: { children:
   const [data, setData] = useState<StorefrontData>(fallbackStorefrontData)
   const [isLoading, setIsLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
+  const hasAcceptedCatalog = useRef(false)
 
   const controllerRef = useRef<ReturnType<typeof createCatalogRefreshController> | null>(null)
   const refresh = useCallback(() => controllerRef.current?.refresh() ?? Promise.resolve(), [])
 
   useEffect(() => {
     const controller = createCatalogRefreshController({
-      load: () => storefrontService.getStorefrontData({legacyBlogs}), busy: setIsLoading,
+      load: () => storefrontService.getStorefrontData({legacyBlogs}),
+      busy(value) { if (!hasAcceptedCatalog.current) setIsLoading(value) },
       accept(nextData) {
         // Reconciliation stays outside React's replayable state updater.
         useCartStore.getState().reconcile(nextData.products)
         setData(previous => applyCatalogRefresh(previous, nextData)); setCatalogError(null)
+        hasAcceptedCatalog.current = true
+        setIsLoading(false)
       },
       stale: () => setData(previous => staleCatalog(previous)),
       failed: error => setCatalogError(error instanceof Error ? error.message : 'Pricing needs refresh.'),
@@ -46,7 +50,7 @@ export function StorefrontProvider({ children, legacyBlogs = true }: { children:
       catalogError,
       refresh,
     }),
-    [data, isLoading, catalogError],
+    [data, isLoading, catalogError, refresh],
   )
 
   return <StorefrontContext.Provider value={value}>

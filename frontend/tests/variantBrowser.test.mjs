@@ -133,9 +133,20 @@ test('rendered two variants stay separate and quantity controls respect variant 
   assert.equal(await page.getByRole('button', { name: 'Add to Cart', exact: true }).first().isDisabled(), true)
 })
 
-async function refreshCatalog(page) {
-  await page.getByRole('button', { name: 'Refresh catalog', exact: true }).click()
-  await page.locator('[data-testid="refresh"]:enabled').waitFor()
+async function refreshCatalog(page, { variantStatus } = {}) {
+  const button = page.getByRole('button', { name: 'Refresh catalog', exact: true })
+  const previous = Number(await button.getAttribute('data-refresh-completed'))
+  const variantResponse = variantStatus === undefined ? null : page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.hostname === 'catalog.invalid' && url.pathname.endsWith('/product_variants')
+  })
+  await button.click()
+  const response = variantResponse ? await variantResponse : null
+  if (response) assert.equal(response.status(), variantStatus)
+  await page.waitForFunction(completed =>
+    Number(document.querySelector('[data-testid="refresh"]')?.getAttribute('data-refresh-completed')) > completed,
+  previous)
+  return response
 }
 
 test('real service/provider distinguishes populated, zero variants, zero products and failed refresh without cart writes', { timeout: 90000 }, async (t) => {
@@ -156,7 +167,9 @@ test('real service/provider distinguishes populated, zero variants, zero product
   })
   const before = await storedCart(page)
   catalog.variantError = true
-  await refreshCatalog(page)
+  const failedVariants = await refreshCatalog(page, { variantStatus: 500 })
+  assert.deepEqual(await failedVariants.json(), { message: 'Variant fixture failure' })
+  await page.waitForFunction(() => document.querySelector('[data-testid="catalog"]')?.textContent?.includes('Unable to load'))
   assert.match(await page.getByTestId('catalog').innerText(), /Unable to load/)
   assert.equal(await page.getByRole('button', { name: '50 ml', exact: true }).count(), 1)
   assert.deepEqual(await storedCart(page), before)
@@ -216,7 +229,9 @@ test('same-product refresh preserves variant/gallery/quantity, clamps stock, fal
   assert.match(await gallery.getAttribute('class'), /border-burgundy/)
   assert.match(await quantity(), /3/)
   catalog.variants = [variantRow, { ...hundred, stock_quantity: 2 }, otherVariant]
-  await refreshCatalog(page)
+  const reducedStock = await refreshCatalog(page, { variantStatus: 200 })
+  assert.equal((await reducedStock.json()).find(variant => variant.id === hundredId)?.stock_quantity, 2)
+  await plus.locator('..').getByText('2', { exact: true }).waitFor()
   assert.match(await quantity(), /2/)
   assert.equal(await plus.isDisabled(), true)
   catalog.variants = [variantRow, otherVariant]
@@ -246,7 +261,9 @@ test('unavailable canonical lines share unavailable amounts/removal in cart, dra
   await page.goto(`${origin}/__phase2/cart`)
   await page.getByRole('heading', { name: 'Baraan', exact: true }).waitFor()
   catalog.variants = [otherVariant] // Canonical variant hidden by a subsequent public read.
-  await refreshCatalog(page)
+  const unavailableVariants = await refreshCatalog(page, { variantStatus: 200 })
+  assert.equal((await unavailableVariants.json()).some(variant => variant.id === variantId), false)
+  await page.locator('main').getByText('Unavailable').first().waitFor()
   assert.match(await page.locator('main').innerText(), /Unavailable/)
   assert.doesNotMatch(await page.locator('main').innerText(), /2,900|5,800/)
   assert.equal(await page.getByRole('button', { name: 'Remove Baraan', exact: true }).count(), 1)

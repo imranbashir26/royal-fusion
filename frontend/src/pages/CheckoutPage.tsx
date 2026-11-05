@@ -25,7 +25,7 @@ export function CheckoutPage() {
   const navigate = useNavigate()
   const selectedLineIdSet = new Set(selectedLineIds)
   const selectedCartItems = items.filter((item) => selectedLineIdSet.has(item.lineId))
-  const { testerPacks, packsLoading, packsError, refreshPacks } = useCartTesterPacks(intent || recovery ? [] : selectedCartItems)
+  const { testerPacks, packsLoading, packsRefreshing, packsError, refreshPacks } = useCartTesterPacks(intent || recovery ? [] : selectedCartItems)
   const hasPacks = selectedCartItems.some(item => item.kind === 'fixed_tester_pack' || item.kind === 'configurable_tester_pack')
   const enrichedItems = selectedCartItems.map((item) => resolveCartItem(item, products, testerPacks))
   const usesV2 = hasPacks || selectedCartItems.some(item => products.find(product => product.id === item.productId)?.commerceKind === 'tester')
@@ -39,6 +39,7 @@ export function CheckoutPage() {
   const [acceptedQuote, setAcceptedQuote] = useState<string | null>(null)
   const [quoteNotice, setQuoteNotice] = useState('')
   const [quoteReload, setQuoteReload] = useState(0)
+  const [quoteClock, setQuoteClock] = useState(() => Date.now())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const inFlight = useRef(false)
   const requestLines = enrichedItems.map((item) => {
@@ -62,37 +63,61 @@ export function CheckoutPage() {
     email: form.email.trim().toLowerCase(),
     couponCode: couponCode.trim().toUpperCase(),
   })
-  const currentQuote = eligible && quote?.signature === signature ? quote.data : null
-  const acceptanceKey = quoteAcceptanceKey(signature, currentQuote, paymentMethod)
+  // A catalog refresh with unchanged availability and prices keeps the quote.
+  // A changed estimate or stock limit requires a new authoritative server quote.
+  const quoteKey = JSON.stringify([signature, enrichedItems.map(item => [
+    item.lineId, item.unitPrice, item.maxQuantity, item.eligible,
+    item.variant?.regularPrice, item.variant?.salePrice,
+  ])])
+  const quoteExpired = quote !== null && quoteClock - quote.at >= 120000
+  const currentQuote = eligible && !quoteExpired && quote?.signature === quoteKey ? quote.data : null
+  const acceptanceKey = quoteAcceptanceKey(quoteKey, currentQuote, paymentMethod)
   const confirmed = acceptanceKey !== null && acceptedQuote === acceptanceKey
   useEffect(() => { if (!eligible) { setQuote(null); setAcceptedQuote(null) } }, [eligible])
   useEffect(() => { setAcceptedQuote(null) }, [signature, paymentMethod, currentQuote?.quoteFingerprint])
+  useEffect(() => {
+    if (!quote) return
+    const updateClock = () => setQuoteClock(Date.now())
+    const timer = window.setTimeout(updateClock, Math.max(1, quote.at + 120000 - Date.now() + 1))
+    window.addEventListener('focus', updateClock)
+    document.addEventListener('visibilitychange', updateClock)
+    return () => { window.clearTimeout(timer); window.removeEventListener('focus', updateClock); document.removeEventListener('visibilitychange', updateClock) }
+  }, [quote])
   const configuredPaymentMethods = useMemo(() => payments
     .filter((payment) => payment.active !== false && (payment.name === 'Cash on Delivery' || payment.name === 'Bank Transfer'))
     .map((payment) => ({ label: payment.name as CheckoutPaymentMethod, icon: payment.name === 'Bank Transfer' ? Landmark : Wallet })), [payments])
   const activePaymentMethods = configuredPaymentMethods.filter((method) => !currentQuote || currentQuote.paymentMethods.includes(method.label))
-  const checkoutBlocked = !completionAvailable || !eligible || !currentQuote || !acceptanceKey || !currentQuote.orderingEnabled || !activePaymentMethods.some((method) => method.label === paymentMethod)
+  const checkoutBlocked = !completionAvailable || packsRefreshing || !eligible || !currentQuote || !acceptanceKey || !currentQuote.orderingEnabled || !activePaymentMethods.some((method) => method.label === paymentMethod)
 
   useEffect(() => {
     if (!activePaymentMethods.some((method) => method.label === paymentMethod) && activePaymentMethods[0]) setPaymentMethod(activePaymentMethods[0].label)
   }, [activePaymentMethods, paymentMethod])
   useEffect(() => {
-    if (!eligible || intent || form.city.trim().length < 2 || form.province.trim().length < 2) return
+    if (!eligible || intent || form.city.trim().length < 2 || form.province.trim().length < 2) {
+      setQuoteError('')
+      return
+    }
     let active = true, running = false
+    setQuoteError('')
     const load = async () => {
       if (running || !active) return
       running = true
       try {
         const data = await orderService.quote(JSON.parse(signature))
-        if (active) { setQuote({ signature, data, at: Date.now() }); setQuoteError('') }
+        if (active) { setQuote({ signature: quoteKey, data, at: Date.now() }); setQuoteError('') }
       } catch (error) {
-        if (active) { setQuote(null); setQuoteError(error instanceof Error ? error.message : 'Unable to calculate checkout amounts.') }
+        if (active) {
+          setQuote(null)
+          setQuoteError(error instanceof CheckoutClientError && error.code === 'CHECKOUT_UNAVAILABLE'
+            ? 'Checkout pricing is temporarily unavailable. Your cart has been saved. Please try again later.'
+            : error instanceof Error ? error.message : 'Unable to calculate checkout amounts.')
+        }
       } finally { running = false }
     }
     const timer = window.setTimeout(() => void load(), 350)
     const interval = window.setInterval(() => void load(), 60000)
     return () => { active = false; window.clearTimeout(timer); window.clearInterval(interval) }
-  }, [signature, eligible, intent, form.city, form.province, quoteReload])
+  }, [signature, quoteKey, eligible, intent, form.city, form.province, quoteReload])
 
   async function submitFrozen() {
     if (inFlight.current) return
@@ -122,7 +147,7 @@ export function CheckoutPage() {
     if (useCheckoutIntentStore.getState().intent) return submitFrozen()
     if (useCheckoutIntentStore.getState().recovery) { setOrderError('The saved attempt requires recovery before starting another order.'); return }
     if (!checkoutCompletionAvailable()) { setOrderError('Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.'); return }
-    if (checkoutBlocked || !confirmed || !quote || Date.now() - quote.at > 120000) { setOrderError('Review and confirm the current checkout total before ordering. Your cart has been saved.'); return }
+    if (checkoutBlocked || !confirmed || !quote || Date.now() - quote.at >= 120000) { setOrderError('Review and confirm the current checkout total before ordering. Your cart has been saved.'); return }
     const contact = { name: form.name.trim(), email: form.email.trim().toLowerCase(), phone: form.phone.trim() }
     const shipping = { address: form.address.trim(), city: form.city.trim(), province: form.province.trim(), notes: form.notes.trim() }
     if (contact.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) || contact.phone.length < 7 || shipping.address.length < 4) {
@@ -169,34 +194,41 @@ export function CheckoutPage() {
   if (isLoading) return <section className="container-lux py-16" role="status">Loading checkout catalog...</section>
   if (!items.length && !isLoading) return <Navigate replace to="/shop" />
   if (!selectedCartItems.length && !isLoading) return <section className="container-lux py-16"><h1 className="font-serif text-3xl">Select cart items to check out</h1><Link to="/cart">Return to cart</Link></section>
-  const amount = (field: 'subtotal' | 'discount' | 'shippingFee' | 'total') => currentQuote ? formatCheckoutCurrency(currentQuote[field]) : 'Waiting for quote'
+  const quoteStatus = currentQuote ? '' : isLoading || packsLoading ? 'Checking the current catalog and pack availability.'
+    : packsError ? 'Discovery pack availability could not be verified. Retry before ordering.'
+    : !eligible ? 'Resolve unavailable cart items before requesting a quote.'
+    : form.city.trim().length < 2 || form.province.trim().length < 2 ? 'Enter your city and province to request a delivery quote.'
+    : quoteError ? 'The checkout quote is unavailable. Check the error and retry.'
+    : quoteExpired ? 'The previous quote expired. Waiting for a fresh quote.'
+    : 'Calculating the current checkout quote...'
+  const amount = (field: 'subtotal' | 'discount' | 'shippingFee' | 'total') => currentQuote ? formatCheckoutCurrency(currentQuote[field]) : '—'
   return <>
     <PageHeader eyebrow="Checkout" title="Complete Your Royal Order" description="Review your selected fragrances and delivery details." />
     <section className="container-lux grid gap-8 py-12 md:py-16 lg:grid-cols-[1fr_380px]">
       <form className="space-y-6" onSubmit={handleSubmit}>
         <CheckoutPanel title="Contact Details">
-          <Field label="Full Name" value={form.name} minLength={2} maxLength={120} onChange={(name) => setForm((current) => ({ ...current, name }))} />
-          <Field label="Email" type="email" value={form.email} maxLength={254} onChange={(email) => setForm((current) => ({ ...current, email }))} />
-          <Field label="Phone" type="tel" value={form.phone} minLength={7} maxLength={40} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
+          <Field label="Full Name" value={form.name} minLength={2} maxLength={120} placeholder="Enter your full name" onChange={(name) => setForm((current) => ({ ...current, name }))} />
+          <Field label="Email" type="email" value={form.email} maxLength={254} placeholder="Enter your email address" onChange={(email) => setForm((current) => ({ ...current, email }))} />
+          <Field label="Phone" type="tel" value={form.phone} minLength={7} maxLength={40} placeholder="Enter your phone number" onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
         </CheckoutPanel>
         <CheckoutPanel title="Shipping Details">
-          <Field label="Address" value={form.address} minLength={4} maxLength={500} onChange={(address) => setForm((current) => ({ ...current, address }))} />
-          <Field label="City" value={form.city} minLength={2} maxLength={100} onChange={(city) => setForm((current) => ({ ...current, city }))} />
-          <Field label="Province / Region" value={form.province} minLength={2} maxLength={100} onChange={(province) => setForm((current) => ({ ...current, province }))} />
-          <Field label="Order Notes" value={form.notes} maxLength={1000} required={false} onChange={(notes) => setForm((current) => ({ ...current, notes }))} />
+          <Field label="Address" value={form.address} minLength={4} maxLength={500} placeholder="Enter your complete delivery address" onChange={(address) => setForm((current) => ({ ...current, address }))} />
+          <Field label="City" value={form.city} minLength={2} maxLength={100} placeholder="Enter your city" onChange={(city) => setForm((current) => ({ ...current, city }))} />
+          <Field label="Province / Region" value={form.province} minLength={2} maxLength={100} placeholder="Enter your province or region" onChange={(province) => setForm((current) => ({ ...current, province }))} />
+          <Field label="Order Notes" value={form.notes} maxLength={1000} required={false} placeholder="Any special instructions for your order? (Optional)" onChange={(notes) => setForm((current) => ({ ...current, notes }))} />
         </CheckoutPanel>
-        <CheckoutPanel title="Payment Method"><div className="grid gap-3 md:grid-cols-2">
-          {activePaymentMethods.map((method) => <button type="button" key={method.label} onClick={() => setPaymentMethod(method.label)} className={cn('rounded-lg border p-4 text-left', paymentMethod === method.label ? 'bg-burgundy text-ivory' : 'bg-marble text-brownroyal')}>
+        <CheckoutPanel title="Payment Method" required><div className="grid gap-3 md:grid-cols-2" role="group" aria-label="Payment Method (required)">
+          {activePaymentMethods.map((method) => <button type="button" key={method.label} aria-pressed={paymentMethod === method.label} onClick={() => setPaymentMethod(method.label)} className={cn('rounded-lg border p-4 text-left', paymentMethod === method.label ? 'bg-burgundy text-ivory' : 'bg-marble text-brownroyal')}>
             <method.icon className="mb-3 h-6 w-6" aria-hidden="true" /><span>{method.label}</span>
           </button>)}
         </div></CheckoutPanel>
         <CheckoutPanel title="Coupon">{couponCode && <button type="button" className="underline" onClick={()=>setCouponCode('')}>Remove coupon</button>}<Field label="Coupon code" value={couponCode} maxLength={40} required={false} onChange={(value) => setCouponCode(value.toUpperCase())} /></CheckoutPanel>
-        {checkoutBlocked && <p role="status">{!completionAvailable ? 'Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.' : currentQuote?.orderingEnabled === false ? 'Ordering is temporarily unavailable. Your cart has been saved.' : 'Complete your destination and resolve unavailable items to receive a checkout quote.'}</p>}
+        {checkoutBlocked && <p role="status">{!completionAvailable ? 'Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.' : packsRefreshing && !packsLoading ? 'Checking current discovery pack availability before ordering.' : currentQuote?.orderingEnabled === false ? 'Ordering is temporarily unavailable. Your cart has been saved.' : 'Complete your destination and resolve unavailable items to receive a checkout quote.'}</p>}
         {packsError && <p role="alert">{packsError} <button type="button" onClick={refreshPacks} className="underline">Retry pack availability</button></p>}
         {quoteError && <p role="alert" className="text-burgundy">{quoteError} <button type="button" className="underline" onClick={() => { refreshPacks(); setQuoteReload(value => value + 1) }}>Refresh checkout quote</button></p>}
         {quoteNotice && <p role="status" className="text-burgundy">{quoteNotice}</p>}
         {orderError && <p role="alert" className="text-burgundy">{orderError}</p>}
-        <label className="flex items-start gap-3"><input type="checkbox" checked={confirmed} disabled={checkoutBlocked || isSubmitting} onChange={event => setAcceptedQuote(event.target.checked ? acceptanceKey : null)} /><span>I confirm the quoted total of {currentQuote ? formatCheckoutCurrency(currentQuote.total) : 'the current checkout quote'}.</span></label>
+        <label className="flex items-start gap-3"><input type="checkbox" aria-required="true" checked={confirmed} disabled={checkoutBlocked || isSubmitting} onChange={event => setAcceptedQuote(event.target.checked ? acceptanceKey : null)} /><span>I confirm the quoted total of {currentQuote ? formatCheckoutCurrency(currentQuote.total) : 'the current checkout quote'}. <span className="text-red-600" aria-hidden="true">*</span></span></label>
         <p className="text-xs text-brownroyal/75 leading-relaxed">
           By placing your order, you agree to our{' '}
           <Link to="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-burgundy">Terms and Conditions</Link>
@@ -212,6 +244,7 @@ export function CheckoutPage() {
       </form>
       <aside className="h-fit rounded-lg border border-champagne/25 bg-ivory/90 p-6 lg:sticky lg:top-24">
         <h2 className="font-serif text-3xl text-burgundy">Order Summary</h2>
+        {quoteStatus && <p role="status" className="mt-3 text-sm text-brownroyal">{quoteStatus}</p>}
         <div className="mt-5 space-y-4">{enrichedItems.map((item) => <div className="border-b border-champagne/20 pb-3" key={item.lineId}>
           <p className="font-semibold">{item.product.name}</p><p>{item.size} x {item.quantity}</p>
           {item.kind === 'configurable_tester_pack' && item.selections && (
@@ -233,11 +266,11 @@ export function CheckoutPage() {
     </section>
   </>
 }
-function CheckoutPanel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="rounded-lg border border-champagne/25 bg-ivory p-6"><h2 className="mb-5 font-serif text-3xl text-burgundy">{title}</h2><div className="grid gap-4">{children}</div></section>
+function CheckoutPanel({ title, children, required = false }: { title: string; children: ReactNode; required?: boolean }) {
+  return <section className="rounded-lg border border-champagne/25 bg-ivory p-6"><h2 className="mb-5 font-serif text-3xl text-burgundy">{title}{required && <> <span className="text-red-600" aria-hidden="true">*</span></>}</h2><div className="grid gap-4">{children}</div></section>
 }
-function Field({ label, value, onChange, type = 'text', required = true, minLength, maxLength }: {
-  label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; minLength?: number; maxLength?: number
+function Field({ label, value, onChange, type = 'text', required = true, minLength, maxLength, placeholder }: {
+  label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; minLength?: number; maxLength?: number; placeholder?: string
 }) {
-  return <label><span className="mb-2 block font-bold">{label}</span><input className="h-12 w-full rounded-full border border-champagne/35 bg-marble px-4" value={value} type={type} required={required} minLength={minLength} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span className="mb-2 block font-bold">{label}{required && <> <span className="text-red-600" aria-hidden="true">*</span></>}</span><input className="h-12 w-full rounded-full border border-champagne/35 bg-marble px-4" aria-label={label} value={value} type={type} required={required} minLength={minLength} maxLength={maxLength} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
 }

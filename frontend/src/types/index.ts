@@ -291,7 +291,7 @@ export interface QuotedV2Line {
   position?: number
   components?: QuotedComponentV2[]
 }
-export interface FrozenOrderLine {id:string;variantId?:string|null;quantity:number;unitPrice:number;lineTotal:number;name?:string}
+export interface FrozenOrderLine {id:string;variantId?:string|null;quantity:number;unitPrice:number;lineTotal:number;name?:string;size?:string}
 export interface CheckoutQuoteResponse {
   contractVersion?: number
   lines?: (QuotedV1Line | QuotedV2Line | ({ variantId?: string; quantity: number; unitPrice: number; lineTotal: number; name?: string } & Record<string, unknown>))[]

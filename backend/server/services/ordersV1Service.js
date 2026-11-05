@@ -40,7 +40,35 @@ export class OrdersV1Service {
       }
       throw unavailable()
     }
-    return receipt(data, input)
+    const confirmed = receipt(data, input)
+    return this.#withSavedDescriptions(confirmed, scopedQuote)
+  }
+  async #withSavedDescriptions(confirmed, scopedQuote) {
+    if (!confirmed.lines?.length) return confirmed
+    try {
+      // The checked RPC has already authorized this submission or matching replay.
+      // Only its validated order ID may select the immutable order-item snapshots.
+      const { data, error } = await this.client.from('order_items')
+        .select('id,order_id,variant_id,product_name,size,quantity,unit_price,line_total')
+        .eq('order_id', confirmed.id).in('id', confirmed.lines.map(line => line.id))
+      if (error || !Array.isArray(data) || data.length !== confirmed.lines.length) throw new Error('SNAPSHOT_UNAVAILABLE')
+      const saved = new Map(data.map(row => [row.id, row]))
+      if (saved.size !== confirmed.lines.length) throw new Error('SNAPSHOT_MISMATCH')
+      const lines = confirmed.lines.map(line => {
+        const row = saved.get(line.id)
+        if (!row || row.order_id !== confirmed.id || row.variant_id !== line.variantId
+            || row.quantity !== line.quantity || cents(row.unit_price) !== cents(line.unitPrice)
+            || cents(row.line_total) !== cents(line.lineTotal)
+            || typeof row.product_name !== 'string' || !row.product_name.trim()) throw new Error('SNAPSHOT_MISMATCH')
+        return { ...line, name: row.product_name.trim(),
+          ...(typeof row.size === 'string' && row.size.trim() ? { size: row.size.trim() } : {}) }
+      })
+      return { ...confirmed, lines }
+    } catch {
+      // A post-commit presentation read cannot make a committed order uncertain.
+      try { scopedQuote.diagnostic('relational_read', 'order_items', 'SNAPSHOT_UNAVAILABLE') } catch { /* Keep the committed receipt available. */ }
+      return confirmed
+    }
   }
   async mapError(error, input, quoteService = this.quoteService) {
     if (error.code === 'P0001') {

@@ -16,6 +16,8 @@ import { CheckoutQuoteService } from '../services/checkoutQuoteService.js'
 import { OrdersV1Service } from '../services/ordersV1Service.js'
 import { testerFixture, savePack, productPatch } from './support/testerCatalogDatabase.js'
 import { fixedLine, configuredLine, requestV2, orderV2 } from './support/checkoutV2Database.js'
+import { checkedFixture } from './support/checkedV1Database.js'
+import { apply009 } from './support/scheduledSalesDatabase.js'
 
 const variantId = 'b35b3be7-a7dd-4c70-9c14-d1a9394d4711'
 const contact = { name: 'Fixture', email: 'fixture@example.invalid', phone: '00000000000' }
@@ -47,6 +49,51 @@ function transport(db) {
   } }
   return client
 }
+
+test('Attock Baraan checkout uses Release 010 prices and preserves COD and bank-transfer payment states', async t => {
+  // Reuse the guarded owned database and its existing development payment/shipping
+  // seeds. The 250 fee is a fixture value, never a Royal Fusion business rate.
+  const { db } = await checkedFixture(t)
+  await apply009(db)
+  await install(db, '010_coupon_sale_comparison.sql')
+  const client = transport(db), logger = { warn() {} }
+  const quotes = new CheckoutQuoteService(client, { logger })
+  const orders = new OrdersV1Service(client, { logger, quoteService: quotes })
+  const destination = { address: 'Fictional Attock address', city: 'Attock', province: 'Punjab' }
+  const catalog = (await db.query('select p.name,v.option_value from products p join product_variants v on v.product_id=p.id where v.id=$1', [variantId])).rows[0]
+  assert.equal(catalog.name.toLowerCase(), 'baraan')
+  assert.equal(catalog.option_value.replaceAll(' ', '').toLowerCase(), '50ml')
+  for (const [paymentMethod, paymentStatus, notes] of [
+    ['Cash on Delivery', 'Unpaid', ''],
+    ['Bank Transfer', 'Pending', '  Please call before delivery.  '],
+  ]) {
+    let passed = false
+    await t.test(paymentMethod, async () => {
+      const quote = await quotes.quote({ ...quotedInput(), shipping: { city: destination.city, province: destination.province } })
+      assert.deepEqual([quote.subtotal, quote.discount, quote.shippingFee, quote.total], [2900, 0, 250, 3150])
+      assert.deepEqual(quote.paymentMethods, ['Cash on Delivery', 'Bank Transfer'])
+      const input = { ...orderInput(quote), paymentMethod, shipping: { ...destination, notes } }
+      const stock = Number((await db.query('select stock_quantity from product_variants where id=$1', [variantId])).rows[0].stock_quantity)
+      const receipt = await orders.create(input)
+      assert.equal(receipt.total, quote.total)
+      assert.equal(receipt.paymentStatus, paymentStatus)
+      const stored = (await db.query('select shipping_city,shipping_province,order_notes,payment_method,payment_status from orders where id=$1', [receipt.id])).rows[0]
+      assert.deepEqual(stored, { shipping_city: 'Attock', shipping_province: 'Punjab', order_notes: notes.trim(), payment_method: paymentMethod, payment_status: paymentStatus })
+      const payments = (await db.query('select provider,status,amount::text from payments where order_id=$1', [receipt.id])).rows
+      assert.deepEqual(payments, [{ provider: paymentMethod, status: paymentStatus, amount: '3150.00' }])
+      assert.equal(Number((await db.query('select stock_quantity from product_variants where id=$1', [variantId])).rows[0].stock_quantity), stock - 1)
+      const movements = (await db.query("select quantity_delta,balance_after from inventory_movements where reference_id=$1 and reason='Order placed'", [receipt.id])).rows
+      assert.deepEqual(movements, [{ quantity_delta: -1, balance_after: stock - 1 }])
+      const before = await state014(db)
+      const replay = await orders.create(input)
+      assert.equal(replay.id, receipt.id)
+      assert.equal(replay.idempotent, true)
+      assert.deepEqual(await state014(db), before)
+      passed = true
+    })
+    if (!passed) throw Error('Critical Attock checkout verification failure: ' + paymentMethod)
+  }
+})
 
 test('Checked V1 issued-token application adapters against native PG17; stop on critical failure', async t => {
   const db = await nativeFixture(t)
