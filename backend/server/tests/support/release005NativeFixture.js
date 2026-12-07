@@ -11,6 +11,11 @@ import { applyTesterMigration } from './testerCatalogDatabase.js'
 import { shapeSQL } from './catalogManifest.js'
 import { post014Hash } from './post014DefaultAclHardening.js'
 let configuration,pg,prototype,legacyPrototype,roleSetup
+export function assertOwnedPostgresVersion(serverVersion,binaryVersion) {
+ const selected=/PostgreSQL\) (17\.\d+)(?=\s|$)/.exec(binaryVersion)?.[1]
+ assert(selected,'Owned runner must attest supported PostgreSQL 17 binaries')
+ assert.equal(serverVersion.split(/\s/)[0],selected,'Connected server must exactly match the owned runner binary version')
+}
 export async function connection(database='postgres') {
  if(!configuration){
   assert(process.env.RF_RELEASE005_NATIVE_CONFIG,'Use scripts/test-release005-native.mjs; these are native PG17 integration tests')

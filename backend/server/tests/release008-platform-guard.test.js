@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFile,writeFile} from 'node:fs/promises'
 import {createHash,createHmac,randomUUID} from 'node:crypto'
-import {nativeFixture,connection} from './support/release005NativeFixture.js'
+import {nativeFixture,connection,assertOwnedPostgresVersion} from './support/release005NativeFixture.js'
 import {apply005} from './support/post014DefaultAclHardening.js'
 import {shapeSQL} from './support/catalogManifest.js'
 import {clientV2,requestV2,normalLine,orderV2} from './support/checkoutV2Database.js'
@@ -28,8 +28,9 @@ const orderInput=(q,couponCode='')=>({idempotencyKey:q.idempotencyKey,items:quot
 test('Release 008-010 native security, privacy, recovery and exact migration chain',{timeout:540000},async t=>{
  const cleanups=[],db=await nativeFixture({after:fn=>cleanups.push(fn)}),clients=[]
  t.after(async()=>{for(const c of clients)await c.end();for(const fn of cleanups)await fn()})
+ const config=JSON.parse(await readFile(process.env.RF_RELEASE005_NATIVE_CONFIG,'utf8'))
  const version=(await db.query('show server_version')).rows[0].server_version
- assert.match(version,/^17\.11(?:\D|$)/)
+ assertOwnedPostgresVersion(version,config.version)
  const shape=async()=>(await db.query(shapeSQL)).rows[0].shape
  const apply=async sql=>{try{const result=await db.query(sql);assert.equal(result.at(-1).command,'COMMIT')}catch(e){await db.query('rollback');throw e}}
  const legacy=async name=>apply(await readFile(new URL('release-migrations/'+name,root),'utf8'))
@@ -44,7 +45,6 @@ test('Release 008-010 native security, privacy, recovery and exact migration cha
  assert.equal(await shape(),'6076eb77ec31ddf953f6207c193cbebe5afb4c2568592676d19da736e8460fcb')
  const refresh=process.env.RF_REFRESH_RELEASE008_MANIFESTS==='true'
  const measured={postgresql:version,predecessor007:await shape(),post:{},transitions:[],passed:0,successorsProductionApplied:false}
- const config=JSON.parse(await readFile(process.env.RF_RELEASE005_NATIVE_CONFIG,'utf8'))
  const checkpoint=new URL('chain-checkpoint.json','file:///'+config.cluster.replace(/\/pgdata$/,'')+'/')
  const record=async()=>writeFile(checkpoint,JSON.stringify(measured,null,2)+'\n')
  const expected=refresh?null:JSON.parse(await readFile(artifact,'utf8'))

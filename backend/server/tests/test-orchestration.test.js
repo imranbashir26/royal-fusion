@@ -4,10 +4,17 @@ import {verifySelection,prerequisites,runChild,runDedicatedGroup,runUnitGroup} f
 import {tapTotals,nativeGroups,dedicatedGroups,unitFiles,legacyAcceptanceFiles} from '../scripts/backend-test-selection.mjs'
 import {portableClaimEvidence,productionClaimEvidence,lf,lineStyle} from './support/guestClaim016ProductionEvidence.js'
 import {createHash} from 'node:crypto'
+import {assertOwnedPostgresVersion} from './support/release005NativeFixture.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {runOwnedNativeCommand,OwnedCommandError} from '../scripts/owned-native-command.mjs'
+test('native version attestation accepts matching PG17 patches and rejects wrong binaries or servers',()=>{
+ for(const patch of ['17.11','17.12'])assert.doesNotThrow(()=>assertOwnedPostgresVersion(patch+' (fixture distro)', 'postgres (PostgreSQL) '+patch))
+ for(const [server,binary]of [['17.11','postgres (PostgreSQL) 17.12'],['17.12','postgres (PostgreSQL) 17.11'],
+  ['18.1','postgres (PostgreSQL) 18.1'],['17.12','postgres (PostgreSQL) 18.1'],['17.12','unverified']])
+  assert.throws(()=>assertOwnedPostgresVersion(server,binary))
+})
 test('required selection is exhaustive and unique; retirement and checked API are mandatory',()=>{
  assert.equal(verifySelection().length,76)
  assert.equal(unitFiles.length,50)

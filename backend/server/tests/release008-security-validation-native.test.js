@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {createHash, createHmac, randomUUID} from 'node:crypto'
-import {nativeFixture, connection} from './support/release005NativeFixture.js'
+import {nativeFixture, connection, assertOwnedPostgresVersion} from './support/release005NativeFixture.js'
 import {apply005} from './support/post014DefaultAclHardening.js'
 import {shapeSQL} from './support/catalogManifest.js'
 import {state014} from './support/fulfillmentV2Database.js'
@@ -91,9 +91,9 @@ test('Release 008 security validation on owned native PostgreSQL 17; stop on fir
   }
   assert.fail('No actual concurrent PostgreSQL lock wait observed')
  }
- await scenario('native 17.11 exact post-007 predecessor with bounded platform profiles',async()=>{
+ await scenario('owned PostgreSQL 17 exact post-007 predecessor with bounded platform profiles',async()=>{
   evidence.version=(await db.query('show server_version')).rows[0].server_version
-  assert.match(evidence.version,/^17\.11(?:\D|$)/)
+  assertOwnedPostgresVersion(evidence.version,config.version)
   await apply005(db);await apply(await load('006_standard_variant_availability.sql'));await apply(await load('007_checked_v1_checkout.sql'))
   assert.equal(await shape(),predecessor)
   await db.query(`create role dashboard_user createrole nosuperuser nobypassrls nologin inherit createdb replication;

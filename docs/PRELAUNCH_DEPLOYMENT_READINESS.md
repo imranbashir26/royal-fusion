@@ -419,3 +419,33 @@ dependency, migration, hosting, environment or release-control changes. The Owne
 reviewed Belmo settings remain unsaved until the coordinated deployment window.
 Policy publication, delivery cutover and actual edge/backend artifact verification
 remain separate deployment actions; no additional policy content approval is needed.
+
+### Linux CI PostgreSQL patch follow-up
+
+Commit `6427afe` completed the full local inventory above. GitHub run #22 passed
+all 50 backend unit files but its first native scenario rejected the PGDG-provided
+PostgreSQL **17.12** because two historical fixtures hardcoded **17.11**. This was
+an outdated fixture patch expectation, not a failed schema/security assertion.
+
+The two fixtures now require the connected server's exact major/patch to match
+the owned runner's binary attestation, and still require PostgreSQL 17. Unit
+fixtures accept matching 17.11/17.12 and reject mismatches, unsupported majors and
+unverified binaries. All predecessor/postdecessor fingerprints, permission,
+ownership, transaction and containment assertions remain unchanged. The workflow
+continues installing supported PostgreSQL 17 from PGDG; no dependency or package
+pin is changed to conceal the failure.
+
+Focused local follow-up: **126/126 checks passed** (20 orchestration/version, 84
+release-security, 22 platform-chain), zero skips/cancellations. An initial repeat
+of the unchanged Windows lifecycle fixture missed its child-readiness deadline;
+the complete 20-check rerun passed with the same deadlines. The actual local
+database is 17.11; 17.12 matching/rejection is covered with isolated version
+fixtures and must also pass on GitHub's actual 17.12 runtime. The unaffected
+complete local acceptance evidence is retained without another full rerun.
+
+GitHub run #22's complete `frontend-verification` job passed in 20m 37s, including
+all 74 files, lint, TypeScript and build. No further frontend correction is needed.
+
+The exact follow-up commit must pass both mandatory GitHub jobs before merge
+readiness. No release control, application logic, migration, dependency, hosting
+setting or intentional exclusion changes in this follow-up.
