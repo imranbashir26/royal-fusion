@@ -14,6 +14,7 @@ const suffix=process.platform==='win32'?'.exe':''
 const root=fileURLToPath(new URL('../../..',import.meta.url))
 const output=fs.mkdtempSync(path.join(os.tmpdir(),'rf-settings014-disposable-'))
 const cluster=path.join(output,'pgdata'),marker=randomUUID()
+const socketDir=process.platform==='win32'?null:path.join(output,'pgsocket')
 const environment=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^PG|SUPABASE|DATABASE_URL/i.test(k)))
 const run=(name,argv)=>{
   // Windows server children can retain captured pipe handles after pg_ctl exits.
@@ -31,11 +32,15 @@ let started=false,result
 try {
   run('initdb',['-D',cluster,'-U','postgres','--auth=trust','--encoding=UTF8','--locale=C'])
   fs.writeFileSync(path.join(cluster,'settings014-owned-marker'),marker)
+  if(socketDir){
+    if(!/^\/[A-Za-z0-9_./-]+$/.test(socketDir)||Buffer.byteLength(socketDir+'/.s.PGSQL.'+port)>=100)throw Error('Unsafe disposable socket path')
+    fs.mkdirSync(socketDir,{mode:0o700});fs.chmodSync(socketDir,0o700)
+  }
   started=true
-  run('pg_ctl',['start','-D',cluster,'-l',path.join(output,'postgres.log'),'-o',`-h 127.0.0.1 -p ${port}`,'-w','-t','20'])
+  run('pg_ctl',['start','-D',cluster,'-l',path.join(output,'postgres.log'),'-o',`-h 127.0.0.1 -p ${port}${socketDir?' -k '+socketDir:''}`,'-w','-t','20'])
   const configFile=path.join(output,'fixture.json')
   fs.writeFileSync(configFile,JSON.stringify({cluster,marker,port,version}))
-  result=spawnSync(process.execPath,['--test','--test-concurrency=1','backend/server/tests/settings014-disposable.test.js'],{
+  result=spawnSync(process.execPath,['--test','--test-reporter=tap','--test-concurrency=1','backend/server/tests/settings014-disposable.test.js'],{
     cwd:root,env:{...environment,RF_SETTINGS014_FIXTURE_INPUT:configFile},windowsHide:true,
     encoding:'utf8',timeout:180000,maxBuffer:8e6})
   const log=(result.stdout??'')+(result.stderr??'')

@@ -5,8 +5,29 @@ import path from 'node:path'
 
 export const lf=text=>text.replaceAll('\r\n','\n')
 export const lineStyle=(text,style)=>style==='CRLF'?lf(text).replaceAll('\n','\r\n'):lf(text)
+// Portable CI needs only code, never the private PRE inventory/recovery export.
+// Retain exact code-fixture and archived-migration hashes. The individual
+// predecessor body hashes are also checked before any fixture can be restored.
+export async function portableClaimEvidence(file=new URL('../fixtures/guest-claims016-code.json',import.meta.url)) {
+ const text=lf(await readFile(file,'utf8'))
+ assert.equal(createHash('sha256').update(text).digest('hex'),'b873f1a15d9b0fbd915c372798d4cbe14c4e95502f606ae9ffd4cf324afd5b82','Reviewed code-only fixture changed')
+ const evidence=JSON.parse(text)
+ assert.deepEqual(Object.keys(evidence).sort(),['description','functions','original','schemaVersion'])
+ assert.equal(evidence.schemaVersion,1);assert.equal(evidence.functions.length,5)
+ assert.equal(new Set(evidence.functions.map(f=>f.signature)).size,5)
+ for(const f of evidence.functions){
+  assert.deepEqual(Object.keys(f).sort(),['body_hash','definition','signature'])
+  assert.match(f.signature,/^public\./);assert.match(f.definition,/^CREATE OR REPLACE FUNCTION public\./)
+  const body=lf(f.definition).match(/AS \$function\$([\s\S]*)\$function\$/)?.[1]
+  assert.notEqual(body,undefined)
+  assert.equal(createHash('sha256').update(body).digest('hex'),f.body_hash,'Code-only predecessor hash changed')
+ }
+ assert.equal(createHash('sha256').update(evidence.original).digest('hex'),'c793bfc7f6d5913bc681d3220fc8c2de882b5aacaaf77b0f94e7e6717ba0ee12','Archived approved migration changed')
+ return {functions:evidence.functions,original:evidence.original}
+}
 // Frozen, access-controlled production PRE export. No provider calls or credentials.
 export async function productionClaimEvidence(file) {
+ if(!file)return portableClaimEvidence()
  assert(file,'Pass --production-pre with the saved production PRE CSV')
  const bytes=await readFile(file)
  assert.equal(createHash('sha256').update(bytes).digest('hex'),'54ea9163ac826272a6da9bc95029e0c543e9408a4675a89d4ac99639cd9052ea','Reviewed production PRE export changed')

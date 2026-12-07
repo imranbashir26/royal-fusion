@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import pg from 'pg'
+import {mediaMigrationFixture} from './support/mediaMigrationDatabase.js'
 
-const enabled = process.env.RF_MEDIA_DISPOSABLE === '1'
+const owned = Boolean(process.env.RF_RELEASE005_NATIVE_CONFIG)
+const enabled = owned || process.env.RF_MEDIA_DISPOSABLE === '1'
 const port = Number(process.env.RF_MEDIA_TEST_PORT)
 const database = process.env.RF_MEDIA_TEST_DATABASE ?? ''
 const url = (name) => `https://res.cloudinary.com/test/image/upload/${name}.webp`
 const videoUrl = (name) => `https://res.cloudinary.com/test/video/upload/${name}.mp4`
 const publicId = (name) => `royal-fusion/products/disposable/${name}`
 
-test('atomic media migration enforces counts, concurrency, ownership and replacement', { skip: !enabled }, async () => {
-  assert.ok(Number.isInteger(port) && port > 1024, 'A disposable PostgreSQL port is required.')
-  assert.match(database, /^rf_media_disposable_[a-z0-9_]+$/, 'Refusing any database not explicitly named disposable.')
-  const pool = new pg.Pool({ host: '127.0.0.1', port, user: 'rf_test', database, max: 4 })
+test('atomic media migration enforces counts, concurrency, ownership and replacement', { skip: !enabled }, async (t) => {
+  const target = owned ? await mediaMigrationFixture(t) : {port,database}
+  assert.ok(Number.isInteger(target.port) && target.port > 1024, 'A disposable PostgreSQL port is required.')
+  assert.match(target.database, /^rf_media_disposable_[a-z0-9_]+$/, 'Refusing any database not explicitly named disposable.')
+  const pool = new pg.Pool({ host: '127.0.0.1', port:target.port, user: 'rf_test', database:target.database, max: 4 })
   const client = await pool.connect()
   try {
     await client.query("select set_config('request.jwt.claim.role','service_role',false)")

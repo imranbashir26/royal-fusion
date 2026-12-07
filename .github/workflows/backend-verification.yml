@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify exhaustive backend inventory and portable code evidence
+        run: node backend/server/scripts/test-backend.mjs list
       - name: Install pinned Playwright Chromium and Ubuntu dependencies
         working-directory: backend
         run: npx --no-install playwright install --with-deps chromium --no-shell
@@ -63,8 +65,8 @@ jobs:
           const defaultFiles = new Set(selected)
           const remaining = available.filter(file => !defaultFiles.has(file))
           const browserFiles = remaining.filter(file => file.endsWith('Browser.test.mjs'))
-          if (available.length !== 48 || selected.length !== 24 || defaultFiles.size !== 24 ||
-              !selected.every(file => available.includes(file)) || remaining.length !== 24 || browserFiles.length !== 16) {
+          if (available.length !== 74 || selected.length !== 24 || defaultFiles.size !== 24 ||
+              !selected.every(file => available.includes(file)) || remaining.length !== 50 || browserFiles.length !== 31) {
             throw new Error('Frontend test inventory changed; review default selection and additional tests')
           }
           console.log(`Frontend inventory: ${selected.length} default, ${remaining.length} additional (${browserFiles.length} browser)`)

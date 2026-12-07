@@ -5,10 +5,11 @@ import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {randomUUID} from 'node:crypto'
 import {execFileSync,spawn} from 'node:child_process'
-import {unitFiles,nativeGroups,tapTotals} from './backend-test-selection.mjs'
+import {unitFiles,nativeGroups,dedicatedGroups,tapTotals} from './backend-test-selection.mjs'
+import {portableClaimEvidence} from '../tests/support/guestClaim016ProductionEvidence.js'
 const root=fileURLToPath(new URL('../../..',import.meta.url))
 export function verifySelection(){
- const files=[...unitFiles,...Object.values(nativeGroups).flat()],actual=fs.readdirSync(root+'/backend/server/tests',{recursive:true}).filter(p=>/\.test\.(?:js|mjs|cjs)$/.test(p)).map(p=>p.replaceAll('\\','/')).sort()
+ const files=[...unitFiles,...Object.values(nativeGroups).flat(),...Object.values(dedicatedGroups).flatMap(group=>group.files)],actual=fs.readdirSync(root+'/backend/server/tests',{recursive:true}).filter(p=>/\.test\.(?:js|mjs|cjs)$/.test(p)).map(p=>p.replaceAll('\\','/')).sort()
  if(new Set(files).size!==files.length||JSON.stringify(files.toSorted())!==JSON.stringify(actual))throw Error('Backend test inventory is incomplete or duplicated; update backend-test-selection.mjs')
  return files
 }
@@ -41,19 +42,31 @@ export async function runChild(args,{cwd=root,env=process.env,log,quiet=false,fa
   child.on('error',error=>{finish();reject(error)});child.on('close',status=>{finish();if(status!==0||stopped)reject(Error('Child verification failed (exit '+status+')'));else resolve(output)})
  })
 }
+export async function runDedicatedGroup(name,native,{output,env,execute=runChild}={}){
+ const group=dedicatedGroups[name]
+ if(!group)throw Error('Unknown dedicated test group')
+ // Existing wrappers create, validate and finally stop their own loopback PG17
+ // cluster. Their complete TAP summary is mandatory, including zero skips.
+ const log=path.join(output,name+'.log')
+ const text=await execute(['backend/server/scripts/'+group.runner,'--pg-bin',native.bin],{env,log,failFast:false})
+ return {name,counts:tapTotals(text)}
+}
 async function main(){
  const [mode='full',...args]=process.argv.slice(2)
  if(!['unit','native','full','list'].includes(mode)||args.length%2)throw Error('Use unit/native/full/list with --pg-bin, --pg-module, --output value pairs')
  const options={};for(let i=0;i<args.length;i+=2){const key=args[i].slice(2);if(!args[i].startsWith('--')||!['pg-bin','pg-module','output'].includes(key)||options[key])throw Error('Unknown/duplicate option');options[key]=args[i+1]}
  const files=verifySelection()
- if(mode==='list'){console.log(JSON.stringify({unitFiles,nativeGroups},null,2));return}
+ // The inventory preflight also proves the portable evidence is present in the
+ // checkout. No private path, database or installed dependency is needed.
+ await portableClaimEvidence()
+ if(mode==='list'){console.log(JSON.stringify({unitFiles,nativeGroups,dedicatedGroups},null,2));return}
  const native=mode==='unit'?null:prerequisites(options)
  const output=path.resolve(options.output??path.join(os.tmpdir(),'royal-fusion-backend-'+randomUUID()))
  if(fs.existsSync(output))throw Error('Refusing to reuse test output directory '+output)
  fs.mkdirSync(output,{recursive:true})
  const env={...process.env};delete env.RF_RELEASE005_NATIVE_CONFIG
  for(const key of Object.keys(env))if(key.startsWith('PG'))delete env[key]
- const report={mode,selection:mode==='unit'?unitFiles:mode==='native'?Object.values(nativeGroups).flat():files,version:native?.version??null,productionAccess:false,groups:[]}
+ const report={mode,selection:mode==='unit'?unitFiles:mode==='native'?[...Object.values(nativeGroups).flat(),...Object.values(dedicatedGroups).flatMap(group=>group.files)]:files,version:native?.version??null,productionAccess:false,groups:[]}
  try{
   if(mode!=='native'){
    console.log('UNIT / EMBEDDED: '+unitFiles.join(', '))
@@ -69,6 +82,7 @@ async function main(){
    if(result.status!==0||result.productionAccess!==false)throw Error('Native group did not complete safely')
    report.groups.push({name:selection,counts:tapTotals(fs.readFileSync(groupOutput+'/native-tests.log','utf8'))})
   }
+  if(native)for(const name of Object.keys(dedicatedGroups))report.groups.push(await runDedicatedGroup(name,native,{output,env}))
   report.status='PASS';console.log('BACKEND '+mode.toUpperCase()+' PASS: '+JSON.stringify(report.groups))
  }catch(error){report.status='FAIL';report.error=error.message;throw error}
  finally{fs.writeFileSync(output+'/backend-result.json',JSON.stringify(report,null,2))}

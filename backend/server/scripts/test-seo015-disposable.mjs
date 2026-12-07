@@ -11,6 +11,7 @@ const args=process.argv.slice(2),bin=args[args.indexOf('--pg-bin')+1]
 if(args.length!==2||args[0]!=='--pg-bin'||!bin)throw Error('Use --pg-bin with existing PostgreSQL 17 binaries')
 const suffix=process.platform==='win32'?'.exe':'',root=fileURLToPath(new URL('../../..',import.meta.url))
 const output=fs.mkdtempSync(path.join(os.tmpdir(),'rf-seo015-disposable-')),cluster=path.join(output,'pgdata'),marker=randomUUID()
+const socketDir=process.platform==='win32'?null:path.join(output,'pgsocket')
 const environment=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^PG|SUPABASE|DATABASE|SANITY|RF_.*FIXTURE|RF_.*CONFIG/i.test(k)))
 const run=(name,argv)=>{
   const fd=name==='pg_ctl'?fs.openSync(path.join(output,'pg_ctl.log'),'a'):null
@@ -30,11 +31,15 @@ try{
   // transaction/lock behavior is unchanged; this is not a crash-durability test.
   run('initdb',['-D',cluster,'-U','postgres','--auth=trust','--encoding=UTF8','--locale=C','--no-sync'])
   fs.writeFileSync(path.join(cluster,'seo015-owned-marker'),marker)
+  if(socketDir){
+    if(!/^\/[A-Za-z0-9_./-]+$/.test(socketDir)||Buffer.byteLength(socketDir+'/.s.PGSQL.'+port)>=100)throw Error('Unsafe disposable socket path')
+    fs.mkdirSync(socketDir,{mode:0o700});fs.chmodSync(socketDir,0o700)
+  }
   started=true
-  run('pg_ctl',['start','-D',cluster,'-l',path.join(output,'postgres.log'),'-o',`-h 127.0.0.1 -p ${port}`,'-w','-t','20'])
+  run('pg_ctl',['start','-D',cluster,'-l',path.join(output,'postgres.log'),'-o',`-h 127.0.0.1 -p ${port}${socketDir?' -k '+socketDir:''}`,'-w','-t','20'])
   const input=path.join(output,'fixture.json')
   fs.writeFileSync(input,JSON.stringify({cluster,marker,port,version,output}))
-  result=spawnSync(process.execPath,['--test','--test-concurrency=1','backend/server/tests/seo015-disposable.test.js'],{
+  result=spawnSync(process.execPath,['--test','--test-reporter=tap','--test-concurrency=1','backend/server/tests/seo015-disposable.test.js'],{
     cwd:root,env:{...environment,RF_SEO015_FIXTURE_INPUT:input},windowsHide:true,encoding:'utf8',timeout:180000,maxBuffer:8e6})
   const log=(result.stdout??'')+(result.stderr??'')
   fs.writeFileSync(path.join(output,'focused-tests.log'),log);console.log(log)

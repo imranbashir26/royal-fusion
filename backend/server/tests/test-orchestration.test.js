@@ -1,14 +1,86 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {verifySelection,prerequisites,runChild} from '../scripts/test-backend.mjs'
-import {tapTotals,nativeGroups} from '../scripts/backend-test-selection.mjs'
+import {verifySelection,prerequisites,runChild,runDedicatedGroup} from '../scripts/test-backend.mjs'
+import {tapTotals,nativeGroups,dedicatedGroups,unitFiles} from '../scripts/backend-test-selection.mjs'
+import {portableClaimEvidence,productionClaimEvidence,lf,lineStyle} from './support/guestClaim016ProductionEvidence.js'
+import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {runOwnedNativeCommand,OwnedCommandError} from '../scripts/owned-native-command.mjs'
 test('required selection is exhaustive and unique; retirement and checked API are mandatory',()=>{
- assert.equal(verifySelection().length,56)
+ assert.equal(verifySelection().length,76)
+ assert.equal(unitFiles.length,50)
+ assert.equal(Object.values(nativeGroups).flat().length,24)
+ assert.equal(Object.values(dedicatedGroups).flatMap(group=>group.files).length,2)
  for(const file of ['checkout-retirement-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])assert.ok(nativeGroups.acceptance.includes(file))
+})
+
+test('CI dedicated suites retain their owned runners and cannot pass without complete TAP coverage',async()=>{
+ const summary='# tests 3\n# pass 3\n# fail 0\n# skipped 0\n# cancelled 0'
+ for(const [name,group]of Object.entries(dedicatedGroups)){
+  const env={RF_CI_FIXTURE:'synthetic'},calls=[]
+  const result=await runDedicatedGroup(name,{bin:'/owned/postgres17/bin'},{output:'/owned/results',env,execute:async(...args)=>{calls.push(args);return summary}})
+  assert.deepEqual(calls[0][0],['backend/server/scripts/'+group.runner,'--pg-bin','/owned/postgres17/bin'])
+  assert.equal(calls[0][1].env,env);assert.equal(calls[0][1].failFast,false)
+  assert.equal(result.counts.pass,3)
+  const source=fs.readFileSync(new URL('../scripts/'+group.runner,import.meta.url),'utf8')
+  assert(source.includes(group.files[0]),'Runner must execute its advertised test')
+  assert(source.includes('--test-reporter=tap'))
+  assert.match(source,/finally/);assert.match(source,/owned-marker/);assert.match(source,/socketDir\?' -k '\+socketDir/)
+  await assert.rejects(()=>runDedicatedGroup(name,{bin:'/owned'},{output:'/owned',execute:async()=>{throw Error('fixture child failure')}}),/fixture child failure/)
+  for(const text of ['',summary.replace('# skipped 0','# skipped 1'),summary.replace('# pass 3','# pass 2')])
+   await assert.rejects(()=>runDedicatedGroup(name,{bin:'/owned'},{output:'/owned',execute:async()=>text}),/Incomplete or failed/)
+ }
+ await assert.rejects(()=>runDedicatedGroup('unknown',{bin:'/owned'},{output:'/owned'}),/Unknown dedicated/)
+})
+
+test('CI native assignments include all formerly missing migration and claim files without duplicates',()=>{
+ for(const [name,file]of Object.entries({guest_claim016:'guest-claims016-native.test.js',guest_claim016_line_endings:'guest-claims016-line-endings-native.test.js',
+  confirmation017:'confirmation017-native.test.js',guest_claim_application:'guest-claim-application-native.test.js',media_v2:'product-media-migration.test.js'}))assert.deepEqual(nativeGroups[name],[file])
+ for(const file of ['settings014-disposable.test.js','seo015-disposable.test.js','product-media-migration.test.js'])assert(!unitFiles.includes(file))
+ assert.equal(new Set(verifySelection()).size,76)
+})
+
+test('CI code-only evidence preserves reviewed definitions and archived migration without private recovery inventories',async()=>{
+ const e=await portableClaimEvidence()
+ assert.deepEqual(await productionClaimEvidence(),e)
+ assert.equal(e.functions.length,5)
+ assert.equal(createHash('sha256').update(e.original).digest('hex'),'c793bfc7f6d5913bc681d3220fc8c2de882b5aacaaf77b0f94e7e6717ba0ee12')
+ const anchor=lf(e.original).match(/anchor text:=\$old1\$([\s\S]*?)\$old1\$/)[1]
+ const fn=e.functions.find(f=>f.signature==='public.fulfillment_v2_snapshot_014(uuid)')
+ assert.equal(lf(fn.definition).split(anchor).length-1,1)
+ assert.equal(lf(fn.definition).split(lineStyle(anchor,'CRLF')).length-1,0)
+ const json=JSON.parse(fs.readFileSync(new URL('./fixtures/guest-claims016-code.json',import.meta.url),'utf8'))
+ assert.deepEqual(Object.keys(json).sort(),['description','functions','original','schemaVersion'])
+ for(const f of json.functions)assert.deepEqual(Object.keys(f).sort(),['body_hash','definition','signature'])
+})
+
+test('CI code evidence rejects missing or tampered content while accepting CRLF checkout',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rf-ci-code-evidence-'))
+ const file=path.join(dir,'code.json'),source=fs.readFileSync(new URL('./fixtures/guest-claims016-code.json',import.meta.url),'utf8')
+ try{
+  fs.writeFileSync(file,lineStyle(source,'CRLF'));assert.equal((await portableClaimEvidence(file)).functions.length,5)
+  fs.writeFileSync(file,source.replace('schemaVersion','changedVersion'))
+  await assert.rejects(()=>portableClaimEvidence(file),/Reviewed code-only fixture changed/)
+  await assert.rejects(()=>portableClaimEvidence(path.join(dir,'missing.json')),/ENOENT/)
+ }finally{fs.unlinkSync(file);fs.rmdirSync(dir)}
+})
+
+test('Belmo packaging contract requires repository root, backend-only install and compatible Node',()=>{
+ const root=new URL('../../../',import.meta.url),plan=fs.readFileSync(new URL('nixpacks.toml',root),'utf8')
+ const workspace=JSON.parse(fs.readFileSync(new URL('package.json',root),'utf8'))
+ assert(workspace.workspaces.includes('backend'));assert(workspace.workspaces.includes('sanity'))
+ assert.equal(workspace.scripts.start,undefined,'npm start at repository root is not the backend entry')
+ assert.match(plan,/--workspace @royal-fusion\/backend --include-workspace-root=false --omit=dev --ignore-scripts/)
+ assert.match(plan,/cmd = "npm run start --workspace @royal-fusion\/backend"/)
+ assert.equal((plan.match(/major!==22\|\|minor<20/g)||[]).length,2)
+ assert.match(workspace.engines.node,/\^22\.20\.0/)
+ for(const f of ['package-lock.json','shared/metadataPolicy.js','backend/package.json','backend/server/index.js'])assert(fs.existsSync(new URL(f,root)),f)
+ const media=fs.readFileSync(new URL('./support/mediaMigrationDatabase.js',import.meta.url),'utf8')
+ assert.match(media,/connection\(\)/);assert.match(media,/rf_media_disposable_/);assert.match(media,/002_launch_schema_foundation/)
+ assert.match(media,/012_atomic_product_media/);assert.match(media,/t\.after/)
+ assert(!media.includes('dotenv'));assert(!media.includes('process.env'))
 })
 test('a skipped, cancelled, empty or failed summary cannot report PASS',()=>{
  for(const counts of [[0,0,0,0,0],[2,1,0,1,0],[2,1,0,0,1],[2,1,1,0,0]]){

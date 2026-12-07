@@ -1,6 +1,8 @@
 # Belmo Base Directory must be / (the repository root).
 # Clear dashboard install/build/start commands and conflicting NIXPACKS_* overrides:
 # environment and CLI settings take precedence over this file.
+# If the dashboard requires Start Command, use the exact [start].cmd below.
+# Root npm start is not defined; retaining the old backend-root command is invalid.
 # Production credentials must be runtime-only hosting variables, never build variables.
 providers = ["node"]
 
@@ -18,14 +20,14 @@ nixOverlays = []
 
 [phases.install]
 cmds = [
-  '''node -e "const [major,minor]=process.versions.node.split('.').map(Number); if(major!==22||minor<12) throw new Error('Node 22.12+ within 22.x required'); console.log(process.version)"''',
-  "env -u NPM_CONFIG_PRODUCTION npm ci --workspace @royal-fusion/backend --include-workspace-root=false --omit=dev"
+  '''node -e "const [major,minor]=process.versions.node.split('.').map(Number); if(major!==22||minor<20) throw new Error('Node 22.20+ within 22.x required'); console.log(process.version)"''',
+  "env -u NPM_CONFIG_PRODUCTION npm ci --workspace @royal-fusion/backend --include-workspace-root=false --omit=dev --ignore-scripts --no-audit --no-fund"
 ]
 
 [phases.build]
 # The backend is JavaScript; override the root's frontend build with a runtime check.
 cmds = [
-  '''node -e "const [major,minor]=process.versions.node.split('.').map(Number); if(major!==22||minor<12) throw new Error('Node 22.12+ within 22.x required'); console.log(process.version)"'''
+  '''node -e "const [major,minor]=process.versions.node.split('.').map(Number); if(major!==22||minor<20) throw new Error('Node 22.20+ within 22.x required'); console.log(process.version)"'''
 ]
 
 [start]
