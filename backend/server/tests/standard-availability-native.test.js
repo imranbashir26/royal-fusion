@@ -177,7 +177,7 @@ test('Release 006 owned native PG17 acceptance; stop on first critical failure',
     assert.equal(dto.variants.find(v => v.id === variant).available, true)
     await service.update(product, { shortDescription: 'API metadata' }, actor)
     assert.equal((await stock(db)).standard_manual_available, true)
-    await assert.rejects(() => service.saveTester(null, { variants: [{ standardManualAvailable: false }] }, actor), /does not apply to testers/)
+    await assert.rejects(() => service.saveTester(null, { image:'/fixture-main.webp', gallery:[1,2,3,4].map(n=>`/fixture-gallery-${n}.webp`), variants: [{ standardManualAvailable: false }] }, actor), /does not apply to testers/)
     assert.ok(!(await service.get(f.tester.product.id)).variants.some(v => Object.hasOwn(v, 'standardManualAvailable')))
   })
   await scenario('Tester registry remains authoritative across replenishment, block and unblocking', async () => {

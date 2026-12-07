@@ -48,7 +48,7 @@ test('all existing routes/aliases retain static policies and make no CMS public 
   assert.deepEqual(cms, [])
   const manifest = JSON.parse(await readFile(new URL('../../docs/policy-content-review/manifest.json', import.meta.url), 'utf8'))
   for (const entry of manifest) {
-    const raw = await readFile(new URL('../../'+entry.source, import.meta.url)), copy = await readFile(new URL('../../docs/policy-content-review/'+entry.sourceCopy, import.meta.url))
+    const raw = (await readFile(new URL('../../'+entry.source, import.meta.url),'utf8')).replaceAll('\r\n','\n'), copy = (await readFile(new URL('../../docs/policy-content-review/'+entry.sourceCopy, import.meta.url),'utf8')).replaceAll('\r\n','\n')
     assert.deepEqual(raw, copy); assert.equal(createHash('sha256').update(raw).digest('hex'), entry.sha256); assert.equal(entry.effectiveDate, null)
   }
 })

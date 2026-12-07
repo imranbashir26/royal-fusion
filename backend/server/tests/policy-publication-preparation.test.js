@@ -93,7 +93,10 @@ test('approved retention is consistent in Markdown and Portable Text, with no da
 test('staged copy targets current sources/hashes and legacy suppression leaves historical records unchanged',async()=>{
  const root=new URL('../../../',import.meta.url),proposal=JSON.parse(await readFile(new URL('docs/policy-content-review/revised/coordinated-content-corrections.proposed.json',root),'utf8'))
  assert.equal(proposal.status,'prepared-not-applied')
- for(const [path,hash]of Object.entries(proposal.preparationSourceHashes))assert.equal(createHash('sha256').update(await readFile(new URL(path,root))).digest('hex'),hash)
+ // Private prototype data is recovery evidence, never a CI artifact. The synthetic
+ // legacy projection below verifies suppression and exact historical preservation.
+ assert.deepEqual(proposal.privateRecoverySourceHashes,{'backend/server/data/db.json':'61664cd58cb95e73239db3e2e1446460910f396481ec494c14f03bd370f522b1'})
+ for(const [path,hash]of Object.entries(proposal.preparationSourceHashes))assert.equal(createHash('sha256').update((await readFile(new URL(path,root),'utf8')).replaceAll('\r\n','\n')).digest('hex'),hash)
  for(const correction of proposal.corrections){
   assert((await readFile(new URL(correction.source,root),'utf8')).includes(correction.expectedCurrentText))
   if(correction.source.endsWith('ProductDetailsPage.tsx'))assert.equal(correction.proposedText,'See our Returns, Refunds & Exchanges Policy for eligibility and conditions.')

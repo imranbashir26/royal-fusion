@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigationType } from 'react-router-dom'
 
 /** Keep link navigation predictable across BrowserRouter history entries. */
 export function RouteScrollManager() {
   const location = useLocation()
+  const navigationType = useNavigationType()
   const previous = useRef<{ key: string; pathname: string; hash: string } | null>(null)
 
   useLayoutEffect(() => {
@@ -36,7 +37,10 @@ export function RouteScrollManager() {
     const changedPage = old !== null && old.pathname !== location.pathname
     const changedHash = old?.hash !== location.hash
 
-    if ((!old || changedPage) && !location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    // Browser Back from an anchor to its original unanchored entry restores the top.
+    // Same-page PUSH links and search/filter changes retain their current position.
+    const returnedFromAnchor = navigationType === 'POP' && Boolean(old?.hash) && !location.hash
+    if ((!old || changedPage || returnedFromAnchor) && !location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     if (!location.hash || (!changedPage && !changedHash && old !== null)) return
 
     let id: string
@@ -57,7 +61,7 @@ export function RouteScrollManager() {
     observer.observe(document.getElementById('root') ?? document.body, { childList: true, subtree: true })
     const timeout = window.setTimeout(() => observer?.disconnect(), 5000)
     return () => { observer?.disconnect(); window.clearTimeout(timeout) }
-  }, [location.pathname, location.hash, location.key])
+  }, [location.pathname, location.hash, location.key, navigationType])
 
   return null
 }

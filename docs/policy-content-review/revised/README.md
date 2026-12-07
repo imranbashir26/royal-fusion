@@ -492,3 +492,11 @@ the 7 December Owner authorization checkpoint in the runbook.
 The planned Belmo settings are Owner-reviewed but unsaved until the coordinated
 window. Reviewed Vercel source configuration is included with the run-20 fixes;
 it does not publish policies or activate delivery.
+
+
+CI source fingerprints normalize CRLF to LF without changing other text bytes.
+The private prototype database fingerprint remains in `privateRecoverySourceHashes`
+in the coordinated correction proposal. It must still be checked against the
+protected recovery copy at cutover; private business data is never packaged in CI.
+Synthetic legacy projection fixtures verify suppression and exact preservation of
+historical records. Public wording and delivery controls remain unchanged.

@@ -18,6 +18,7 @@ function messageFor(reason: unknown) {
   if (reason.status === 401) return 'Your session expired. Please sign in again.'
   if (reason.status === 403) return 'You do not have permission to manage coupons.'
   if (reason.status === 409) return reason.code === 'DUPLICATE_RECORD' ? 'This coupon code already exists. Open the existing coupon instead.' : 'The coupon changed since it was opened. Close and reopen it before saving.'
+  if (reason.status >= 500) return 'This request could not be completed.'
   return reason.message
 }
 

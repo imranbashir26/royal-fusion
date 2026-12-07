@@ -29,8 +29,11 @@ import {stripTypeScriptTypes} from 'node:module'
 // checkoutAttempt.ts matches 0d3e76a; customerAuthStore.ts matches 10a595f
 // (account/session handling). Each matches committed HEAD after CRLF -> LF only.
 // All 41 files remain pinned; executable V1/V2 boundaries complement these hashes.
+// Pre-launch checkpoint 6e0ff97: reconcile only the five already-approved configuration/Studio
+// texts (delivery controls, native Sanity publication and fixed policy editing). All
+// other 36 checkpoints, including every migration and excluded checkout test, remain pinned.
 const expectedLF={
-  "backend/.env.example": "27F22E6BA512857624AF4EBFD72C0CA9A6DA9C59278AEABF874ED31B48C45F91",
+  "backend/.env.example": "C1AFC4055C4CB17033941378A0EA9EB7F32BD12FFE5FD41BEC5BBA8815D57198",
   "backend/server/auth/config.js": "24378615C55D7FE64E2F8A0687C8E5C2F5DA4BB2A0C470E04F55091BC87DE1F2",
   "backend/server/auth/contracts.js": "1043A53E649E0A3066E924B73B253DE249162603F92061AD813AFEA967973606",
   "backend/server/auth/cookies.js": "40F9BBCDC7CBB197228002513C7190A1D52B43648511A9CA31268CD6BEF96C78",
@@ -61,16 +64,16 @@ const expectedLF={
   "frontend/tests/checkoutIntegration.test.mjs": "811F54D2D493C58A4C2B233913519FD51CEB458196A4C443D2D5299E6F990778",
   "sanity/.env.example": "FA776BBCEEA229AE0ECCA47EFEF7775C8A2EB348DB5EDB05D59DBE3362896B0C",
   "sanity/README.md": "580160C05A97C1DD27B59D00B9CDB9024EA6179AB89318CD12A7F24BE472815F",
-  "sanity/queries.md": "611FD987D26FF992B363EBC46E55A7F158FDA1B3F8653BD3EC0E8AAB910B9862",
+  "sanity/queries.md": "347E54132CF7C91873772608BBC83B13311918D89256B7B70FB69DFE7FF77551",
   "sanity/schemas/author.ts": "9FEBB2403217E5AD766726C7DC9BFC31BA6763C349ADCA50584294C9450463C6",
   "sanity/schemas/banner.ts": "A46ECB6E1F744C9796DF5004677E899EE9632885A80EA4DF877873B49150BB60",
   "sanity/schemas/blogCategory.ts": "805AA7C03BDFE4EADDB9E8F3B82D4CBF78CE179696243116D0E6ABA289510872",
   "sanity/schemas/blogPost.ts": "C26326779B9AB9FC5D169A9A3B50DBA851815C8CB4402326C35706CD1BA48766",
   "sanity/schemas/faq.ts": "4A5AAE373C2BD318BEA2012D05E596BDD9F3C19B43930090988AD2D25308BDD7",
   "sanity/schemas/fragranceGuide.ts": "AC0ECCB2EE9BAEA825DF5BF348353F47B2ACA56EC655721C330B36B1CA6F5B57",
-  "sanity/schemas/homepage.ts": "60DF77A47DC068E0FB775444130E77099AD3456140A6830A7D590C24B449AF16",
-  "sanity/schemas/index.ts": "3B66E9C320812C23693DF0C0222355A78FF08972EB6728D508F926EDAB1ECAAE",
-  "sanity/schemas/policyPage.ts": "3E49A9BC9BC9104BAB36118F7561299F3D5C07A6E29E3F16850441CCF9E496EF"
+  "sanity/schemas/homepage.ts": "C523171605A2AB5C81852A7425652B861744C7B56FF4CEBDF56FDA1F2C74B041",
+  "sanity/schemas/index.ts": "FD8CA17476E6803A41981DA8E44F2FA877DE66CF59C98A02088D7A73121446EC",
+  "sanity/schemas/policyPage.ts": "FCD59BE51C25A50CFA416F1A286BFEBB5758E2D0B0F967B7F96F1A911D674538"
 }
 function canonicalProtectedText(source) {
  const text=source.toString('utf8')
@@ -465,12 +468,74 @@ test('canonicalization preserves non-line-ending bytes and rejects invalid or bi
 const backendOrigin='https://royal-fusion-3fd8.onbelmo.uk'
 const blogScopes=['/blog-sitemap.xml']
 const approvedFrontendRouting={
- rewrites:[
-  {source:'/api/:path*',destination:backendOrigin+'/api/:path*'},
-  ...blogScopes.map(source=>({source,destination:backendOrigin+source})),
-  {source:'/(.*)',destination:'/'},
- ],
- headers:blogScopes.map(source=>({source,headers:[{key:'x-vercel-enable-rewrite-caching',value:'0'}]})),
+  "framework": "vite",
+  "installCommand": "cd .. && npm ci --workspace @royal-fusion/frontend --include-workspace-root=false --include=dev --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "VITE_API_URL=/api npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://royal-fusion-3fd8.onbelmo.uk/api/:path*"
+    },
+    {
+      "source": "/blog-sitemap.xml",
+      "destination": "https://royal-fusion-3fd8.onbelmo.uk/blog-sitemap.xml"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://royal-fusion-3fd8.onbelmo.uk/sitemap.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://royal-fusion-3fd8.onbelmo.uk/robots.txt"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/:path*",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store, max-age=0" },
+        { "key": "CDN-Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+      ]
+    },
+    {
+      "source": "/sitemap.xml",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+      ]
+    },
+    {
+      "source": "/robots.txt",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+      ]
+    },
+    {
+      "source": "/blog-sitemap.xml",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "0"
+        }
+      ]
+    }
+  ]
 }
 const approvedLegacyRoot={rewrites:[{source:'/(.*)',destination:'/index.html'}]}
 function verifyFrontendRouting(text){assert.deepEqual(JSON.parse(text),approvedFrontendRouting)}

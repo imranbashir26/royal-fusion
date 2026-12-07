@@ -8,7 +8,9 @@ import {saveTester} from './support/testerCatalogDatabase.js'
 import {shapeSQL} from './support/catalogManifest.js'
 
 // Native PG17 is mandatory. The runner stops the entire selection on its first failure.
-test('Release 009 scheduled fixed prices: native PG17 acceptance',{timeout:240000},async t=>{
+test('Release 009 scheduled fixed prices: native PG17 acceptance',// NTFS fixture cloning reached the final scenario at the 240 s parent deadline;
+// keep each 45 s scenario and the Linux CI parent deadline unchanged.
+{timeout:process.platform==='win32'?300000:240000},async t=>{
  async function scenario(name,fn){
   let passed=false
   await t.test(name,{timeout:45000},async s=>{await fn(s);passed=true})

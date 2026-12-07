@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {verifySelection,prerequisites,runChild,runDedicatedGroup} from '../scripts/test-backend.mjs'
-import {tapTotals,nativeGroups,dedicatedGroups,unitFiles} from '../scripts/backend-test-selection.mjs'
+import {verifySelection,prerequisites,runChild,runDedicatedGroup,runUnitGroup} from '../scripts/test-backend.mjs'
+import {tapTotals,nativeGroups,dedicatedGroups,unitFiles,legacyAcceptanceFiles} from '../scripts/backend-test-selection.mjs'
 import {portableClaimEvidence,productionClaimEvidence,lf,lineStyle} from './support/guestClaim016ProductionEvidence.js'
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
@@ -12,8 +12,10 @@ test('required selection is exhaustive and unique; retirement and checked API ar
  assert.equal(verifySelection().length,76)
  assert.equal(unitFiles.length,50)
  assert.equal(Object.values(nativeGroups).flat().length,24)
+ assert.deepEqual(legacyAcceptanceFiles,['post014-default-acl-hardening.test.js','standard-availability-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','checkout-retirement-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])
+ assert(legacyAcceptanceFiles.every(file=>Object.values(nativeGroups).flat().includes(file)))
  assert.equal(Object.values(dedicatedGroups).flatMap(group=>group.files).length,2)
- for(const file of ['checkout-retirement-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])assert.ok(nativeGroups.acceptance.includes(file))
+ for(const file of ['checkout-retirement-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])assert.ok(Object.values(nativeGroups).flat().includes(file))
 })
 
 test('CI dedicated suites retain their owned runners and cannot pass without complete TAP coverage',async()=>{
@@ -39,6 +41,9 @@ test('CI native assignments include all formerly missing migration and claim fil
  for(const [name,file]of Object.entries({guest_claim016:'guest-claims016-native.test.js',guest_claim016_line_endings:'guest-claims016-line-endings-native.test.js',
   confirmation017:'confirmation017-native.test.js',guest_claim_application:'guest-claim-application-native.test.js',media_v2:'product-media-migration.test.js'}))assert.deepEqual(nativeGroups[name],[file])
  for(const file of ['settings014-disposable.test.js','seo015-disposable.test.js','product-media-migration.test.js'])assert(!unitFiles.includes(file))
+ assert.deepEqual(nativeGroups.checkout_retirement,['checkout-retirement-native.test.js'])
+ assert.deepEqual(nativeGroups.scheduled_sale_native,['scheduled-sales-native.test.js'])
+ assert.deepEqual(nativeGroups.scheduled_sale_api,['scheduled-sales-api-native.test.js'])
  assert.equal(new Set(verifySelection()).size,76)
 })
 
@@ -228,4 +233,16 @@ else{
   // Never recursively delete a directory linked to an installed runtime.
   fs.unlinkSync(runtime)
  }
+})
+
+
+test('bounded unit orchestration runs every required file, rejects incomplete TAP and stops on failure',async t=>{
+ const output=fs.mkdtempSync(path.join(os.tmpdir(),'rf-unit-orchestration-'));t.after(()=>fs.rmSync(output,{recursive:true,force:true}))
+ const summary='# tests 1\n# pass 1\n# fail 0\n# skipped 0\n# cancelled 0',calls=[]
+ const result=await runUnitGroup({output,env:{RF_CI_FIXTURE:'synthetic'},execute:async(args,options)=>{calls.push(args);assert.equal(options.env.RF_CI_FIXTURE,'synthetic');return summary}})
+ assert.deepEqual(calls.map(args=>args.at(-1)),unitFiles.map(file=>'backend/server/tests/'+file));assert.equal(result.counts.pass,50)
+ let attempts=0
+ await assert.rejects(()=>runUnitGroup({output,execute:async()=>{attempts++;throw Error('fixture failed')}}),/fixture failed/)
+ assert.equal(attempts,1)
+ await assert.rejects(()=>runUnitGroup({output,execute:async()=>summary.replace('# skipped 0','# skipped 1')}),/Incomplete or failed/)
 })

@@ -5,7 +5,12 @@ export const nativeGroups={
  security_chain:['release008-platform-guard.test.js'],
  coupon_sale:['coupon-sale-native.test.js'],
  all:['orders-v2.test.js','checkout-v2-sql.test.js','checkout-v2-limits.test.js','tester-catalog-api.test.js'],
- acceptance:['post014-default-acl-hardening.test.js','standard-availability-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','checkout-retirement-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'],
+ default_acl:['post014-default-acl-hardening.test.js'],
+ availability:['standard-availability-native.test.js'],
+ checked_acceptance:['checked-v1-native.test.js','checked-v1-api-native.test.js'],
+ checkout_retirement:['checkout-retirement-native.test.js'],
+ scheduled_sale_native:['scheduled-sales-native.test.js'],
+ scheduled_sale_api:['scheduled-sales-api-native.test.js'],
  compatibility:['checkout-sql.test.js','admin-phase3-checkout.test.js','admin-orders-v2.test.js','customer-account.test.js','fulfillment-v2-sql.test.js'],
  guest_claim016:['guest-claims016-native.test.js'],
  guest_claim016_line_endings:['guest-claims016-line-endings-native.test.js'],
@@ -13,6 +18,8 @@ export const nativeGroups={
  guest_claim_application:['guest-claim-application-native.test.js'],
  media_v2:['product-media-migration.test.js'],
 }
+// Preserve the existing manual acceptance selection while CI runs bounded groups.
+export const legacyAcceptanceFiles=['post014-default-acl-hardening.test.js','standard-availability-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','checkout-retirement-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js']
 // These suites own their different, marker-checked bootstrap schemas. Never run
 // them as unit files (their missing-input skip would conceal absent coverage).
 export const dedicatedGroups={

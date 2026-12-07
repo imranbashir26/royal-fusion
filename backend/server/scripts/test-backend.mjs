@@ -42,6 +42,19 @@ export async function runChild(args,{cwd=root,env=process.env,log,quiet=false,fa
   child.on('error',error=>{finish();reject(error)});child.on('close',status=>{finish();if(status!==0||stopped)reject(Error('Child verification failed (exit '+status+')'));else resolve(output)})
  })
 }
+// Keep the existing per-child deadline. Heavy PGlite matrices receive their own
+// bounded process instead of sharing one deadline with all other required files.
+export async function runUnitGroup({output,env,execute=runChild}={}) {
+ const counts={tests:0,pass:0,fail:0,skipped:0,cancelled:0}
+ fs.writeFileSync(output+'/unit.log','')
+ for(const file of unitFiles){
+  const text=await execute(['--test','--test-reporter=tap','backend/server/tests/'+file],{env,log:output+'/unit-'+file+'.log'})
+  fs.appendFileSync(output+'/unit.log',text)
+  const result=tapTotals(text)
+  for(const key of Object.keys(counts))counts[key]+=result[key]
+ }
+ return {name:'unit',counts}
+}
 export async function runDedicatedGroup(name,native,{output,env,execute=runChild}={}){
  const group=dedicatedGroups[name]
  if(!group)throw Error('Unknown dedicated test group')
@@ -70,8 +83,7 @@ async function main(){
  try{
   if(mode!=='native'){
    console.log('UNIT / EMBEDDED: '+unitFiles.join(', '))
-   const text=await runChild(['--test','--test-concurrency=1','--test-reporter=tap',...unitFiles.map(p=>'backend/server/tests/'+p)],{env,log:output+'/unit.log'})
-   report.groups.push({name:'unit',counts:tapTotals(text)})
+   report.groups.push(await runUnitGroup({output,env}))
   }
   if(native)for(const [selection,tests] of Object.entries(nativeGroups)){
    console.log('NATIVE '+selection+': '+tests.join(', '))

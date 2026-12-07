@@ -10,7 +10,8 @@ import {testerFixture,savePack,productPatch} from './support/testerCatalogDataba
 import {mutate014,state014,client014} from './support/fulfillmentV2Database.js'
 import {CustomerOrdersService} from '../services/customerOrdersService.js'
 
-const source=name=>readFile(new URL('../../supabase/release-migrations/'+name,import.meta.url),'utf8')
+// Approved migration fingerprints use canonical LF; Git checkout line endings are not SQL changes.
+const source=async name=>(await readFile(new URL('../../supabase/release-migrations/'+name,import.meta.url),'utf8')).replaceAll('\r\n','\n')
 const digest=text=>createHash('sha256').update(text).digest('hex')
 const requestId='confirmation_017_fixture'
 test('Release 017 encrypted confirmation boundaries, fencing and affected checkout regressions',async t=>{

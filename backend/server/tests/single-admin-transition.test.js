@@ -220,7 +220,7 @@ async function reviewedPermissionDefinitions() {
  const extract=source=>{
    const guard=source.match(/do \$permission_install\$[\s\S]*?\$permission_install\$;/)[0]
    const body=tag=>guard.match(new RegExp('\\$'+tag+'\\$([\\s\\S]*?)\\$'+tag+'\\$'))[1].replaceAll('\r\n','\n').trim()
-   return {guard,source:body('verified_source'),target:body('expected')}
+   return {guard:guard.replaceAll('\r\n','\n'),source:body('verified_source'),target:body('expected')}
  }
  const [expand,retire]=sql.map(extract)
  assert.equal(expand.source,verifiedLegacyPermissionBody.replaceAll('\r\n','\n').trim())
@@ -253,7 +253,7 @@ test('actual SQL: exact LF, CRLF and outer-whitespace legacy/overlap/final bodie
      assert.equal((await db.query("select count(*)::int n from public.admin_audit_logs where action='authorization.expanded'")).rows[0].n,1)
      await permitFixtureRetirement(db,admin)
      await applyRelease(db,retirement,admin)
-     assert.equal((await db.query("select prosrc from pg_proc where oid='public.has_permission(text)'::regprocedure")).rows[0].prosrc.trim(),retire.target)
+     assert.equal((await db.query("select prosrc from pg_proc where oid='public.has_permission(text)'::regprocedure")).rows[0].prosrc.replaceAll('\r\n','\n').trim(),retire.target)
      await installVerifiedLegacyPermission(db,format(retire.target))
      await applyRelease(db,retirement,admin)
      await db.exec(retire.guard.replaceAll('\n','\r\n'))

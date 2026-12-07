@@ -61,11 +61,13 @@
   "preparationSourceHashes": {
     "frontend/src/data/faqs.ts": "bd95b0075b8c736f199cc8f1bd0ec720c130dacc549e9bc53a29076fbe7b5271",
     "shared/metadataPolicy.js": "512a301f654a58102bc403d82624608d28af22f6d3363700933c19d1ff6f7b1a",
-    "backend/server/data/db.json": "61664cd58cb95e73239db3e2e1446460910f396481ec494c14f03bd370f522b1",
     "backend/server/routes/public.js": "c372055164430e34555265d8a47cfbe4391070dd4527a5f39a359f0ffaf366f9",
     "backend/server/utils/publicStorefrontSettings.js": "0a211d7ebc2cdd2a76801b4777d06447e8fabef0639a10e7e2fb1ec715f7fcb1",
     "frontend/src/pages/ProductDetailsPage.tsx": "7b1af3b10d5272f66b63ffb6ada5f7d7cb769a64347f12ab91d15d6de8c1c4ae",
     "frontend/src/services/publicSettingsMapper.ts": "3187fef8c0d73fb9a785485899f1a6ee99bc0d7e5c993a3bcc0f34825e5cfb40"
   },
-  "refreshedAgainstCurrentSources": true
+  "refreshedAgainstCurrentSources": true,
+  "privateRecoverySourceHashes": {
+    "backend/server/data/db.json": "61664cd58cb95e73239db3e2e1446460910f396481ec494c14f03bd370f522b1"
+  }
 }

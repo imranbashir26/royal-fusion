@@ -189,9 +189,12 @@ test('Release 008 durable attempt acceptance; real PG17 and stop on first failur
   const executable=path.join(config.pgBin,'pg_ctl'+(process.platform==='win32'?'.exe':''))
   // The restarted Windows postmaster inherits stdout/stderr. Captured pipes keep
   // execFileSync waiting for EOF even after pg_ctl exits successfully. Use owned
-  // file descriptors for both lifecycle and server logs, with unchanged timeouts.
+  // file descriptors for lifecycle/server logs and the bounded platform waits below.
   const fd=openSync(path.join(path.dirname(config.cluster),'restart-postgres.log'),'a'),started=Date.now()
-  try{execFileSync(executable,['restart','-D',config.cluster,'-m','fast','-w','-t','20'],{windowsHide:true,stdio:['ignore',fd,fd],timeout:45000})}finally{closeSync(fd)}
+  // Observed NTFS shutdown checkpoint: 32.207 s / 1,149 synced files. Linux
+  // retains its 20 s wait; the scenario's 60 s bound and all durability checks remain.
+  const windows=process.platform==='win32'
+  try{execFileSync(executable,['restart','-D',config.cluster,'-m','fast','-w','-t',windows?'45':'20'],{windowsHide:true,stdio:['ignore',fd,fd],timeout:windows?55000:45000})}finally{closeSync(fd)}
   db=await connection(database)
   const currentStart=(await db.query('select pg_postmaster_start_time() started')).rows[0].started
   assert.ok(currentStart>previousStart,'A different postmaster startup must be independently observed')

@@ -347,3 +347,75 @@ edge-routing checks remain release gates. Policies are not published and no poli
 SEO, discovery, ordering, confirmation, media or domain hold is activated. No SSR,
 optional enhancement or further content approval is required. Preserve both
 intentional Git exclusions.
+
+## Consolidated mandatory CI correction checkpoint — 7 December 2026
+
+This follow-up supersedes the earlier CI-pending notes when its exact pushed
+revision has passed both mandatory GitHub jobs. It does not authorize deployment.
+
+### Corrected causes
+
+- The Collections creation fixture lacked the published product/media ownership
+  evidence required by the existing banner-reference validator. It now supplies
+  matching saved references. Negative cases still reject missing identity,
+  unknown media and withdrawn products without changing records or audits.
+- Phase 1 and other older browser fixtures still targeted page editors, legacy
+  buttons, raw source fields and obsolete Integration Pending screens. They now
+  exercise the completed modal/tab interfaces and current read contracts while
+  retaining mutation, CSRF, revision, validation and data-preservation assertions.
+- Policy cutover checks confused private recovery data with portable CI inputs.
+  The original private-data fingerprint remains a mandatory recovery prerequisite;
+  CI uses synthetic projection records and never packages the ignored database.
+  Tracked text fingerprints are checked with canonical LF line endings.
+- Native evidence comparisons normalize LF/CRLF consistently with the approved
+  source hashes. No migration or predecessor fingerprint is changed.
+- The exhaustive backend inventory remains 76 files (50 embedded/unit, 24 native,
+  two dedicated). Unit files now have independent bounded child processes, and
+  the large native acceptance selection is split into bounded groups. Every file
+  remains mandatory, strict TAP completeness/zero-skip checks remain, and failure
+  stops the runner. The existing manual acceptance alias is preserved.
+- Windows-only native waits account for measured NTFS checkpoint/fixture costs:
+  a 32.207-second restart checkpoint and the scheduled-sale matrix reaching its
+  final scenario at the former parent deadline. Linux CI deadlines and individual
+  business assertions are unchanged.
+- Two genuine frontend defects found by retained assertions are corrected:
+  browser Back from an FAQ anchor restores the original unanchored page position;
+  coupon 5xx errors display a safe generic message even if an upstream response
+  contains internal details. Specific authorization, revision and validation
+  feedback remains. The hostile error fixture is retained.
+
+### Verification and release protection
+
+The complete required inventory is being executed from a clean committed-tree
+archive with the explicit corrections overlaid, locked dependencies, no private
+environment files and the committed version of the intentionally excluded checkout
+test. Raw logs and preservation evidence are outside Git under
+`C:/Users/DCS/AppData/Local/RoyalFusion/runtime/ci-consolidated-20261207/`.
+Frontend acceptance: **717/717 checks passed**, across 24 default and 50 additional
+files, with zero skips/cancellations. This includes the final hostile-error fixture.
+Lint, TypeScript and the production frontend build passed; the existing lint and
+large-chunk warnings remain non-blocking. Four Windows browser files initially
+failed at browser launch/navigation and passed their complete focused reruns without
+longer timeouts. The blog HTML harness now honors the existing local browser-channel
+override; GitHub still uses its installed, pinned Chromium. No automatic CI retry or
+test exclusion was added.
+
+The final complete backend runner passed **2,142/2,142 checks** across all 76
+files and 19 bounded groups, including both dedicated disposable writers. There
+were zero failures, skips or cancellations and `productionAccess` remained false.
+All owned native clusters stopped. The full local mandatory inventory is therefore
+**PASS: 2,859 checks**, with no connected writes, live provider calls or service
+restarts. Scoped diff validation passed.
+
+**Local verdict: ready to commit and push these CI corrections for mandatory
+GitHub verification.** Both `backend-required` and `frontend-verification` must
+pass for the exact pushed commit before declaring merge readiness. No GitHub job
+is bypassed, waived or inferred from the local result. Production deployment is
+still gated by the previously documented coordinated hosting/configuration and
+policy cutover steps.
+
+Both intentional working-tree exclusions remain outside the commit. There are no
+dependency, migration, hosting, environment or release-control changes. The Owner's
+reviewed Belmo settings remain unsaved until the coordinated deployment window.
+Policy publication, delivery cutover and actual edge/backend artifact verification
+remain separate deployment actions; no additional policy content approval is needed.

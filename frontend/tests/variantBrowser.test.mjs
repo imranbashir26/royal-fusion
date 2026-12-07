@@ -40,7 +40,12 @@ test('FAQ hash navigation reaches its anchor and same-page navigation keeps posi
   await page.getByRole('link', { name: 'FAQs', exact: true }).waitFor()
   await page.evaluate(() => document.querySelector('a[href="/about#faqs"]').click())
   assert.equal(new URL(page.url()).hash, '#faqs')
-  await page.waitForFunction(() => Math.abs(document.getElementById('faqs')?.getBoundingClientRect().top ?? 9999) < 10)
+  await page.waitForFunction(() => {
+    const target = document.getElementById('faqs'); if (!target) return false
+    const top = target.getBoundingClientRect().top + scrollY
+    const expected = Math.min(top, document.documentElement.scrollHeight - innerHeight)
+    return Math.abs(scrollY - expected) < 10 && target.getBoundingClientRect().top < innerHeight
+  })
   const anchoredPosition = await page.evaluate(() => window.scrollY)
   await page.evaluate(() => document.querySelector('a[href="/about"]').click())
   await page.waitForFunction(() => window.location.pathname === '/about' && window.location.hash === '')
@@ -141,8 +146,8 @@ test('rendered v1 legacy survives public loading, blocks checkout, supports sepa
   await page.getByRole('alert').waitFor()
   assert.deepEqual(await storedCart(page), savedLegacy)
   await page.goto(`${origin}/wishlist`)
-  await page.getByRole('button', { name: 'Move', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Move', exact: true }).click()
+  await page.getByRole('button', { name: 'Move to Cart', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Move to Cart', exact: true }).click()
   const items = (await storedCart(page)).state.items
   assert.equal(items[0].variantId, null)
   assert.equal(items[0].quantity, 2)

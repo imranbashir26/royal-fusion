@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCollectionSchema, updateCollectionSchema } from '../../backend/server/schemas/collectionAdmin.js'
 import { pageFixture, origin } from './support/variantBrowserHarness.mjs'
+import { dashboard } from '../../backend/server/tests/support/seoFixture.js'
+import { policyPages } from '../../shared/policyPages.js'
 import { productId } from './variantFixtures.mjs'
 
 const collectionId = '60000000-0000-4000-8000-000000000001'
 const categoryId = '70000000-0000-4000-8000-000000000001'
-const existingImage = 'https://cdn.example.invalid/existing.webp'
+const existingImage = 'https://res.cloudinary.com/fixture/image/upload/existing.webp'
 const uploadedImage = 'https://res.cloudinary.com/fixture/image/upload/gallery.webp'
 
 function recordLegacyAdminRequests(context) {
@@ -34,20 +36,20 @@ function adminFixture(permissions = ['*']) {
       administrator: { userId: 'actor', name: 'Operator', role: 'Admin', roleKey: 'admin', permissions },
     },
     collections: [{ id: collectionId, name: 'Royal Edit', slug: 'royal-edit', description: '',
-      bannerSecureUrl: existingImage, image: existingImage, imageUrl: existingImage,
+      bannerSecureUrl: existingImage, bannerCloudinaryPublicId: 'fixture/existing', bannerAltText: 'Existing banner', image: existingImage, imageUrl: existingImage,
       displayOrder: 0, featured: false, active: true, status: 'Published' }],
     categories: [{ id: categoryId, name: 'Eau de Parfum', slug: 'eau-de-parfum', image: existingImage,
       displayOrder: 0, showOnHomepage: false, active: true, status: 'Published' }],
     products: [{ id: productId, name: 'Baraan', slug: 'baraan', sku: 'RF-BAR-001', commerceKind: 'standard',
       categoryId, category: 'Eau de Parfum', price: 2900, stockQuantity: 12, scentFamily: 'Woody',
-      image: existingImage, gallery: [existingImage], status: 'Published', catalogRevision: '1' }],
+      image: existingImage, gallery: [existingImage], active: true, bottleSize: '50 ml', status: 'Published', catalogRevision: '1' }],
   }
 }
 
-async function setup(t, admin, path) {
+async function setup(t, admin, path, { checkLegacy = true } = {}) {
   const { page } = await pageFixture(t, { admin })
   const legacyRequests = recordLegacyAdminRequests(page.context())
-  t.after(() => assertNoLegacyAdminRequests(legacyRequests))
+  if (checkLegacy) t.after(() => assertNoLegacyAdminRequests(legacyRequests))
   page.setDefaultTimeout(15000)
   await page.context().route('**/api/v1/admin/**', async route => {
     const request = route.request(), url = new URL(request.url())
@@ -56,7 +58,18 @@ async function setup(t, admin, path) {
     admin.paths.push(url.pathname)
     admin.requests.push({ path: url.pathname, method, body, headers: request.headers(), rawBody: request.postData() })
     const reply = data => route.fulfill({ json: { data } })
-    if (url.pathname === '/api/v1/admin/seo' && method === 'GET') return reply([])
+    if (url.pathname === '/api/v1/admin/seo' && method === 'GET') return reply(dashboard())
+    if (url.pathname === '/api/v1/admin/policies') return reply({
+      items: policyPages.map(page => ({...page, cmsStatus:'missing', effectiveDate:null, updatedAt:null, revision:null, previewAvailable:false, publishedEffectiveDate:null, editUrl:null, source:'Static Content'})),
+      summary:{total:4,published:0,publishedOnly:0,draftOnly:0,unpublishedChanges:0,missing:4,drafts:0,static:4,cmsSelected:0,unavailable:0},
+      delivery:{enabled:false,scope:'server-configuration'}, studio:{baseUrl:'http://127.0.0.1:3333',editingEnabled:false}, connection:{checkedAt:'2026-12-03T00:00:00Z'},
+    })
+    if (url.pathname === '/api/v1/admin/blogs') return reply({items:[], summary:{total:0,published:0,drafts:0,unpublishedChanges:0}, facets:{authors:[],categories:[]}, pagination:{page:1,pageSize:20,total:0,totalPages:0},connection:{status:'connected',projectId:'6n1y88j4',dataset:'production',checkedAt:'2026-12-03T00:00:00Z'},studio:{baseUrl:'http://127.0.0.1:3333',createUrl:'http://127.0.0.1:3333/intent/create/type=blogPost'}})
+    if (url.pathname.startsWith('/api/v1/admin/testimonials')) return reply({items:[],total:0,page:1,pageSize:20,summary:{eligible:0,featured:0,notFeatured:0,displayed:0}})
+    if (url.pathname === '/api/v1/admin/promotions/summary') return reply({total:0,live:0,scheduled:0,inactive:0,expired:0,asOf:'2026-12-03T00:00:00Z'})
+    if (url.pathname === '/api/v1/admin/promotions') return reply({items:[],total:0,page:1,pageSize:20})
+    if (url.pathname === '/api/v1/admin/collections/banner-options') return reply([{mediaId:'fixture-media',publicId:'fixture/selected',secureUrl:uploadedImage,ownerProductId:productId,sourceProductId:productId,sourceProductName:'Baraan',altText:'Baraan lifestyle',slots:['hover']}])
+    if (/\/collections\/[^/]+\/products$/.test(url.pathname)) return reply(method==='GET'?[]:{success:true,count:body.productIds.length})
     if (url.pathname === '/api/v1/admin/media') return reply({
       secureUrl: uploadedImage, url: uploadedImage, mediaType: 'gallery', productId,
     })
@@ -78,17 +91,11 @@ async function setup(t, admin, path) {
   return page
 }
 
-async function addBanner(page, image) {
-  await page.getByRole('textbox', { name: 'Image URL or path', exact: true }).fill(image)
-  await page.getByRole('button', { name: 'Add URL', exact: true }).click()
-}
-
 test('legacy request detector catches fulfilled and aborted attempts even when another handler bypasses fixture logging', async t => {
   const admin = adminFixture()
-  const { page } = await pageFixture(t, { admin })
+  const page = await setup(t, admin, '/admin/collections', {checkLegacy:false})
   const legacyRequests = recordLegacyAdminRequests(page.context())
-  await page.goto(`${origin}/admin/dashboard`)
-  await page.getByRole('heading', { name: 'Dashboard', exact: true, level: 2 }).waitFor()
+  await page.getByRole('heading', { name: 'Collections', exact: true, level: 1 }).waitFor()
   assertNoLegacyAdminRequests(legacyRequests)
 
   // These page routes run before the harness's context route and never fall through to it.
@@ -121,27 +128,32 @@ test('Collections navigation supports modern create/update and a single banner s
   await page.getByLabel('Collection name').fill('New Collection')
   await page.getByLabel('Slug', { exact: false }).fill('new-collection')
   assert.equal(await page.locator('input[type="file"]').count(), 0)
-  await page.getByText('Image uploads are pending integration.', { exact: false }).waitFor()
-  await addBanner(page, 'https://cdn.example.invalid/first.webp')
-  await addBanner(page, 'https://cdn.example.invalid/selected.webp')
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
-  await page.getByText('Collection created.', { exact: true }).waitFor()
+  await page.getByRole('tab', {name:'Banner & Media',exact:true}).click()
+  await page.getByRole('button', {name:'View Images',exact:true}).click()
+  await page.getByRole('button', {name:'Use hover from Baraan',exact:true}).click()
+  await page.getByLabel('Banner alt text').fill('Selected Baraan lifestyle banner')
+  await page.getByRole('button', { name: 'Create Collection', exact: true }).click()
+  await page.getByText('Collection created with 0 assigned products. Archived / Inactive.', { exact: true }).waitFor()
   const created = admin.requests.find(request => request.method === 'POST')
   assert.equal(created.path, '/api/v1/admin/collections')
   assert.equal(created.headers['x-rf-csrf'], 'fixture-csrf')
-  assert.equal(created.body.bannerSecureUrl, 'https://cdn.example.invalid/selected.webp')
+  assert.equal(created.body.bannerSecureUrl, uploadedImage)
+  assert.equal(created.body.bannerCloudinaryPublicId, 'fixture/selected')
+  assert.equal(created.body.active, false)
   assert.equal(createCollectionSchema.parse(created.body).bannerSecureUrl, created.body.bannerSecureUrl)
 
   // Reloaded DTO aliases must not revive the old image when the canonical image is cleared.
   await page.goto(`${origin}/admin/collections`)
   await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
   await page.getByRole('heading', { name: 'Edit Collection', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Remove image 1', exact: true }).click()
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
-  await page.getByText('Collection updated.', { exact: true }).waitFor()
-  const updated = admin.requests.find(request => request.method === 'PUT')
+  await page.getByRole('tab', {name:'Banner & Media',exact:true}).click()
+  await page.getByRole('button', { name: 'Remove Banner Reference', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByText('Collection updated with 0 assigned products. Published / Active.', { exact: true }).waitFor()
+  const updated = admin.requests.findLast(request => request.method === 'PUT' && Object.hasOwn(request.body, 'bannerSecureUrl'))
   assert.equal(updated.headers['x-rf-csrf'], 'fixture-csrf')
   assert.equal(updated.body.bannerSecureUrl, '')
+  assert.equal(updated.body.bannerCloudinaryPublicId, '')
   assert.equal(updateCollectionSchema.parse(updated.body).bannerSecureUrl, '')
   assert.equal(admin.requests.some(request => request.path.endsWith('/media')), false)
 })
@@ -151,54 +163,55 @@ test('a new Collection without a banner submits the schema-approved empty string
   await page.getByRole('button', { name: 'Add Collection', exact: true }).click()
   await page.getByLabel('Collection name').fill('No Banner')
   await page.getByLabel('Slug', { exact: false }).fill('no-banner')
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
-  await page.getByText('Collection created.', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Create Collection', exact: true }).click()
+  await page.getByText('Collection created with 0 assigned products. Archived / Inactive.', { exact: true }).waitFor()
   const created = admin.requests.find(request => request.method === 'POST')
   assert.equal(created.body.bannerSecureUrl, '')
   assert.equal(createCollectionSchema.safeParse(created.body).success, true)
 })
 
-const pendingModules = [
-  ['banners', 'Banners & Campaigns'],
-  ['blogs', 'Blogs'], ['testimonials', 'Testimonials'],
-  ['editable-pages', 'Editable Pages'],
+const completedModules = [
+  ['banners', 'Banners & Campaigns', '/api/v1/admin/promotions'],
+  ['blogs', 'Blogs & Scent Journal', '/api/v1/admin/blogs'],
+  ['testimonials', 'Testimonials', '/api/v1/admin/testimonials'],
+  ['editable-pages', 'Custom Policy Pages', '/api/v1/admin/policies'],
 ]
-for (const [resource, title] of pendingModules) {
-  test(`${resource} keeps its direct route and shows pending integration without resource or upload requests`, async t => {
+for (const [resource, title, endpoint] of completedModules) {
+  test(`${resource} opens the completed protected CMS module without prototype or upload requests`, async t => {
     const admin = adminFixture(), page = await setup(t, admin, `/admin/${resource}`)
     await page.getByRole('heading', { name: title, exact: true, level: 1 }).waitFor()
+    await page.waitForFunction(() => !document.querySelector('main')?.textContent.includes('Loading '))
     assert.equal(new URL(page.url()).pathname, `/admin/${resource}`)
-    assert.match(await page.getByRole('status').innerText(), /Production integration.*pending.*currently unavailable/)
-    assert.equal(await page.locator('main form, main input[type="file"], main table').count(), 0)
-    assert.equal(await page.getByRole('button', { name: /^(Add |Export|Save Record)/ }).count(), 0)
-    assert.deepEqual(admin.paths.filter(path => path.includes('/admin/')), [])
+    assert.equal(await page.getByText('Integration Pending', {exact:true}).count(), 0)
+    assert.equal(await page.locator('main input[type="file"]').count(), 0)
+    assert.ok(admin.requests.some(request => request.path === endpoint))
+    assert.ok(admin.requests.every(request => request.method === 'GET'))
+    assert.equal(await page.getByRole('alert').count(), 0)
   })
 }
 
-test('SEO and Editable Pages choose their initial mode on direct and sidebar navigation and retain mode switching', async t => {
+test('SEO workspace and Owner policy dashboard retain separate direct routes and sidebar navigation', async t => {
   const admin = adminFixture(), page = await setup(t, admin, '/admin/seo')
-  const seo = page.getByRole('button', { name: 'SEO Meta', exact: true })
-  const pages = page.getByRole('button', { name: 'Editable Pages', exact: true })
-  await page.getByRole('heading', { name: 'SEO Settings', exact: true, level: 1 }).waitFor()
-  assert.equal(await seo.getAttribute('aria-pressed'), 'true')
-  await pages.click()
-  await page.getByRole('heading', { name: 'Editable Pages', exact: true, level: 1 }).waitFor()
-  assert.equal(await pages.getAttribute('aria-pressed'), 'true')
-  await page.getByRole('link', { name: 'Custom Policy Pages', exact: true }).click()
-  await page.getByRole('heading', { name: 'Editable Pages', exact: true, level: 1 }).waitFor()
-  await seo.click()
-  await page.getByRole('heading', { name: 'SEO Settings', exact: true, level: 1 }).waitFor()
-  await page.getByRole('link', { name: 'SEO Settings', exact: true }).click()
-  await page.getByRole('heading', { name: 'SEO Settings', exact: true, level: 1 }).waitFor()
-  assert.equal(await seo.getAttribute('aria-pressed'), 'true')
-  assert.ok(admin.requests.filter(request => request.path.includes('/admin/')).every(request => request.path === '/api/v1/admin/seo' && request.method === 'GET'))
+  await page.getByRole('heading', { name:'SEO Settings',exact:true,level:1 }).waitFor()
+  await page.getByRole('tab', {name:'SEO Overview',exact:true}).waitFor()
+  assert.equal(await page.getByRole('tab').count(), 4)
+  await page.getByRole('tab', {name:'Page SEO',exact:true}).click()
+  assert.equal(await page.getByRole('tab',{name:'Page SEO',exact:true}).getAttribute('aria-selected'),'true')
+  await page.getByRole('navigation', {name:'Admin navigation'}).getByRole('link', {name:'Custom Policy Pages',exact:true}).click()
+  await page.getByRole('heading', {name:'Custom Policy Pages',exact:true,level:1}).waitFor()
+  await page.getByRole('columnheader',{name:'Content Source',exact:true}).waitFor()
+  await page.getByRole('navigation', {name:'Admin navigation'}).getByRole('link', {name:'SEO Settings',exact:true}).click()
+  await page.getByRole('heading', {name:'SEO Settings',exact:true,level:1}).waitFor()
+  await page.getByRole('tab', {name:'SEO Overview',exact:true}).waitFor()
+  assert.ok(admin.requests.every(request => ['/api/v1/admin/seo','/api/v1/admin/policies'].includes(request.path) && request.method==='GET'))
 })
 
 test('Products retain their modern API and approved product-media callback with CSRF', async t => {
   const admin = adminFixture(), page = await setup(t, admin, '/admin/products')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor()
-  await page.locator('input[type="file"]').first().setInputFiles({
+  await page.getByRole('tab', {name:'Media & Gallery',exact:true}).click()
+  await page.getByLabel('Upload Gallery Images', {exact:true}).setInputFiles({
     name: 'gallery.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=', 'base64'),
   })
@@ -219,6 +232,7 @@ test('product occasion and note chips preserve legacy values and submit the exis
   const page = await setup(t, admin, '/admin/products')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor()
+  await page.getByRole('tab', {name:'Fragrance Profile',exact:true}).click()
   const occasion = page.getByRole('group', { name: 'Occasion' })
   assert.equal(await occasion.getByRole('button', { name: `Remove ${legacy} from Occasion` }).count(), 1)
   assert.match(await occasion.innerText(), /saved value exceeds 30 characters/)
@@ -256,8 +270,9 @@ test('product occasion and note chips preserve legacy values and submit the exis
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `No document overflow at ${width}px`)
     assert.equal(await occasion.evaluate(element => element.getBoundingClientRect().right <= window.innerWidth + 1), true, `Occasion field fits at ${width}px`)
   }
+  await page.getByRole('tab', {name:'Basic Information',exact:true}).click()
   await page.getByLabel('Product name *').fill('Baraan Updated')
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click()
   await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor({ state: 'hidden' })
   const saved = admin.requests.find(request => request.method === 'PUT' && request.path.endsWith(productId))
   assert.deepEqual(saved.body.occasion, [legacy, '🌹'.repeat(30)])
@@ -271,13 +286,18 @@ test('product occasion and note chips preserve legacy values and submit the exis
   await page.getByLabel('Product name *').fill('New Fragrance')
   await page.getByLabel('Slug *').fill('new-fragrance')
   await page.getByLabel('SKU *').fill('RF-NEW-1')
+  await page.getByRole('tab', {name:'Pricing & Inventory',exact:true}).click()
   await page.getByLabel('Regular price *').fill('3500')
   await page.getByLabel('Stock quantity *').fill('2')
+  await page.getByRole('tab', {name:'Fragrance Profile',exact:true}).click()
   await page.getByLabel('Fragrance family *').fill('Floral')
-  await page.getByLabel('Primary image URL').fill('/fixture.webp')
+  await page.getByRole('tab', {name:'Media & Gallery',exact:true}).click()
+  await page.getByLabel('Image URL or path', {exact:true}).first().fill('/fixture.webp')
+  await page.getByRole('button',{name:'Add URL',exact:true}).first().click()
+  await page.getByRole('tab', {name:'Fragrance Profile',exact:true}).click()
   await page.getByRole('group', { name: 'Occasion' }).getByRole('textbox', { name: 'Custom occasion' }).fill('Spring Wedding')
   await page.getByRole('group', { name: 'Occasion' }).getByRole('button', { name: 'Add Custom' }).click()
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByRole('button', { name: 'Create Product', exact: true }).click()
   await page.getByRole('heading', { name: 'Add Product', exact: true }).waitFor({ state: 'hidden' })
   const created = admin.requests.find(request => request.method === 'POST' && request.path === '/api/v1/admin/products')
   assert.deepEqual(created.body.occasion, ['Spring Wedding'])
@@ -290,8 +310,8 @@ test('Categories retain their modern create contract and CSRF while unsupported 
   await page.getByLabel('Category name').fill('Royal Category')
   await page.getByLabel('Slug', { exact: false }).fill('royal-category')
   assert.equal(await page.locator('input[type="file"]').count(), 0)
-  await addBanner(page, existingImage)
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByLabel('Category image URL', {exact:true}).fill(existingImage)
+  await page.getByRole('button', { name: 'Create Category', exact: true }).click()
   await page.getByText('Category created.', { exact: true }).waitFor()
   const created = admin.requests.find(request => request.method === 'POST')
   assert.equal(created.path, '/api/v1/admin/categories')
@@ -315,7 +335,7 @@ test('new routes retain authentication and administrator boundaries', async t =>
 
 test('Collection mutation controls and navigation retain permission checks', async t => {
   const admin = adminFixture(['catalog.read']), page = await setup(t, admin, '/admin/collections')
-  await page.getByRole('cell', { name: 'Royal Edit', exact: true }).waitFor()
+  await page.getByText('Royal Edit', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: /^(Add Collection|Edit|Delete)$/ }).count(), 0)
   assert.equal(await page.getByRole('link', { name: 'Curated Collections', exact: true }).count(), 0)
   assert.equal(admin.requests.every(request => request.method === 'GET'), true)

@@ -33,8 +33,9 @@ async function setup(t, admin = adminFixture()) {
       if (['POST', 'PUT'].includes(req.method())) {
         if (admin.pending) await admin.pending
         admin.coupon = { ...admin.coupon, ...req.postDataJSON(), updatedAt: '2026-10-10T00:00:01Z' }; data = admin.coupon
-      } else if (id) data = { ...admin.coupon, productIds: ['monetary-parent-pack'], categoryIds: ['parent-category'], legacyProductIds: [], legacyCategoryIds: [], restrictionsTruncated: false, redemptionCount: 3, redemptions: [{ id: 'redemption', discount_amount: 45, created_at: '2026-10-09' }], ...admin.restrictions }
-      else data = { items: [admin.coupon], total: 1, page: 1, pageSize: 20 }
+      } else if (id === 'summary') data = {totalCoupons:1,activeCoupons:admin.coupon.status==='Active'?1:0,inactiveCoupons:admin.coupon.status==='Inactive'?1:0,totalRedemptions:3}
+      else if (id) data = { ...admin.coupon, productIds: ['monetary-parent-pack'], categoryIds: ['parent-category'], legacyProductIds: [], legacyCategoryIds: [], restrictionsTruncated: false, redemptionCount: 3, redemptions: [{ id: 'redemption', discount_amount: 45, created_at: '2026-10-09' }], ...admin.restrictions }
+      else data = { items: [admin.coupon], total: 1, page: 1, pageSize: 20, validityAsOf:'2026-12-01' }
     } else if (resource === 'seo') {
       if (req.method() === 'PUT') {
         if(admin.writeMode==='conflict')return route.fulfill({status:409,json:{error:{code:'SEO_CONFLICT',message:'Explicitly reload and review.'}}})
@@ -72,13 +73,16 @@ test('coupon details and configuration/status updates preserve restrictions and 
   await page.goto(`${origin}/admin/coupons`)
   await page.getByRole('button', { name: 'View coupon PARENT10', exact: true }).click()
   await page.getByText('Product restrictions: Modern restrictions', { exact: true }).waitFor()
-  await page.getByText('Modern product IDs: monetary-parent-pack', { exact: true }).waitFor()
+  await page.getByText('Product restrictions: Modern restrictions', {exact:true}).click()
+  await page.getByText('Modern IDs: monetary-parent-pack', { exact: true }).waitFor()
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
   await page.getByRole('button', { name: 'Edit coupon PARENT10', exact: true }).click()
-  assert.equal(await page.getByLabel('Coupon code', { exact: true }).isDisabled(), true)
-  assert.equal(await page.getByLabel('Coupon type', { exact: true }).isDisabled(), true)
-  await page.getByLabel('Status', { exact: true }).selectOption('Inactive')
-  await page.getByRole('button', { name: 'Save Coupon', exact: true }).click()
-  await page.getByRole('status').filter({ hasText: 'Coupon saved.' }).waitFor()
+  assert.equal(await page.getByRole('dialog').getByRole('textbox',{name:/^Coupon code/}).isDisabled(), true)
+  assert.equal(await page.getByRole('combobox', {name:/^Coupon type/}).isDisabled(), true)
+  await page.getByRole('tab',{name:'Status & Summary',exact:true}).click()
+  await page.getByRole('switch',{name:'Coupon active',exact:true}).click()
+  await page.getByRole('button', { name: /^(Create Coupon|Save Changes)$/, exact: true }).click()
+  await page.getByRole('status').filter({ hasText: /^(PARENT10 changes saved\.|SAFE10 created\.|GLOBALCAP created\.)$/ }).waitFor()
   const mutations = admin.requests.filter(req => req.method === 'PUT')
   assert.equal(mutations.length, 1); assert.equal(mutations[0].headers['x-rf-csrf'], 'fixture-csrf')
   assert.equal(mutations[0].body.expectedUpdatedAt, '2026-10-10T00:00:00Z')
@@ -91,16 +95,16 @@ test('coupon creation defaults inactive and blocks duplicate submissions while p
   let release; admin.pending = new Promise(resolve => { release = resolve })
   await page.goto(`${origin}/admin/coupons`)
   await page.getByRole('button', { name: 'Add Coupon', exact: true }).click()
-  await page.getByLabel('Coupon code', { exact: true }).fill('SAFE10')
-  await page.getByRole('button', { name: 'Save Coupon', exact: true }).click()
+  await page.getByRole('dialog').getByRole('textbox',{name:/^Coupon code/}).fill('SAFE10')
+  await page.getByRole('button', { name: /^(Create Coupon|Save Changes)$/, exact: true }).click()
   try {
     await page.getByRole('button', { name: 'Saving…', exact: true }).waitFor()
-    await page.getByRole('form', { name: 'Coupon configuration' }).evaluate(form => {
+    await page.locator('form#coupon-form, .coupon-modal form').evaluate(form => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
   } finally { release() }
-  await page.getByRole('status').filter({ hasText: 'Coupon saved.' }).waitFor()
+  await page.getByRole('status').filter({ hasText: /^(PARENT10 changes saved\.|SAFE10 created\.|GLOBALCAP created\.)$/ }).waitFor()
   const mutations = admin.requests.filter(req => req.method === 'POST')
   assert.equal(mutations.length, 1); assert.equal(mutations[0].body.status, 'Inactive'); assert.equal('usedCount' in mutations[0].body, false)
 })
@@ -243,7 +247,7 @@ test('Phase 3 errors are safe and expired sessions return to Admin Login', async
   for (const route of ['customers', 'coupons', 'seo']) {
     const admin = adminFixture(); admin.mode = 'error'; const page = await setup(t, admin)
     await page.goto(`${origin}/admin/${route}`)
-    await page.getByRole('alert').filter({ hasText: 'This request could not be completed.' }).waitFor()
+    await page.getByRole('alert').filter({ hasText: route === 'seo' ? 'SEO settings could not be refreshed. Existing edits are retained; writes are disabled.' : 'This request could not be completed.' }).first().waitFor()
     assert.doesNotMatch(await page.locator('main').innerText(), /secret database|stack trace/)
   }
   const admin = adminFixture(); admin.mode = 'expired'; const page = await setup(t, admin)
@@ -279,14 +283,16 @@ test('coupon details display legacy-only and mixed restrictions accurately witho
     const page = await setup(t, admin)
     await page.goto(`${origin}/admin/coupons`)
     await page.getByRole('button', { name: 'View coupon PARENT10', exact: true }).click()
-    const details = page.getByRole('region', { name: 'Coupon details' })
+    const details = page.getByRole('dialog')
     await details.getByText(`Product restrictions: ${source}`, { exact: true }).waitFor()
     await details.getByText(`Category restrictions: ${source}`, { exact: true }).waitFor()
-    await details.getByText('Historical product IDs (preserved): historical-parent', { exact: true }).waitFor()
-    await details.getByText('Historical category IDs (preserved): historical-category', { exact: true }).waitFor()
+    await details.getByText(/Product restrictions:/).click()
+    await details.getByText('Historical IDs: historical-parent', { exact: true }).waitFor()
+    await details.getByText(/Category restrictions:/).click()
+    await details.getByText('Historical IDs: historical-category', { exact: true }).waitFor()
     if (modern.length) {
-      await details.getByText('Modern product IDs: modern-parent', { exact: true }).waitFor()
-      await details.getByText('Modern category IDs: modern-category', { exact: true }).waitFor()
+      await details.getByText('Modern IDs: modern-parent', { exact: true }).waitFor()
+      await details.getByText('Modern IDs: modern-category', { exact: true }).waitFor()
     }
     assert.doesNotMatch(await details.innerText(), /Unrestricted|All monetary parent products|All categories/)
     assert.ok(admin.requests.every(req => req.method === 'GET'))
@@ -300,9 +306,10 @@ test('coupon details tolerate missing/null arrays and mark unrestricted only whe
   const page = await setup(t, admin)
   await page.goto(`${origin}/admin/coupons`)
   await page.getByRole('button', { name: 'View coupon PARENT10', exact: true }).click()
-  const details = page.getByRole('region', { name: 'Coupon details' })
+  const details = page.getByRole('dialog')
   await details.getByText('Product restrictions: Historical restrictions', { exact: true }).waitFor()
-  await details.getByText('Historical product IDs (preserved): historical-parent', { exact: true }).waitFor()
+  await details.getByText(/Product restrictions:/).click()
+    await details.getByText('Historical IDs: historical-parent', { exact: true }).waitFor()
   await details.getByText('Category restrictions: Unrestricted', { exact: true }).waitFor()
   assert.ok(admin.requests.every(req => req.method === 'GET'))
 })
@@ -314,7 +321,7 @@ test('public canonicals reject foreign, malformed and historical stored hosts an
   for (canonical of ['https://foreign.example/contact', 'https://old.royalfusion.example/contact', 'https://[invalid/contact', 'https://foreign.example/contact?x=1', '/contact', '']) {
     await page.goto(`${origin}/contact?tracking=1`)
     await page.waitForFunction(() => document.title === 'Canonical verification')
-    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${origin}/contact`, canonical)
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${canonicalOrigin}/contact`, canonical)
   }
 })
 
@@ -322,11 +329,11 @@ test('public canonicals reject foreign, malformed and historical stored hosts an
 test('percentage-only creation supports a cap and minimum while legacy types remain readable',async t=>{
  const admin=adminFixture(['coupons.manage']),page=await setup(t,admin)
  await page.goto(origin+'/admin/coupons');await page.getByRole('button',{name:'Add Coupon',exact:true}).click()
- assert.deepEqual(await page.getByLabel('Coupon type',{exact:true}).locator('option').allTextContents(),['Percentage'])
- await page.getByLabel('Coupon code',{exact:true}).fill('GLOBALCAP');await page.getByLabel('Maximum discount amount',{exact:true}).fill('150.25');await page.getByLabel('Minimum order amount',{exact:true}).fill('1000.05')
- await page.getByRole('button',{name:'Save Coupon',exact:true}).click();await page.getByRole('status').filter({hasText:'Coupon saved.'}).waitFor()
+ assert.deepEqual(await page.getByRole('combobox',{name:/^Coupon type/}).locator('option').allTextContents(),['Percentage'])
+ await page.getByRole('dialog').getByRole('textbox',{name:/^Coupon code/}).fill('GLOBALCAP');await page.getByRole('tab',{name:'Discount Rules',exact:true}).click();await page.getByRole('dialog').getByRole('spinbutton',{name:/^Maximum discount amount/}).fill('150.25');await page.getByRole('dialog').getByRole('spinbutton',{name:/^Minimum order amount/}).fill('1000.05')
+ await page.getByRole('button',{name:/^(Create Coupon|Save Changes)$/,exact:true}).click();await page.getByRole('status').filter({hasText:/^(PARENT10 changes saved\.|SAFE10 created\.|GLOBALCAP created\.)$/}).waitFor()
  const submitted=admin.requests.find(r=>r.method==='POST').body;assert.equal(submitted.type,'Percentage');assert.equal(submitted.maxDiscountAmount,150.25);assert.equal(submitted.minimumOrderAmount,1000.05);assert(!('pricingPolicy'in submitted))
  const legacy=adminFixture(['coupons.manage']);legacy.coupon.type='Fixed Amount';legacy.coupon.discountValue=100
- const other=await setup(t,legacy);await other.goto(origin+'/admin/coupons');await other.getByRole('button',{name:'View coupon PARENT10',exact:true}).click();await other.getByText('Legacy coupon — existing terms preserved',{exact:true}).waitFor()
- await other.getByRole('button',{name:'Edit coupon PARENT10',exact:true}).click();assert.equal(await other.getByLabel('Coupon type',{exact:true}).inputValue(),'Fixed Amount');assert(await other.getByLabel('Coupon type',{exact:true}).isDisabled())
+ const other=await setup(t,legacy);await other.goto(origin+'/admin/coupons');await other.getByRole('button',{name:'View coupon PARENT10',exact:true}).click();await other.getByText('Legacy coupon · original terms preserved',{exact:true}).waitFor()
+ await other.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();await other.getByRole('button',{name:'Edit coupon PARENT10',exact:true}).click();assert.equal(await other.getByRole('combobox',{name:/^Coupon type/}).inputValue(),'Fixed Amount');assert(await other.getByRole('combobox',{name:/^Coupon type/}).isDisabled())
 })

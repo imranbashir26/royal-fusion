@@ -5,13 +5,13 @@ import os from 'node:os'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import {nativeGroups,tapTotals} from './backend-test-selection.mjs'
+import {nativeGroups,legacyAcceptanceFiles,tapTotals} from './backend-test-selection.mjs'
 import {runOwnedNativeCommand} from './owned-native-command.mjs'
 const INITDB_TIMEOUT_MS=120000
 const root=fileURLToPath(new URL('../../..',import.meta.url))
 const options = Object.fromEntries(process.argv.slice(2).reduce((a,v,i,all) => v.startsWith('--') ? [...a,[v.slice(2),all[i+1]]] : a,[]))
 options.selection ??= 'all'
-if(![...Object.keys(nativeGroups),'native','api','sql','retirement'].includes(options.selection))throw Error('Invalid test selection')
+if(![...Object.keys(nativeGroups),'native','api','sql','retirement','acceptance'].includes(options.selection))throw Error('Invalid test selection')
 const bin = options['pg-bin']
 const pgModule = options['pg-module']
 if (!bin || !pgModule) throw Error('Specify --pg-bin (PostgreSQL 17 binaries) and --pg-module (local pg/lib/index.js)')
@@ -126,7 +126,7 @@ try {
  const config={cluster:cluster.replaceAll('\\','/'),marker,port,pgModule:path.resolve(pgModule),version,pgBin:path.resolve(bin)}
  const configuration=path.join(output,'native-config.json');fs.writeFileSync(configuration,JSON.stringify(config,null,2))
 
- const tests=nativeGroups[options.selection]??(options.selection==='native'?['checked-v1-native.test.js','checked-v1-api-native.test.js']:options.selection==='retirement'?['checkout-retirement-native.test.js']:options.selection==='api'?['orders-v2.test.js']:['checkout-v2-sql.test.js'])
+ const tests=nativeGroups[options.selection]??(options.selection==='acceptance'?legacyAcceptanceFiles:options.selection==='native'?['checked-v1-native.test.js','checked-v1-api-native.test.js']:options.selection==='retirement'?['checkout-retirement-native.test.js']:options.selection==='api'?['orders-v2.test.js']:['checkout-v2-sql.test.js'])
  phase='tests';report.tests.started=true
  result=await runTests(['--test','--test-concurrency=1','--test-reporter=tap',...(options.pattern?['--test-name-pattern='+options.pattern]:[]),...tests.map(p=>'backend/server/tests/'+p)],{...process.env,RF_RELEASE005_NATIVE_CONFIG:configuration,RF_REFRESH_RELEASE008_MANIFESTS:options['refresh-manifests']==='true'?'true':'false'})
  report.tests.exitCode=result.status

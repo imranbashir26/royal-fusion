@@ -36,6 +36,7 @@ function sampleCollection(overrides = {}) {
     featured: true,
     active: true,
     bannerSecureUrl: 'https://res.cloudinary.com/royal-fusion/image/upload/v1/banner.webp',
+    bannerCloudinaryPublicId: 'royal-fusion/products/fixture/banner',
     bannerAltText: 'Royal Fusion Originals banner',
     seoTitle: 'Royal Fusion Originals',
     seoDescription: 'Explore our originals.',
@@ -47,9 +48,13 @@ async function start() {
   const db = {
     collections: [],
     product_collections: [],
-    products: [],
+    products: [{ id: randomUUID(), name: 'Banner source', status: 'Published', active: true,
+      commerce_kind: 'standard', main_image_url: sampleCollection().bannerSecureUrl }],
+    product_media: [{ id: randomUUID(), cloudinary_public_id: sampleCollection().bannerCloudinaryPublicId,
+      secure_url: sampleCollection().bannerSecureUrl, media_type: 'image' }],
     audits: [],
   }
+  db.product_media[0].product_id = db.products[0].id
   const client = mockClient(db)
   const runtime = {
     config,
@@ -385,6 +390,21 @@ test('one product can belong to multiple collections without a legacy text assig
   assert.equal(api.db.products.find((product) => product.id === productId).collection, 'Legacy Label')
 })
 
+test('banner reuse rejects missing identities, unknown media and withdrawn product references without writes', async () => {
+  for (const invalid of ['missing identity', 'unknown media', 'withdrawn product']) {
+    const api = await start()
+    const input = sampleCollection()
+    if (invalid === 'missing identity') delete input.bannerCloudinaryPublicId
+    if (invalid === 'unknown media') input.bannerCloudinaryPublicId = 'fixture/not-recorded'
+    if (invalid === 'withdrawn product') api.db.products[0].active = false
+    const before = structuredClone(api.db)
+    const response = await request(api, '', { method: 'POST', actor: 'owner', body: input })
+    assert.equal(response.status, 400, invalid)
+    assert.equal(response.body.error.code, 'INVALID_BANNER_REFERENCE', invalid)
+    assert.deepEqual(api.db, before, 'Rejected banner selection must not mutate records or audits')
+  }
+})
+
 test('collection architecture maintains isolation from prototype files', () => {
   const routerSource = readFileSync(path.join(root, 'backend/server/routes/adminCollectionsV1.js'), 'utf8')
   assert.equal(routerSource.includes('prototype'), false)
@@ -454,6 +474,8 @@ class MockQuery {
     this.slice = [from, to]
     return this
   }
+  contains(key, values) { this.filters.push(row => Array.isArray(row[key]) && values.every(value => row[key].includes(value))); return this }
+  limit(count) { this.slice = [0, count - 1]; return this }
   insert(value) {
     this.mode = 'insert'
     this.value = value

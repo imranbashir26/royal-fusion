@@ -66,7 +66,8 @@ async function open(page, scope = 'products') {
 }
 async function select(page, name, option = 'Size: 50 ml') {
   await editor(page).getByRole('button', {name: `Choose ${name}`, exact: true}).click()
-  await editor(page).getByRole('button', {name: `Add ${name} ${option}`, exact: true}).click()
+  if (option === 'fixed pack') await editor(page).getByRole('button',{name:`Add ${name} fixed pack`,exact:true}).click()
+  else await editor(page).getByRole('checkbox', {name: new RegExp(`^${name} ${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · SKU `)}).check()
 }
 async function amount(page, name, value, option) {await row(page, name, option).getByLabel('Fixed sale amount (PKR)', {exact: true}).fill(value)}
 async function review(page) {await editor(page).getByRole('button', {name: 'Review changes', exact: true}).click(); await page.getByRole('region', {name: 'Confirm bulk review'}).waitFor()}
@@ -79,7 +80,7 @@ test('Single, multi-variant and tester selection; independent exact amounts/wind
   await open(page)
   await page.getByRole('button', {name: 'Choose Perfume 1', exact: true}).click()
   assert.equal(await editor(page).getByRole('article').count(), 0, 'Loading a multi-variant product must select nothing')
-  await page.getByRole('button', {name: 'Add Perfume 1 Size: 100 ml', exact: true}).click()
+  await page.getByRole('checkbox', {name: /^Perfume 1 Size: 100 ml · SKU /}).click()
   await select(page, 'Perfume 2', 'Size: 5 ml')
   await amount(page, 'Perfume 1', '2400.75', 'Size: 100 ml'); await amount(page, 'Perfume 2', '1700.25', 'Size: 5 ml')
   await row(page, 'Perfume 1', 'Size: 100 ml').getByLabel('Sale start (inclusive, ISO offset)').fill(start)
@@ -117,12 +118,14 @@ test('Fixed pack uses separate parent/definition revisions and independent price
 test('Selection survives list pagination/filter changes; duplicates rejected and rows removable', {timeout: 90000}, async t => {
   const products = [product(1), product(2)], {page} = await fixture(t, {products, list: url => {const page = Number(url.searchParams.get('page')); return {items: [products[page - 1]], page, pageSize: 25, total: 2, totalPages: 2}}})
   await open(page); await select(page, 'Perfume 1')
-  await page.getByRole('button', {name: 'Add Perfume 1 Size: 50 ml', exact: true}).click()
-  await editor(page).getByRole('alert').filter({hasText: 'already selected'}).waitFor()
+  const selected = page.getByRole('checkbox', {name: /^Perfume 1 Size: 50 ml · SKU /})
+  assert.equal(await selected.isChecked(), true)
+  await selected.check()
+  assert.equal(await editor(page).getByRole('article').count(), 1, 'Rechecking a selected variant cannot duplicate its row')
   await page.getByRole('button', {name: 'Next', exact: true}).click()
   await select(page, 'Perfume 2')
   assert.equal(await editor(page).getByRole('article').count(), 2)
-  await page.getByPlaceholder('Search products...').fill('Perfume')
+  await page.getByRole('searchbox',{name:'Search products',exact:true}).fill('Perfume')
   await page.getByRole('button', {name: 'Choose Perfume 1', exact: true}).waitFor()
   assert.equal(await editor(page).getByRole('article').count(), 2)
   await row(page, 'Perfume 1').getByRole('button', {name: 'Remove row', exact: true}).click()
@@ -132,9 +135,12 @@ test('Selection survives list pagination/filter changes; duplicates rejected and
 test('Selection cap is enforced at exactly 50 canonical rows', {timeout: 120000}, async t => {
   const {page} = await fixture(t, {products: [product(1, {count: 51})]})
   await open(page); await page.getByRole('button', {name: 'Choose Perfume 1', exact: true}).click()
-  for (let i = 0; i < 50; i++) await page.getByRole('button', {name: `Add Perfume 1 Size: ${50 + i * 50} ml`, exact: true}).click()
-  await page.getByRole('button', {name: 'Add Perfume 1 Size: 2550 ml', exact: true}).click()
-  await editor(page).getByRole('alert').filter({hasText: 'Maximum 50 rows'}).waitFor()
+  for (let i = 0; i < 50; i++) await page.getByRole('checkbox', {name: new RegExp(`^Perfume 1 Size: ${50 + i * 50} ml · SKU `)}).check()
+  const overflow = page.getByRole('checkbox', {name: /^Perfume 1 Size: 2550 ml · SKU /})
+  assert.equal(await overflow.isDisabled(), true, 'The 51st canonical selection must be unavailable')
+  await page.getByRole('checkbox',{name:/^Perfume 1 Size: 50 ml · SKU /}).uncheck()
+  assert.equal(await overflow.isEnabled(), true)
+  await overflow.check()
   assert.equal(await editor(page).getByRole('article').count(), 50)
 })
 
@@ -338,7 +344,7 @@ test('Expired pricing refreshes through detail API; failed refresh hides effecti
       const states = (await editor(page).locator('[role="status"], [role="alert"]').allInnerTexts()).slice(0, 3).map(safe)
       t.diagnostic(`BULK_EXPIRY_TEST20_FAILURE ${JSON.stringify({
         elapsedMs: elapsed(), rowAddedMs, handlerInstalledMs, detailGetCount, detailEvents,
-        rowExists: exists > 0, rowVisible: visible, rowText,
+        selectionChecked: await editor(page).getByRole('checkbox',{name:/^Perfume 1 Size: 50 ml · SKU /}).isChecked().catch(()=>null), rowExists: exists > 0, rowVisible: visible, rowText,
         refreshRequiredVisible: rowText.includes('Refresh required'), loadingVisible: /loading/i.test(rowText) || states.some(x => /loading/i.test(x)),
         errorVisible: states.some(x => /error|unavailable|failed/i.test(x)), expectedMessageInRow: rowText.includes('Effective at database snapshot: Refresh required'),
         locatorMatches: visible ? await saleRow.getByText(/Effective at database snapshot: Refresh required/).count() : 0,
@@ -367,7 +373,7 @@ test('An early expiry callback still reaches the deadline and hides the stale pr
   })
   await open(page)
   await editor(page).getByRole('button', {name: 'Choose Perfume 1', exact: true}).click()
-  const add = editor(page).getByRole('button', {name: 'Add Perfume 1 Size: 50 ml', exact: true})
+  const add = editor(page).getByRole('checkbox', {name: /^Perfume 1 Size: 50 ml · SKU /})
   await add.waitFor()
   assert.equal(reads.filter(x => x === products[0].id).length, 1)
   let refreshRequests = 0
@@ -389,7 +395,7 @@ test('An early expiry callback still reaches the deadline and hides the stale pr
 test('Two explicit sibling variants serialize one product group with independent amounts', {timeout: 90000}, async t => {
   const {page, writes} = await fixture(t, {products: [product(1, {count: 2})]})
   await open(page); await select(page, 'Perfume 1')
-  await page.getByRole('button', {name: 'Add Perfume 1 Size: 100 ml', exact: true}).click()
+  await page.getByRole('checkbox', {name: /^Perfume 1 Size: 100 ml · SKU /}).click()
   await amount(page, 'Perfume 1', '2300.25'); await amount(page, 'Perfume 1', '2100.75', 'Size: 100 ml')
   await submit(page); await finished(page, 'All groups saved')
   assert.equal(writes.length, 1)
@@ -480,11 +486,12 @@ test('Server expiry refresh accepts authoritative effective price without replac
     await page.addInitScript(() => {Date.now = () => 4102444800000})
     await open(page)
     await editor(page).getByRole('button', {name: 'Choose Perfume 1', exact: true}).click()
-    const add = editor(page).getByRole('button', {name: 'Add Perfume 1 Size: 50 ml', exact: true})
+    const add = editor(page).getByRole('checkbox', {name: /^Perfume 1 Size: 50 ml · SKU /})
     await add.waitFor()
     assert.equal(reads.filter(x => x === products[0].id).length, 1, 'Initial selection must use the expiring sale snapshot')
     Object.assign(data.get(products[0].id).variants[0], {effectivePrice: 2900, saleActive: false, pricingAt: '2026-10-16T00:00:04Z', validUntil: null})
-    await add.click()
+    await add.check()
+    assert.equal(await add.isChecked(),true,'The canonical variant is explicitly selected')
     await row(page, 'Perfume 1').getByText(/Effective at database snapshot:.*2,900.00/).waitFor({timeout: 12000})
     assert.equal(reads.filter(x => x === products[0].id).length, 2)
     assert.equal(await row(page, 'Perfume 1').getByLabel('Fixed sale amount (PKR)').inputValue(), '2400.25')
@@ -497,7 +504,7 @@ test('Server expiry refresh accepts authoritative effective price without replac
       const alerts = (await editor(page).locator('[role="alert"]').allInnerTexts()).slice(0, 3).map(safe)
       t.diagnostic(`BULK_EXPIRY_FAILURE ${JSON.stringify({
         elapsedMs: elapsed(), detailGetCount, detailEvents, refreshCompletedBeforeFailure: Boolean(detailEvents[1]?.finishedMs),
-        rowExists: exists > 0, rowVisible: visible, rowText: text, refreshRequired: text.includes('Refresh required'),
+        selectionChecked: await editor(page).getByRole('checkbox',{name:/^Perfume 1 Size: 50 ml · SKU /}).isChecked().catch(()=>null), rowExists: exists > 0, rowVisible: visible, rowText: text, refreshRequired: text.includes('Refresh required'),
         expectedTextInRow: /Effective at database snapshot:.*2,900\.00/.test(text),
         locatorMatches: visible ? await saleRow.getByText(/Effective at database snapshot:.*2,900\.00/).count() : 0,
         alerts,
@@ -513,6 +520,6 @@ test('Mismatched authoritative parent identity fails selection instead of editin
   await open(page); await page.getByRole('button', {name: 'Choose Perfume 1', exact: true}).click()
   await editor(page).getByRole('alert').filter({hasText: 'Authoritative detail identity does not match'}).waitFor()
   assert.equal(await editor(page).getByRole('article').count(), 0)
-  assert.equal(await page.getByRole('button', {name: /^Add Perfume/}).count(), 0)
+  assert.equal(await page.getByRole('checkbox', {name: /^Perfume/}).count(), 0)
   assert.equal(writes.length, 0)
 })

@@ -56,13 +56,15 @@ before(async () => {
             const { refresh, isLoading, catalogError, products } = useStorefront();
             const navigate = useNavigate();
             const [completedRefreshes, setCompletedRefreshes] = React.useState(0);
+            const [refreshing, setRefreshing] = React.useState(false);
             async function refreshFromButton() {
-              await refresh();
-              setCompletedRefreshes(count => count + 1);
+              setRefreshing(true);
+              try { await refresh(); setCompletedRefreshes(count => count + 1); }
+              finally { setRefreshing(false); }
             }
             return h(React.Fragment, null,
-              h('button', { 'data-testid': 'refresh', 'data-refresh-completed': completedRefreshes, disabled: isLoading, onClick: refreshFromButton }, 'Refresh catalog'),
-              h('output', { 'data-testid': 'catalog' }, isLoading ? 'loading' : catalogError ?? 'success:' + products.length),
+              h('button', { 'data-testid': 'refresh', 'data-refresh-completed': completedRefreshes, disabled: isLoading || refreshing, onClick: refreshFromButton }, 'Refresh catalog'),
+              h('output', { 'data-testid': 'catalog' }, isLoading || refreshing ? 'loading' : catalogError ?? 'success:' + products.length),
               h('button', { onClick: () => navigate('/__phase2/product/royal-test') }, 'Change product'),
               h('button', { onClick: () => useCartStore.getState().openCart() }, 'Open test cart'),
               h('main', null, h(Routes, null,

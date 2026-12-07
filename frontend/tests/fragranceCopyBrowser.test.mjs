@@ -27,6 +27,7 @@ async function setup(t, { add = true } = {}) {
     const request = route.request(), url = new URL(request.url()), method = request.method()
     state.requests.push({ path: url.pathname, search: url.searchParams.get('search'), page: url.searchParams.get('page'), method, body: method === 'GET' ? null : request.postDataJSON() })
     const reply = data => route.fulfill({ json: { data } })
+    if (url.pathname === '/api/v1/admin/media/capabilities') return reply({mediaV2:false,imageLimits:{standard:5},videoLimits:{standard:2}})
     if (url.pathname.endsWith('/sale-capabilities')) return reply({ scheduledSaleWrites: true })
     if (url.pathname.endsWith('/categories')) return reply({ items: [], total: 0 })
     if (url.pathname.endsWith('/seo')) return reply([])
@@ -48,7 +49,10 @@ async function setup(t, { add = true } = {}) {
   })
   await page.goto(`${origin}/admin/products`, { waitUntil: 'domcontentloaded', timeout: 30000 })
   await page.getByRole('button', { name: 'Add Product', exact: true }).waitFor()
-  if (add) await page.getByRole('button', { name: 'Add Product', exact: true }).click()
+  if (add) {
+    await page.getByRole('button', { name: 'Add Product', exact: true }).click()
+    await page.locator('summary').filter({hasText:'Copy Fragrance Details'}).click()
+  }
   const copy = page.getByRole('group', { name: 'Copy Fragrance Details', exact: true })
   // The wrapping label's textContent includes its options. Match the control's
   // accessible name, which correctly excludes those option descendants.
@@ -69,11 +73,33 @@ async function setup(t, { add = true } = {}) {
     await page.screenshot({ path: `${artifacts}/selector-diagnostic.png` })
     throw new Error(`${error.message}\nSource diagnostics: ${JSON.stringify(diagnostics)}`)
   })
-  t.after(() => assert.equal(state.requests.some(request => request.path.includes('/media')), false, 'No media endpoint is called'))
+  t.after(() => {
+    assert.equal(state.requests.some(request => request.path.includes('/media') && request.method !== 'GET'),false,'Copying never mutates media')
+    assert.ok(state.requests.filter(request => request.path.includes('/media')).every(request => request.path === '/api/v1/admin/media/capabilities'))
+  })
   return { state, page, copy, select, button }
 }
 
+async function fillField(page, name, value) {
+  const tab = /Regular price|Stock quantity/.test(name) ? 'Pricing & Inventory' : /Fragrance family|Concentration|Longevity/.test(name) ? 'Fragrance Profile' : name === 'Primary image URL' ? 'Media & Gallery' : 'Basic Information'
+  await page.getByRole('tab',{name:tab,exact:true}).click()
+  if (name === 'Primary image URL') {
+    await page.getByLabel('Image URL or path',{exact:true}).first().fill(value)
+    await page.getByRole('button',{name:'Add URL',exact:true}).first().click()
+  } else await page.getByLabel(name,{exact:true}).fill(value)
+  await page.getByRole('tab',{name:'Basic Information',exact:true}).click()
+}
+
+async function fieldValue(page, name) {
+  const tab = /Regular price|Stock quantity/.test(name) ? 'Pricing & Inventory' : /Fragrance family|Concentration|Longevity/.test(name) ? 'Fragrance Profile' : 'Basic Information'
+  await page.getByRole('tab',{name:tab,exact:true}).click()
+  const value = await page.getByRole('textbox',{name,exact:true}).or(page.getByRole('spinbutton',{name,exact:true})).inputValue()
+  await page.getByRole('tab',{name:'Basic Information',exact:true}).click()
+  return value
+}
+
 async function choose(select, id = ids[0]) {
+  await select.page().getByRole('tab',{name:'Basic Information',exact:true}).click()
   await select.locator(`option[value="${id}"]`).waitFor({ state: 'attached' })
   await select.selectOption(id)
 }
@@ -89,7 +115,7 @@ test('search by name/SKU, source disambiguation, tester/Attar selection, empty s
   await choose(select)
   assert.equal(await select.getByRole('option', { name: /Tester Pack|Accessory/ }).count(), 0)
   assert.match(await select.locator('option:checked').textContent(), /Perfume.*50 ml.*BAR-50/)
-  await page.getByLabel('Product name *').fill('Typed new product')
+  await fillField(page, 'Product name *', 'Typed new product')
   await choose(select, ids[1])
   assert.match(await select.locator('option:checked').textContent(), /Tester.*5 ml.*BAR-5/)
   await choose(select, ids[2])
@@ -97,12 +123,13 @@ test('search by name/SKU, source disambiguation, tester/Attar selection, empty s
   const search = copy.getByRole('searchbox')
   await search.fill('BAR-50')
   await page.waitForResponse(response => new URL(response.url()).searchParams.get('search') === 'BAR-50')
+  await select.locator('option').nth(3).waitFor({state:'detached'})
   assert.equal(await select.locator('option').count(), 3, 'placeholder, preserved selected Attar and matching perfume')
   await choose(select)
   assert.ok(state.requests.some(request => request.search === 'BAR-50'))
   await search.fill('No matches')
   await copy.getByText('No matching fragrances on this page.').waitFor()
-  assert.equal(await page.getByLabel('Product name *').inputValue(), 'Typed new product')
+  assert.equal(await fieldValue(page, 'Product name *'), 'Typed new product')
   assert.equal(await select.inputValue(), ids[0])
   await search.fill('Baraan')
   await page.waitForResponse(response => new URL(response.url()).searchParams.get('search') === 'Baraan')
@@ -116,18 +143,18 @@ test('search by name/SKU, source disambiguation, tester/Attar selection, empty s
 
 test('copy/overwrite cancellation is atomic, selected values remain editable, and create uses the unchanged secure payload', async t => {
   const { state, page, copy, select, button } = await setup(t)
-  await page.getByLabel('Product name *').fill('Independent Baraan')
-  await page.getByLabel('Slug *').fill('independent-baraan')
-  await page.getByLabel('SKU *').fill('NEW-BAR')
-  await page.getByLabel('Regular price *').fill('1200')
-  await page.getByLabel('Stock quantity *').fill('3')
-  await page.getByLabel('Bottle size', { exact: true }).fill('10 ml')
-  await page.getByLabel('Primary image URL', { exact: true }).fill('/new.webp')
-  await page.getByLabel('Fragrance family *').fill('Typed family')
-  await page.getByRole('textbox', { name: 'Full description', exact: true }).fill('Typed full description')
-  await page.getByRole('textbox', { name: 'Short description', exact: true }).fill('Typed short description')
-  await page.getByRole('textbox', { name: 'Concentration', exact: true }).fill('Typed concentration')
-  await page.getByRole('textbox', { name: 'Longevity', exact: true }).fill('Typed longevity')
+  await fillField(page, 'Product name *', 'Independent Baraan')
+  await fillField(page, 'Slug *', 'independent-baraan')
+  await fillField(page, 'SKU *', 'NEW-BAR')
+  await fillField(page, 'Regular price *', '1200')
+  await fillField(page, 'Stock quantity *', '3')
+  await fillField(page, 'Bottle size', '10 ml')
+  await fillField(page, 'Primary image URL', '/new.webp')
+  await fillField(page, 'Fragrance family *', 'Typed family')
+  await fillField(page, 'Full description', 'Typed full description')
+  await fillField(page, 'Short description', 'Typed short description')
+  await fillField(page, 'Concentration', 'Typed concentration')
+  await fillField(page, 'Longevity', 'Typed longevity')
   await choose(select)
   await checkbox(copy, 'Middle notes').uncheck()
   let confirmation = ''
@@ -136,17 +163,20 @@ test('copy/overwrite cancellation is atomic, selected values remain editable, an
   await button.waitFor({ state: 'visible' })
   await page.waitForFunction(() => !Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Copy Selected Details')?.disabled)
   assert.match(confirmation, /Fragrance family.*Gender/)
-  assert.equal(await page.getByLabel('Fragrance family *').inputValue(), 'Typed family')
+  assert.equal(await fieldValue(page, 'Fragrance family *'), 'Typed family')
   assert.equal(await page.getByRole('button', { name: 'Remove Bergamot from Top notes', exact: true }).count(), 0)
   await acceptCopy(page, button)
-  assert.equal(await page.getByLabel('Fragrance family *').inputValue(), 'Woody')
+  await page.getByRole('tab',{name:'Fragrance Profile',exact:true}).click()
+  assert.equal(await fieldValue(page, 'Fragrance family *'), 'Woody')
+  await page.getByRole('tab',{name:'Fragrance Profile',exact:true}).click()
   assert.equal(await page.getByRole('button', { name: 'Remove Bergamot from Top notes', exact: true }).count(), 1)
   assert.equal(await page.getByRole('button', { name: 'Remove Rose from Middle notes', exact: true }).count(), 0)
-  assert.equal(await page.getByRole('textbox', { name: 'Full description', exact: true }).inputValue(), 'Typed full description')
+  assert.equal(await fieldValue(page, 'Full description'), 'Typed full description')
   assert.equal(state.requests.every(request => request.method === 'GET'), true, 'copy performs reads only')
-  await page.getByLabel('Fragrance family *').fill('Reviewed family')
+  await fillField(page, 'Fragrance family *', 'Reviewed family')
+  await page.getByRole('tab',{name:'Fragrance Profile',exact:true}).click()
   await page.getByRole('button', { name: '+ Lemon', exact: true }).click()
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByRole('button', { name: /^(Create Product|Save Changes)$/, exact: true }).click()
   await page.getByRole('heading', { name: 'Add Product', exact: true }).waitFor({ state: 'hidden' })
   const payload = state.requests.find(request => request.method === 'POST').body
   const parsed = createProductSchema.safeParse(payload)
@@ -169,9 +199,9 @@ test('Create Product without copying uses string defaults for optional card imag
   const { page, state } = await setup(t)
   for (const [name, value] of [['Product name *', 'New original'], ['Slug *', 'new-original'], ['SKU *', 'NEW-ORIGINAL'],
     ['Regular price *', '1500'], ['Stock quantity *', '2'], ['Bottle size', '50 ml'], ['Fragrance family *', 'Floral'], ['Primary image URL', '/original.webp']]) {
-    await page.getByRole('textbox', { name, exact: true }).or(page.getByRole('spinbutton', { name, exact: true })).fill(value)
+    await fillField(page, name, value)
   }
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByRole('button', { name: /^(Create Product|Save Changes)$/, exact: true }).click()
   await page.getByRole('heading', { name: 'Add Product', exact: true }).waitFor({ state: 'hidden' })
   const payload = state.requests.find(request => request.method === 'POST').body
   assert.equal(payload.cardImage, '')
@@ -192,8 +222,8 @@ test('explicit optional descriptions and Attar formulation values copy only on r
     await checkbox(copy, `${name} (review required)`).check()
   }
   await acceptCopy(page, button)
-  assert.equal(await page.getByRole('textbox', { name: 'Full description', exact: true }).inputValue(), attar.description)
-  assert.equal(await page.getByRole('textbox', { name: 'Concentration', exact: true }).inputValue(), 'Oil')
+  assert.equal(await fieldValue(page, 'Full description'), attar.description)
+  assert.equal(await fieldValue(page, 'Concentration'), 'Oil')
   state.rows[2].notes.top = ['Saved value longer than thirty Unicode characters']
   state.rows[2].notes.middle = ['Rose', 'rose']
   state.rows[2].description = ''
@@ -201,16 +231,17 @@ test('explicit optional descriptions and Attar formulation values copy only on r
   await copy.getByText(/No changes:/).waitFor()
   await copy.getByText(/Top notes was skipped/).waitFor()
   await copy.getByText(/Middle notes was skipped/).waitFor()
+  await page.getByRole('tab',{name:'Fragrance Profile',exact:true}).click()
   assert.equal(await page.getByRole('button', { name: 'Remove Bergamot from Top notes', exact: true }).count(), 1)
-  assert.equal(await page.getByRole('textbox', { name: 'Full description', exact: true }).inputValue(), attar.description)
+  assert.equal(await fieldValue(page, 'Full description'), attar.description)
 })
 
 test('tester destination can explicitly link an original fragrance, copy from testers without relinking, and keep its independent 5 ml inventory', async t => {
   const { page, copy, select, button } = await setup(t)
-  await page.getByRole('combobox', { name: 'Product type (immutable after creation)', exact: true }).selectOption('tester')
-  await page.getByLabel('SKU *').fill('TESTER-NEW')
-  await page.getByLabel('Regular price *').fill('450')
-  await page.getByLabel('Stock quantity *').fill('2')
+  await page.getByRole('tabpanel',{name:'Basic Information',exact:true}).getByRole('combobox', { name: /^Product type/ }).selectOption('tester')
+  await fillField(page, 'SKU *', 'TESTER-NEW')
+  await fillField(page, 'Regular price *', '450')
+  await fillField(page, 'Stock quantity *', '2')
   await choose(select)
   const link = copy.getByRole('checkbox', { name: /Link this tester/ })
   assert.equal(await link.isChecked(), false)
@@ -221,10 +252,10 @@ test('tester destination can explicitly link an original fragrance, copy from te
   await button.click()
   await copy.getByText(/No changes:/).waitFor()
   await copy.getByText(`Existing tester source: ${ids[0]}. Copying preserves this relationship.`).waitFor()
-  assert.equal(await page.getByLabel('SKU *').inputValue(), 'TESTER-NEW')
-  assert.equal(await page.getByLabel('Regular price *').inputValue(), '450')
-  assert.equal(await page.getByLabel('Stock quantity *').inputValue(), '2')
-  assert.equal(await page.getByLabel('Bottle size', { exact: true }).inputValue(), '5 ml')
+  assert.equal(await fieldValue(page, 'SKU *'), 'TESTER-NEW')
+  assert.equal(await fieldValue(page, 'Regular price *'), '450')
+  assert.equal(await fieldValue(page, 'Stock quantity *'), '2')
+  assert.equal(await fieldValue(page, 'Bottle size'), '5 ml')
   await copy.getByRole('button', { name: 'Clear tester source link' }).click()
   await copy.getByText('A tester can link only to an original perfume or Attar. Copying from a tester will not create a link.').waitFor()
 })
@@ -232,11 +263,11 @@ test('tester destination can explicitly link an original fragrance, copy from te
 test('source failures and loading preserve typed input; source data is re-fetched and invalid kinds are rejected', async t => {
   const { page, state, copy, select, button } = await setup(t)
   await choose(select)
-  await page.getByLabel('Fragrance family *').fill('Typed family')
+  await fillField(page, 'Fragrance family *', 'Typed family')
   state.failDetail = true
   await button.click()
   await copy.getByRole('alert').waitFor()
-  assert.equal(await page.getByLabel('Fragrance family *').inputValue(), 'Typed family')
+  assert.equal(await fieldValue(page, 'Fragrance family *'), 'Typed family')
   state.failDetail = false
   state.rows[0].commerceKind = 'tester_pack'
   await button.click()
@@ -246,17 +277,17 @@ test('source failures and loading preserve typed input; source data is re-fetche
   page.once('dialog', dialog => { assert.match(dialog.message(), /Fragrance family/); return dialog.dismiss() })
   await button.click()
   await copy.getByRole('button', { name: 'Copying…', exact: true }).waitFor()
-  await page.getByLabel('Fragrance family *').fill('Typed while loading')
+  await fillField(page, 'Fragrance family *', 'Typed while loading')
   await button.waitFor()
-  assert.equal(await page.getByLabel('Fragrance family *').inputValue(), 'Typed while loading')
+  assert.equal(await fieldValue(page, 'Fragrance family *'), 'Typed while loading')
   state.failSearch = true
   await copy.getByRole('searchbox').fill('Failure')
   await copy.getByRole('button', { name: 'Retry search' }).waitFor()
-  assert.equal(await page.getByLabel('Fragrance family *').inputValue(), 'Typed while loading')
+  assert.equal(await fieldValue(page, 'Fragrance family *'), 'Typed while loading')
   state.failSearch = false
   await copy.getByRole('searchbox').fill('Baraan')
   await choose(select, ids[1])
-  assert.equal(await page.getByLabel('Fragrance family *').inputValue(), 'Typed while loading')
+  assert.equal(await fieldValue(page, 'Fragrance family *'), 'Typed while loading')
   assert.equal(state.requests.every(request => request.method === 'GET'), true)
 })
 
@@ -306,7 +337,7 @@ test('source pagination reaches later products and the copy section fits 1440, 1
     }), true, `${width}: the copy button is reachable in the modal`)
     await page.screenshot({ path: `${artifacts}/copy-${width}-bottom.png` })
   }
-  await page.getByLabel('Product name *').fill('Keyboard retained')
+  await fillField(page, 'Product name *', 'Keyboard retained')
   await copy.getByRole('searchbox').focus()
   await page.keyboard.press('Tab')
   assert.equal(await select.evaluate(element => element === document.activeElement), true)
@@ -314,17 +345,21 @@ test('source pagination reaches later products and the copy section fits 1440, 1
 
 test('Edit Product preserves its source UUID control and existing legacy note behavior without showing Add Product copying', async t => {
   const { page, state, copy } = await setup(t, { add: false })
+  Object.assign(state.rows[0],{commerceKind:'tester',bottleSize:'5 ml',sourceProductId:ids[2],cardImage:'',cardHoverImage:'',gallery:[1,2,3,4].map(n=>`/source-${n}.webp`)})
   state.rows[0].notes.top = ['A legacy saved value longer than thirty characters']
   await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
   await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor()
   assert.equal(await copy.count(), 0)
-  await page.getByLabel('Source fragrance UUID (optional for testers)', { exact: true }).waitFor()
+  const savedSource=page.getByRole('tabpanel',{name:'Basic Information',exact:true}).getByRole('combobox',{name:'Source fragrance',exact:true})
+  assert.equal(await savedSource.inputValue(),ids[2],'Editing preserves the existing canonical source assignment')
+  await page.getByRole('tab',{name:'Fragrance Profile',exact:true}).click()
   await page.getByRole('button', { name: 'Remove A legacy saved value longer than thirty characters from Top notes', exact: true }).waitFor()
-  await page.getByLabel('Product name *').fill('Reviewed existing product')
-  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await fillField(page, 'Product name *', 'Reviewed existing product')
+  await page.getByRole('button', { name: /^(Create Product|Save Changes)$/, exact: true }).click()
   await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor({ state: 'hidden' })
   const update = state.requests.find(request => request.method === 'PUT')
   assert.equal(update.body.expectedRevision, '1')
+  assert.equal(update.body.sourceProductId,ids[2])
   assert.deepEqual(update.body.notes.top, state.rows[0].notes.top)
   assert.equal(update.body.price, 2900)
 })

@@ -23,11 +23,11 @@ test('Release 005 native PostgreSQL 17 integration acceptance (stop on first cri
   await t.test(name,async st=>{await body(st);passed=true})
   if(!passed)throw Error('Stopped on critical verification failure: '+name)
  }
- const source=await readFile(release005URL,'utf8')
+ const source=(await readFile(release005URL,'utf8')).replaceAll('\r\n','\n')
  const pre=await readFile(new URL('../../supabase/tests/release005_pre_verification.sql',import.meta.url),'utf8')
  const post=await readFile(new URL('../../supabase/tests/release005_post_verification.sql',import.meta.url),'utf8')
  await scenario('standalone SQL contains the exact shared manifest and one narrowly scoped mutation',async()=>{
-  const copy=shapeSQL.replace(' as shape',' into shape')
+  const copy=shapeSQL.replaceAll('\r\n','\n').replace(' as shape',' into shape')
   assert.equal(source.split(copy).length-1,2)
   const statements=source.replace(/--[^\n]*/g,'')
   assert.doesNotMatch(statements,/revoke\s+all|\bcascade\b|alter\s+(table|function|role|event\s+trigger)|\b(insert|update|delete|truncate)\s+(into|from|public\.)/i)

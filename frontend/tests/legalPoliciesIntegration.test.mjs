@@ -13,10 +13,10 @@ test('App.tsx registers all four policy pages and legacy redirects', () => {
   assert.match(app, /import\('\.\/pages\/ShippingPolicyPage'\)/)
   assert.match(app, /import\('\.\/pages\/ReturnsRefundsPage'\)/)
 
-  assert.match(app, /<Route path="\/privacy-policy" element=\{publicPage\(PrivacyPolicyPage\)\} \/>/)
-  assert.match(app, /<Route path="\/terms-and-conditions" element=\{publicPage\(TermsPage\)\} \/>/)
-  assert.match(app, /<Route path="\/shipping-policy" element=\{publicPage\(ShippingPolicyPage\)\} \/>/)
-  assert.match(app, /<Route path="\/returns-refunds" element=\{publicPage\(ReturnsRefundsPage\)\} \/>/)
+  assert.match(app, /<Route path="\/privacy-policy" element=\{<PolicyDelivery policyKey="privacy-policy">\{publicPage\(PrivacyPolicyPage\)\}<\/PolicyDelivery>\} \/>/)
+  assert.match(app, /<Route path="\/terms-and-conditions" element=\{<PolicyDelivery policyKey="terms-and-conditions">\{publicPage\(TermsPage\)\}<\/PolicyDelivery>\} \/>/)
+  assert.match(app, /<Route path="\/shipping-policy" element=\{<PolicyDelivery policyKey="shipping-policy">\{publicPage\(ShippingPolicyPage\)\}<\/PolicyDelivery>\} \/>/)
+  assert.match(app, /<Route path="\/returns-refunds" element=\{<PolicyDelivery policyKey="returns-refunds">\{publicPage\(ReturnsRefundsPage\)\}<\/PolicyDelivery>\} \/>/)
 
   assert.match(app, /<Route path="\/terms" element=\{<Navigate replace to="\/terms-and-conditions" \/>\} \/>/)
   assert.match(app, /<Route path="\/terms-of-service" element=\{<Navigate replace to="\/terms-and-conditions" \/>\} \/>/)
@@ -122,7 +122,9 @@ test('Storefront FAQs and About page reflect 15-day policy and no obsolete 7-day
 })
 
 test('storefrontSeo staticSeoPaths includes all four policy paths and provides default metadata', () => {
-  const seoContent = readFileSync(path.join(root, 'src/services/storefrontSeo.ts'), 'utf8')
+  const resolver = readFileSync(path.join(root, 'src/services/storefrontSeo.ts'), 'utf8')
+  assert.match(resolver,/Object.keys\(policyMetadata\)/)
+  const seoContent = readFileSync(path.join(root, '../shared/metadataPolicy.js'), 'utf8')
   assert.match(seoContent, /'\/privacy-policy'/)
   assert.match(seoContent, /'\/terms-and-conditions'/)
   assert.match(seoContent, /'\/shipping-policy'/)
@@ -131,6 +133,6 @@ test('storefrontSeo staticSeoPaths includes all four policy paths and provides d
   assert.match(seoContent, /title:\s*'Terms and Conditions \| Royal Fusion'/)
   assert.match(seoContent, /title:\s*'Shipping & Delivery Policy \| Royal Fusion'/)
   assert.match(seoContent, /title:\s*'Returns, Refunds & Exchanges \| Royal Fusion'/)
-  assert.match(seoContent, /policyMeta\?\.title/)
-  assert.match(seoContent, /policyMeta\?\.description/)
+  assert.match(seoContent, /policyMetadata/)
+  assert.match(resolver, /policyMetadata/)
 })
