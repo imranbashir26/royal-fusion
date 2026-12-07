@@ -478,3 +478,17 @@ window, review exact dated revisions through private preview, preserve new appro
 snapshots, publish all four native documents, and apply the still-staged FAQ/SEO/
 legacy-projection changes together with the approved CMS delivery release. None
 of those publication actions is authorized or executed by this completed stage.
+
+## Deployment preparation checkpoint — 7 December 2026
+
+The existing finalized policy content is Owner-approved for the coordinated
+pre-launch window; no additional content review is required. See
+`ACTIVATION-RUNBOOK.md` and `docs/PRELAUNCH_DEPLOYMENT_READINESS.md` for the
+committed-source checks, outstanding CI/hosting gates and dated-snapshot,
+all-four-publication, matched-artifact cutover and recovery sequence. This task
+does not date/publish drafts, apply staged wording corrections or enable delivery.
+Earlier review/authorization requests above are historical and are superseded by
+the 7 December Owner authorization checkpoint in the runbook.
+The planned Belmo settings are Owner-reviewed but unsaved until the coordinated
+window. Reviewed Vercel source configuration is included with the run-20 fixes;
+it does not publish policies or activate delivery.

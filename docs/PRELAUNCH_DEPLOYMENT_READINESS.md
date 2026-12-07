@@ -1,5 +1,38 @@
 # Pre-launch deployment readiness — 7 December 2026
 
+## Run-20 follow-up checkpoint
+
+The 12 CI/backend corrections were committed/pushed as
+`feea368773da9d75174cbc184fa0c997a66fd8cb`. Mandatory run 20 passed inventory/code
+evidence preflight but failed at existing category and Bulk Sales fixtures.
+
+- The category success fixture used protected `gift-sets`, so the existing
+  `CORE_CATEGORY_PROTECTED` guard correctly returned 409. Its successful rename
+  case now uses a non-core identity and retains the 200/product-sync/audit checks.
+  A separate case reproduces the protected edit and verifies 409, its precise
+  code and unchanged category/product/audit state. Stale hard-delete/implicit-archive
+  expectations in the same affected file now assert the already approved
+  `CATEGORY_DELETION_UNAVAILABLE` contract and exact state preservation. No revision,
+  orchestration or application defect caused that 409; no safeguard was changed.
+- The Bulk Sales transport mock omitted the `AdminAuthError` export required by
+  the real pack client. Its fixture now supplies the existing error shape and a
+  valid pack-detail response. It verifies caller abort propagation through the
+  client's timeout signal rather than incorrectly requiring signal-object identity.
+  Serialization, correlation, revisions and controller assertions remain intact.
+- Affected local results: **6 category checks and 67 Bulk Sales checks passed**,
+  zero failures/skips. No completed acceptance suite or migration was rerun.
+- Previously approved `frontend/vercel.json` changes and the four related release/
+  routing/policy documentation updates are included in this follow-up. Only workspace
+  isolation, relative API builds, exact held discovery rewrites, no-store and pre-launch
+  noindex protections are added. No public discovery hold or SEO record is activated.
+- Belmo's planned settings are Owner-reviewed but remain unsaved. The actual next
+  mandatory GitHub run must pass before merge readiness can be reported. Source
+  preparation and earlier local evidence below are historical; claims that changes
+  are still uncommitted apply to their original preparation stage only.
+
+Both intentional Git exclusions, all installed SQL and release controls remain
+unchanged. No hosting, policy, commerce or credential change is performed.
+
 **NO-GO for deployment of the unchanged pushed commit.** This is local release
 preparation, not a deployment or a new functional acceptance. No changes from this
 task have been committed or pushed. The reviewed source is

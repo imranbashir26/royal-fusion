@@ -1,4 +1,8 @@
 {
+  "framework": "vite",
+  "installCommand": "cd .. && npm ci --workspace @royal-fusion/frontend --include-workspace-root=false --include=dev --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "VITE_API_URL=/api npm run build",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/api/:path*",
@@ -9,11 +13,50 @@
       "destination": "https://royal-fusion-3fd8.onbelmo.uk/blog-sitemap.xml"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "https://royal-fusion-3fd8.onbelmo.uk/sitemap.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://royal-fusion-3fd8.onbelmo.uk/robots.txt"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }
   ],
   "headers": [
+    {
+      "source": "/:path*",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store, max-age=0" },
+        { "key": "CDN-Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+      ]
+    },
+    {
+      "source": "/sitemap.xml",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+      ]
+    },
+    {
+      "source": "/robots.txt",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+      ]
+    },
     {
       "source": "/blog-sitemap.xml",
       "headers": [

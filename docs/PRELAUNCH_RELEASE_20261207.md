@@ -105,3 +105,15 @@ expected48; its selected-default count remains24. No test was run to establish t
 
 No production writes, publication, service reload, migration, dependency change,
 configuration change or hosting action is part of this commit/push task.
+
+## Deployment preparation follow-up — 7 December 2026
+
+See `PRELAUNCH_DEPLOYMENT_READINESS.md` for the exact committed-tree inventory,
+isolated artifact checks, local configuration corrections and remaining CI/hosting
+blockers. The 12 CI/backend corrections were pushed as `feea368`; the reviewed
+Vercel configuration and these documentation updates are included in the subsequent
+run-20 correction commit. The source-publication record above is historical.
+No deployment or policy cutover has been executed. Belmo settings are Owner-reviewed
+but remain unsaved until the coordinated window. Mandatory run 20 failed on stale
+category/Bulk Sales fixtures; affected local checks passed after correction (6/67).
+The next mandatory GitHub run, not those local results, determines CI readiness.

@@ -15,6 +15,29 @@ This Git preparation/push does not itself publish documents, assign effective da
 or enable public delivery. Keep current static delivery until the documented window.
 Resend/key provisioning and commercial ordering remain deferred/disabled.
 
+### Deployment preparation checkpoint — 7 December 2026
+
+See `docs/PRELAUNCH_DEPLOYMENT_READINESS.md` for the committed-tree review of
+`83dbcb8f64ead2370f320a199097a90e054cd7ef`, hosting/CI blockers and the exact
+coordinated window checklist. All six tracked cutover source hashes match that
+commit and each approved wording anchor occurs once. The private legacy JSON
+source is not in Git; retain/check its protected snapshot at the window instead
+of packaging it. No corrections, publication, dates or delivery flag are applied
+by this preparation. Existing content approval is sufficient; dated preview and
+revision comparisons are operational integrity checks, not another content review.
+
+Require a matched backend/frontend CMS-enabled cutover artifact: deploying the
+current disabled-delivery commit alone does not complete policy publication. Keep
+all-four publication/readback, dated snapshots, backend-first rollout and section G
+recovery safeguards. CI and Belmo artifact/root prerequisites must be resolved
+before this window. Sitemap/robots, SEO, ordering and confirmation dispatch holds
+are independent and remain disabled.
+
+The Owner has reviewed the planned Belmo settings; they remain unsaved until the
+coordinated deployment window. The run-20 correction commit also includes the
+reviewed Vercel routing/packaging/noindex configuration. Neither Git publication
+nor passing CI changes policy content, dates, hosting settings or public delivery.
+
 **Studio-only draft-entry stage completed on 6 December 2026, Asia/Karachi.**
 The Owner authorized Studio editing, required local reloads and four unpublished
 drafts. Only `studioEditingEnabled` is now true; public delivery remains false.

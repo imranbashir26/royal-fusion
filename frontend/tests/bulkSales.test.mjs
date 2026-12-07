@@ -15,7 +15,7 @@ function product(n=1,{kind='standard',count=1,revision='7'}={}) {
  return {id:id(n*10),commerceKind:kind,catalogRevision:revision,price:2900,stockQuantity:12,status:'Draft',active:false,description:'Do not replay metadata',testerAvailable:false,
   variants:Array.from({length:count},(_,i)=>({...snapshot(2900+i*600),id:id(n*10+i+1),productId:id(n*10),optionName:'Size',optionValue:kind==='tester'?'5 ml':`${50*(i+1)} ml`,sku:`RF-${n}-${i}`,stockQuantity:i?0:12,active:!i,available:false,standardManualAvailable:false,displayOrder:i}))}
 }
-function pack(n=1) {return {...snapshot(450),id:id(1000+n),commerceKind:'tester_pack',mode:'fixed',catalogRevision:'8',definitionRevision:'9',fixedRegularPrice:450,fixedSalePrice:null,fixedSaleStartsAt:null,fixedSaleEndsAt:null,manualAvailable:false,components:[{testerVariantId:id(8000),quantityPerPack:2}],allowedVariants:[]}}
+function pack(n=1) {return {...snapshot(450),id:id(1000+n),commerceKind:'tester_pack',mode:'fixed',gallery:[],catalogRevision:'8',definitionRevision:'9',fixedRegularPrice:450,fixedSalePrice:null,fixedSaleStartsAt:null,fixedSaleEndsAt:null,manualAvailable:false,components:[{testerVariantId:id(8000),quantityPerPack:2}],allowedVariants:[]}}
 const row=(p,i=0,edit={salePrice:'2450.25'})=>({kind:'variant',commerceKind:p.commerceKind,productId:p.id,variantId:p.variants[i].id,edit})
 const packRow=(p,edit={salePrice:'390.25'})=>({kind:'fixed-pack',commerceKind:'tester_pack',packId:p.id,edit})
 const clone=value=>structuredClone(value)
@@ -279,14 +279,14 @@ test('Malformed success acknowledgements become uncertain rather than false succ
 const dataModule=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64')
 async function clientModule(name) {
  let source=await readFile(new URL('../src/services/'+name+'.ts',import.meta.url),'utf8')
- const client=dataModule('export const adminAuthClient={protectedRequest:(...args)=>globalThis.__bulkSaleClient(...args)}')
+ const client=dataModule('export class AdminAuthError extends Error { constructor(message,code,status=0){super(message);this.code=code;this.status=status} };export const adminAuthClient={protectedRequest:(...args)=>globalThis.__bulkSaleClient(...args)}')
  const react=dataModule('export const useEffect=()=>{};export const useState=()=>{throw Error("No hook mounted")};')
  source=source.replaceAll("'./adminAuthClient'",JSON.stringify(client)).replaceAll("'./adminProductContract'",JSON.stringify(new URL('../src/services/adminProductContract.ts',import.meta.url).href))
   .replaceAll("'./bulkSaleContract.ts'",JSON.stringify(new URL('../src/services/bulkSaleContract.ts',import.meta.url).href)).replaceAll("'react'",JSON.stringify(react))
  return import(dataModule(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}}).outputText))
 }
 test('Actual narrow API clients send existing PUT/PATCH paths, correlation, cancellation and exact canonical/pricing bodies',async()=>{
- const calls=[];globalThis.__bulkSaleClient=async(path,options)=>{calls.push({path,options});return {}}
+ const calls=[];globalThis.__bulkSaleClient=async(path,options)=>{calls.push({path,options});return path==='/v2/admin/tester-packs/'+pack().id&&!options?.method?pack():{}}
  const {adminProductsApi}=await clientModule('adminProductsApi'),{testerPacksApi}=await clientModule('testerPacksApi'),signal=new AbortController().signal
  const p=product(1,{count:2}),fixed=pack(),plan=prepareBulkSalePlan([row(p),row(p,1),packRow(fixed)], [p], [fixed])
  for(const group of plan.groups){
@@ -301,7 +301,13 @@ test('Actual narrow API clients send existing PUT/PATCH paths, correlation, canc
  await adminProductsApi.update(p.id,{price:3300,sku:'INDIVIDUAL',stockQuantity:5});assert.equal(JSON.parse(calls.at(-1).options.body).price,3300)
  await testerPacksApi.save(fixed.id,{product:{name:'Individual'},definition:{manualAvailable:true},expectedRevision:'8',expectedDefinitionRevision:'9'});assert.equal(JSON.parse(calls.at(-1).options.body).product.name,'Individual')
  await adminProductsApi.get(p.id,{signal});assert.equal(calls.at(-1).path,'/v1/admin/products/'+p.id);assert.equal(calls.at(-1).options.signal,signal)
- await testerPacksApi.get(fixed.id,{signal});assert.equal(calls.at(-1).path,'/v2/admin/tester-packs/'+fixed.id);assert.equal(calls.at(-1).options.signal,signal)
+ assert.deepEqual(await testerPacksApi.get(fixed.id,{signal}),fixed);assert.equal(calls.at(-1).path,'/v2/admin/tester-packs/'+fixed.id)
+ // Pack reads combine caller cancellation with their own timeout signal.
+ const caller=new AbortController()
+ globalThis.__bulkSaleClient=async(path,options)=>{calls.push({path,options});return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Fixture cancellation','AbortError')),{once:true}))}
+ const pending=testerPacksApi.get(fixed.id,{signal:caller.signal}),forwarded=calls.at(-1).options.signal
+ assert.equal(forwarded.aborted,false);caller.abort();assert.equal(forwarded.aborted,true)
+ await assert.rejects(pending,error=>error.name==='AbortError')
  const count=calls.length;assert.throws(()=>adminProductsApi.updateSaleVariants(p.id,plan.groups.find(g=>g.kind==='product').payload,{requestId:'bad'}));assert.equal(calls.length,count)
 })
 test('The shared fresh capability reader accepts only exact true and fails closed on malformed responses and errors',async()=>{

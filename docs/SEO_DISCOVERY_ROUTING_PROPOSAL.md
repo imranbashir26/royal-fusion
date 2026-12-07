@@ -1,10 +1,22 @@
 # Sitemap/robots routing proposal — approval required
 
-Prepared 6 December 2026. **Not applied.** Do not restore root `vercel.json`. Do not treat this document as authorization to alter Vercel, Belmo, environment or publication controls.
+Prepared 6 December 2026. **Not deployed.** Do not restore root `vercel.json`. This document does not authorize live Vercel, Belmo, environment or publication changes.
 
-The local `frontend/vercel.json` currently rewrites API and prepared `/blog-sitemap.xml` requests to the existing Belmo backend, then sends other requests to `/`. Without exact additions, `/sitemap.xml` and `/robots.txt` can receive the SPA document instead of their intended MIME types. Effective deployed configuration must be reviewed independently; local files do not prove active deployment routing.
+7 December pre-launch preparation: the two exact rewrites and no-store headers
+are prepared in `frontend/vercel.json` under the Owner's deployment
+configuration task and included in the run-20 correction commit. They have not
+changed effective production routing. Both discovery publication holds remain false. See
+`PRELAUNCH_DEPLOYMENT_READINESS.md`; actual edge status/header verification remains
+a deployment gate. The intentionally deleted root file is untouched.
 
-For a future approved release, add only these two exact rewrites **before the SPA catch-all**, preserving every existing rule:
+The prepared `frontend/vercel.json` sends API and all three discovery paths to the
+existing Belmo backend before the SPA fallback. The earlier committed configuration
+lacked the two exact additions, allowing sitemap/robots requests to receive SPA HTML.
+Effective deployed configuration must still be verified independently; source files
+do not prove active deployment routing.
+
+The prepared release includes these exact rewrites **before the SPA catch-all**,
+preserving existing API and blog-sitemap rules; do not duplicate them:
 
 ```json
 [
