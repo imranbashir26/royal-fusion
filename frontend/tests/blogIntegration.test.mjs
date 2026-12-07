@@ -11,7 +11,7 @@ let server, api, images, seo, activation, network
 before(async () => {
   network = blockExternalBlogTestNetwork()
   server = await createServer({ root: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), configFile: false,
-    server: { middlewareMode: true, hmr: false }, appType: 'custom', envDir: false, optimizeDeps: { noDiscovery: true } })
+    server: { middlewareMode: true, hmr: false, ws:false }, appType: 'custom', envDir: false, optimizeDeps: { noDiscovery: true } })
   api = await server.ssrLoadModule('/src/services/publicBlogsApi.ts')
   images = await server.ssrLoadModule('/src/services/blogImages.ts')
   seo = await server.ssrLoadModule('/src/services/storefrontSeo.ts')
@@ -205,7 +205,10 @@ test('new SEO uses approved origin through ready/loading/error states and has no
   const ready = seo.resolvePublicBlogSeo('/blogs/fragrance-journal', { status: 'ready', data: article }, configuration)
   assert.equal(ready.title, 'Fragrance advice'); assert.equal(ready.canonical, `${canonicalOrigin}/blogs/fragrance-journal`)
   assert.equal(ready.robots, 'index,follow'); assert.ok(ready.ogImage.startsWith('https://cdn.sanity.io/images/6n1y88j4/production/'))
+  const shared=seo.resolveSanityRouteMetadata('/blogs/fragrance-journal',{status:'ready',data:article},configuration)
+  assert.equal(shared.canonical,ready.canonical);assert.equal(shared.eligible,true);assert.equal(shared.source,'sanity')
   article.seo.noIndex = true; assert.equal(seo.resolvePublicBlogSeo('/blogs/fragrance-journal', { status: 'ready', data: article }, configuration).robots, 'noindex,follow')
+  assert.equal(seo.resolveSanityRouteMetadata('/blogs/fragrance-journal',{status:'ready',data:article},configuration).eligible,false)
   for (const status of ['loading', 'not-found', 'unavailable', 'rate-limited']) {
     const result = seo.resolvePublicBlogSeo('/blogs/fragrance-journal', { status }, configuration)
     assert.equal(result.robots, 'noindex,follow'); assert.equal(result.ogImage, ''); assert.equal(result.canonical, status === 'loading' ? ready.canonical : '')

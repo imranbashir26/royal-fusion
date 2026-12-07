@@ -8,8 +8,9 @@ import { getAuthCookieNames, getSessionCsrfToken } from '../auth/cookies.js'
 import { authErrorHandler, requestContext } from '../middleware/authSecurity.js'
 import { createAdminPhase3V1Router } from '../routes/adminPhase3V1.js'
 import { phase3Database } from './support/phase3Database.js'
+import {AuthSessionError} from '../services/authSessionService.js'
 
-const origin = 'https://shop.example.invalid', admin = '00000000-0000-4000-8000-000000000001', customer = '00000000-0000-4000-8000-000000000002', other = '00000000-0000-4000-8000-000000000003'
+const origin = 'https://royalfusion.vercel.app', admin = '00000000-0000-4000-8000-000000000001', customer = '00000000-0000-4000-8000-000000000002', other = '00000000-0000-4000-8000-000000000003'
 const config = createAuthConfig({ NODE_ENV: 'test', CLIENT_ORIGIN: origin, AUTH_CSRF_SECRET: 'phase3-test-secret-123456789012345678', ADMIN_AUTH_PROVIDER: 'prototype', CUSTOMER_AUTH_PROVIDER: 'prototype', ENABLE_ADMIN_MFA: 'false' })
 const cookies = getAuthCookieNames(config)
 let fixture
@@ -26,12 +27,12 @@ async function start(t, client = fixture.client) {
   await fixture.db.exec('truncate coupon_redemptions, coupon_products, coupon_categories, coupons, seo_settings, admin_audit_logs, customer_addresses, orders cascade')
   const logs = [], permissions = { manager: ['customers.read', 'orders.read', 'coupons.manage', 'seo.manage'], customers: ['customers.read'], coupons: ['coupons.manage'], seo: ['seo.manage'], denied: [] }
   const runtime = { config, repository: { client }, sessionService: { restore: async ({ accessToken }) => {
-    if (!accessToken) throw Object.assign(Error(), { code: 'AUTH_REQUIRED' })
-    if (accessToken === 'expired') throw Object.assign(Error(), { code: 'SESSION_EXPIRED' })
+    if (!accessToken) throw new AuthSessionError('AUTH_REQUIRED')
+    if (accessToken === 'expired') throw new AuthSessionError('SESSION_EXPIRED')
     return { record: { sessionClass: accessToken === 'customer' ? 'customer' : 'administrator', mfaAssurance: 'aal2' }, identity: { id: accessToken, assuranceLevel: 'aal2' } }
   } }, adminAuthorization: { resolve: async token => ({ userId: admin, permissions: permissions[token] ?? [] }) } }
   const app = express(); app.use(requestContext, cookieParser())
-  for (const resource of ['customers', 'coupons', 'seo']) app.use(`/api/v1/admin/${resource}`, createAdminPhase3V1Router(runtime, resource, { client, logger: { warn: row => logs.push(row) } }))
+  for (const resource of ['customers', 'coupons', 'seo']) app.use(`/api/v1/admin/${resource}`, createAdminPhase3V1Router(runtime, resource, { client, seoDiscovery:async()=>false, logger: { warn: row => logs.push(row) } }))
   app.use(authErrorHandler(config))
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve))
   t.after(() => new Promise(resolve => server.close(resolve)))
@@ -51,6 +52,41 @@ async function request(api, route, { actor = 'manager', method = 'GET', body, ra
 const coupon = { code: 'ROYAL_10', type: 'Percentage', discountValue: 10, minimumOrderAmount: 0, maxDiscountAmount: null, description: 'A refined offer', startDate: null, endDate: null, usageLimit: 10, perCustomerUsageLimit: 1, status: 'Inactive' }
 const seo = { title: 'Royal contact', description: 'Speak with our team.', canonicalUrl: `${origin}/contact`, ogTitle: '', ogDescription: '', ogImage: '', expectedUpdatedAt: null }
 const configure = row => ({ discountValue: row.discountValue, minimumOrderAmount: row.minimumOrderAmount, maxDiscountAmount: row.maxDiscountAmount, description: row.description, startDate: row.startDate, endDate: row.endDate, usageLimit: row.usageLimit, perCustomerUsageLimit: row.perCustomerUsageLimit, status: row.status, expectedUpdatedAt: row.updatedAt })
+
+test('coupon calendar dates round-trip through the Admin API without changing inactive terms', async t => {
+  // Existing disposable in-memory fixture only; never connects to the catalogue database.
+  const api = await start(t)
+  for (const [code, startDate, endDate] of [
+    ['DATE_EXPIRED', '2026-11-01', '2026-11-30'],
+    ['DATE_FUTURE', '2027-01-01', '2027-01-31'],
+  ]) {
+    const created = await request(api, '/coupons', { method: 'POST', body: { ...coupon, code } })
+    assert.equal(created.status, 201, JSON.stringify(created.body))
+    const original = created.body.data
+    assert.equal(original.startDate, null); assert.equal(original.endDate, null)
+    const saved = await request(api, `/coupons/${original.id}`, { method: 'PUT', body: { ...configure(original), startDate, endDate } })
+    assert.equal(saved.status, 200, JSON.stringify(saved.body))
+    assert.equal(saved.body.data.startDate, startDate); assert.equal(saved.body.data.endDate, endDate)
+    const persisted = (await fixture.db.query('select start_date::text, end_date::text, status from coupons where id=$1', [original.id])).rows[0]
+    assert.deepEqual(persisted, { start_date: startDate, end_date: endDate, status: 'Inactive' })
+    const detail = (await request(api, `/coupons/${original.id}`)).body.data
+    const listed = (await request(api, `/coupons?search=${code}`)).body.data.items[0]
+    for (const row of [detail, listed]) {
+      assert.equal(row.startDate, startDate); assert.equal(row.endDate, endDate)
+      for (const key of ['discountValue', 'minimumOrderAmount', 'maxDiscountAmount', 'usageLimit', 'perCustomerUsageLimit', 'description', 'status', 'usedCount']) assert.equal(row[key], original[key], key)
+    }
+    const retained = await request(api, `/coupons/${original.id}`, { method: 'PUT', body: configure(detail) })
+    assert.equal(retained.status, 200, JSON.stringify(retained.body))
+    assert.equal(retained.body.data.startDate, startDate); assert.equal(retained.body.data.endDate, endDate)
+    for (const invalidDates of [{ startDate: '2026-11-31' }, { endDate: `${endDate}T00:00:00Z` }, { startDate: endDate, endDate: '2026-01-01' }]) {
+      const rejected = await request(api, `/coupons/${original.id}`, { method: 'PUT', body: { ...configure(retained.body.data), ...invalidDates } })
+      assert.equal(rejected.status, 400)
+    }
+    const unchanged = (await request(api, `/coupons/${original.id}`)).body.data
+    assert.equal(unchanged.startDate, startDate); assert.equal(unchanged.endDate, endDate)
+    assert.equal(unchanged.status, 'Inactive'); assert.equal(unchanged.redemptionCount, 0)
+  }
+})
 
 test('all Phase 3 domains deny anonymous/customer/unauthorized sessions and keep private responses no-store', async t => {
   const api = await start(t)
@@ -144,16 +180,14 @@ test('mutations require domain permission, CSRF and Origin; byte limits and malf
     assert.equal((await request(api, route, { method, body: { ...body, oversized: 'x'.repeat(17000) } })).status, 413)
   }
 })
-test('SEO create/update uses approved static routes, persists audit and preserves intentional robots/active state', async t => {
-  const api = await start(t), first = await request(api, '/seo/contact', { actor: 'seo', method: 'PUT', body: seo })
-  assert.equal(first.status, 200, JSON.stringify(first.body)); assert.equal(first.body.data.robots, 'index,follow')
-  await fixture.db.query("update seo_settings set robots='noindex,follow',active=false where id=$1", [first.body.data.id])
-  const current = (await request(api, '/seo', { actor: 'seo' })).body.data[0]
-  const changed = await request(api, '/seo/contact', { method: 'PUT', body: { ...seo, title: 'Updated title', expectedUpdatedAt: current.updatedAt } })
-  assert.equal(changed.status, 200); assert.equal(changed.body.data.robots, 'noindex,follow'); assert.equal(changed.body.data.active, false)
-  assert.equal((await request(api, '/seo/contact', { method: 'PUT', body: { ...seo, expectedUpdatedAt: current.updatedAt } })).status, 409)
-  assert.equal((await fixture.db.query("select count(*) from admin_audit_logs where permission_key='seo.manage'")).rows[0].count, 2)
-  assert.deepEqual(api.logs, [])
+test('SEO legacy mutation contract is rejected and unavailable Release 015 remains read-only without invented revisions', async t => {
+  const api=await start(t)
+  assert.equal((await request(api,'/seo/contact',{actor:'seo',method:'PUT',body:seo})).status,400)
+  const result=await request(api,'/seo',{actor:'seo'})
+  assert.equal(result.status,200);assert.equal(result.body.data.writeAccess.enabled,false)
+  assert(result.body.data.pages.every(p=>p.revision===null))
+  assert.equal((await fixture.db.query('select count(*) from seo_settings')).rows[0].count,0)
+  assert.equal((await fixture.db.query("select count(*) from admin_audit_logs where permission_key='seo.manage'")).rows[0].count,0)
 })
 test('SEO rejects unsafe URLs, HTML, indexing changes, query injection and Sanity-owned route writes', async t => {
   const api = await start(t)

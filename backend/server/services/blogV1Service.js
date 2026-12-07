@@ -5,6 +5,15 @@ export class BlogV1Service {
   /** @param {import('../../../shared/contracts/blogV1.js').BlogRepository} repository */
   constructor(repository) { this.repository = repository }
 
+  /** Body-free public snapshot for site discovery.
+   * @returns {Promise<import('../../../shared/contracts/blogV1.js').BlogSummary[]>} */
+  async snapshotSummaries() {
+    try {
+      if (!this.repository.snapshotSummaries) throw new BlogApiError('BLOGS_UNAVAILABLE')
+      return await this.repository.snapshotSummaries()
+    } catch (error) { throw safeError(error) }
+  }
+
   /** Complete published collection for isolated sitemap generation only.
    * @returns {Promise<import('../../../shared/contracts/blogV1.js').BlogArticle[]>} */
   async snapshotArticles() {

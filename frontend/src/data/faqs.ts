@@ -17,7 +17,7 @@ export const faqs: Faq[] = [
     id: 'faq-shipping',
     question: 'Do you offer bulk-order shipping support?',
     answer:
-      'Yes. Bulk orders can qualify for free shipping and exclusive packaging options.',
+      'Delivery charges and any free-shipping eligibility are confirmed at checkout using your merchandise subtotal after discounts.',
   },
   {
     id: 'faq-longevity',

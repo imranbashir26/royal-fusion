@@ -2,61 +2,33 @@ import type { StorefrontData } from '../types/admin'
 import type { BlogRouteState } from '../blog/PublicBlogProvider'
 import { blogImageUrl } from './blogImages'
 import { isPublicBlogSlug, publicBlogSearchInput, validatePublicBlogConfiguration, type PublicBlogConfiguration } from './publicBlogsApi'
+import {metadataCanonical,metadataImage,policyMetadata,staticMetadata,resolveRouteMetadata} from '../../../shared/metadataPolicy.js'
+import type {MetadataInput,MetadataState} from '../../../shared/metadataPolicy.js'
+export {metadataCanonicalOrigin,resolveRouteMetadata} from '../../../shared/metadataPolicy.js'
 
-export const staticSeoPaths = ['/', '/shop', '/collections', '/attars', '/about', '/contact', '/privacy-policy', '/terms-and-conditions', '/shipping-policy', '/returns-refunds']
-const defaultPolicySeo: Record<string, { title: string; description: string }> = {
-  '/privacy-policy': {
-    title: 'Privacy Policy | Royal Fusion',
-    description: 'Learn how Royal Fusion protects customer personal information, order data, and privacy in Pakistan.',
-  },
-  '/terms-and-conditions': {
-    title: 'Terms and Conditions | Royal Fusion',
-    description: 'Read the official terms and conditions for ordering luxury perfumes and attars from Royal Fusion.',
-  },
-  '/shipping-policy': {
-    title: 'Shipping & Delivery Policy | Royal Fusion',
-    description: 'Nationwide delivery across Pakistan, flat PKR 200 standard shipping, and free delivery on orders strictly over PKR 5,000.',
-  },
-  '/returns-refunds': {
-    title: 'Returns, Refunds & Exchanges | Royal Fusion',
-    description: 'Royal Fusion 15-day return and exchange policy for eligible fragrances with 97–98% perfume remaining.',
-  },
+export const staticSeoPaths=[...Object.keys(staticMetadata),...Object.keys(policyMetadata)]
+function savedCanonical(value:unknown,path:string){
+  try{if(typeof value!=='string'||/[<>\s\\]/.test(value))return '';const url=new URL(value);return url.href===metadataCanonical(path)?url.href:''}catch{return ''}
 }
-function https(value: unknown) {
-  if (typeof value !== 'string') return ''
-  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && !/[<>\s]/.test(value) ? url.href : '' } catch { return '' }
-}
-export function mapPublicSeoRows(rows: Array<Record<string, unknown>>) {
-  return rows.filter(row => row.active === true && staticSeoPaths.includes(String(row.route_path))).map(row => ({
-    slug: String(row.route_path), seoTitle: String(row.title ?? ''), metaDescription: String(row.description ?? ''),
-    canonicalUrl: https(row.canonical_url), robots: String(row.robots || 'index,follow'),
-    ogTitle: String(row.og_title ?? ''), ogDescription: String(row.og_description ?? ''), ogImage: https(row.og_image_secure_url),
+export function mapPublicSeoRows(rows:Array<Record<string,unknown>>){
+  return rows.filter(row=>row.active===true&&staticSeoPaths.includes(String(row.route_path))).map(row=>({
+    active:true,slug:String(row.route_path),seoTitle:String(row.title??''),metaDescription:String(row.description??''),
+    canonicalUrl:savedCanonical(row.canonical_url,String(row.route_path)),robots:String(row.robots||'index,follow'),
+    ogTitle:String(row.og_title??''),ogDescription:String(row.og_description??''),ogImage:metadataImage(row.og_image_secure_url),
   }))
 }
-export function resolveStorefrontSeo(path: string, search: string, data: Pick<StorefrontData, 'seo' | 'products' | 'blogs' | 'categories' | 'collections'>, origin: string) {
-  const exact = data.seo.find(row => row.slug === path), base = exact ?? data.seo.find(row => row.slug === '/')
-  const params = new URLSearchParams(search)
-  const product = path.startsWith('/product/') ? data.products.find(row => path === `/product/${row.slug}`) : undefined
-  const blog = path.startsWith('/blogs/') ? data.blogs.find(row => path === `/blogs/${row.slug}`) : undefined
-  const collectionSlug = params.get('collection')?.replace(/^royal-collection$/, 'royal-fusion-originals')
-  const collection = path === '/shop' && collectionSlug ? data.collections?.find(row => row.slug.replace(/^royal-collection$/, 'royal-fusion-originals') === collectionSlug) : undefined
-  const category = path === '/shop' && params.get('category') ? data.categories.find(row => row.name === params.get('category') || row.slug === params.get('category')) : undefined
-  const domain = product ?? blog ?? collection ?? category
-  const policyMeta = defaultPolicySeo[path]
-  // Editorial fields come exclusively from Sanity's existing document projection.
-  const title = domain?.seoTitle || policyMeta?.title || String(exact?.seoTitle || base?.seoTitle || 'Royal Fusion | Luxury Perfumes in Pakistan')
-  const description = domain?.seoDescription || policyMeta?.description || String(exact?.metaDescription || base?.metaDescription || '')
-  const configured = https(exact?.canonicalUrl)
-  const fallbackCanonical = new URL(origin)
-  fallbackCanonical.pathname = path; fallbackCanonical.search = ''; fallbackCanonical.hash = ''
-  const configuredUrl = configured ? new URL(configured) : null
-  // The caller supplies the storefront origin; stored metadata cannot authorize another host.
-  const canonical = configuredUrl && configuredUrl.origin === fallbackCanonical.origin
-    && configuredUrl.pathname === path && !configuredUrl.search && !configuredUrl.hash
-    ? configured : fallbackCanonical.href
-  return { title, description, canonical, robots: String(exact?.robots || 'index,follow'),
-    ogTitle: domain?.seoTitle || String(base?.ogTitle || title), ogDescription: domain?.seoDescription || String(base?.ogDescription || description),
-    ogImage: https(product?.image || blog?.image || base?.ogImage) }
+/** Compatibility argument is ignored; production canonicals never trust a caller/browser origin. */
+export function resolveStorefrontSeo(path:string,search:string,data:Pick<StorefrontData,'seo'|'products'|'blogs'|'categories'|'collections'>,
+  _legacyOrigin?:string,context:Pick<MetadataInput,'catalogState'|'pack'|'editorial'>={}){
+  return resolveRouteMetadata({path,search,seo:data.seo,products:data.products,categories:data.categories,collections:data.collections,...context})
+}
+/** Sanity stays the editorial authority; the shared policy verifies route/canonical eligibility. */
+export function resolveSanityRouteMetadata(path:string,state:BlogRouteState,configuration:PublicBlogConfiguration,search=''){
+  try{
+    const metadata=resolvePublicBlogSeo(path,state,configuration,search)
+    const status:MetadataState=['idle','loading'].includes(state.status)?'loading':['invalid','not-found'].includes(state.status)?'missing':['unavailable','rate-limited'].includes(state.status)?'unavailable':'ready'
+    return resolveRouteMetadata({path,search,editorial:{state:status,metadata}})
+  }catch{return resolveRouteMetadata({path,search})}
 }
 
 /** Fixture-enabled editorial metadata uses only the explicitly approved origin. */

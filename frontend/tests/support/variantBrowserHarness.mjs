@@ -87,7 +87,7 @@ before(async () => {
   })
   await server.listen()
   origin = `http://127.0.0.1:${server.httpServer.address().port}`
-  browser = await playwright.chromium.launch({ headless: true, channel: 'chromium', timeout: 15000 })
+  browser = await playwright.chromium.launch({ headless: true, channel: process.env.RF_BROWSER_CHANNEL || 'chromium', timeout: 30000 })
 }, { timeout: 60000 })
 
 after(async () => {

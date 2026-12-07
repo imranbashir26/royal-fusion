@@ -210,9 +210,14 @@ export function createRedactedRequestLogger(logger = console) {
 }
 
 export function createRedactedErrorHandler(logger = console) {
-  return (error, req, res, _next) => {
-    const status = error.status || 500
-    const message = status >= 500 ? 'Something went wrong. Please try again.' : error.message
+  return (error, req, res, next) => {
+    if (res.headersSent) return next(error)
+    const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
+      ? error.status : 500
+    // Parser/provider exceptions can contain submitted credentials even for 4xx.
+    // Known application errors have already been handled by their own contracts.
+    const message = status >= 500 ? 'Something went wrong. Please try again.' : 'The request could not be completed.'
+    res.set('Cache-Control', 'no-store')
     if (status >= 500) {
       logger.error?.({ event: 'http.error', ...requestLogMetadata(req), status: Number.isInteger(status) ? status : 500 })
     }

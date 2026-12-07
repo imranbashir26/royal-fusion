@@ -1,4 +1,5 @@
 import { configurablePackLimit, minimumPackUnits, testerCatalogPrice } from '../../services/testerPackShopping'
+import { testerPackAvailability } from '../../services/testerPackAvailability'
 import { getConfigurablePackLineId } from '../../store/cartPersistence'
 import {
   AlertCircle,
@@ -23,6 +24,7 @@ import { useCartStore } from '../../store/cartStore'
 import { buttonClasses } from '../../utils/buttonClasses'
 import { formatCheckoutCurrency } from '../../utils/checkoutMoney'
 import { cn } from '../../utils/cn'
+import { PackImageGallery } from './PackImageGallery'
 
 interface ConfigurablePackBuilderProps {
   pack: PublicTesterPack
@@ -44,6 +46,7 @@ export function ConfigurablePackBuilder({
 
   const cartItems = useCartStore(state => state.items)
   const minUnits = minimumPackUnits(pack)
+  const availability = testerPackAvailability(pack)
   const maxUnits = pack.maximumUnits
 
   // Calculate total units selected
@@ -59,7 +62,7 @@ export function ConfigurablePackBuilder({
   const lineId = getConfigurablePackLineId(pack.id, pack.definitionRevision, selectionLines)
   const alreadyInCart = cartItems.find(item => item.lineId === lineId)?.quantity ?? 0
   const maxPackQuantity = Math.max(0, availablePacks - alreadyInCart)
-  const isValidPack = isMinMet && (!maxUnits || totalUnits <= maxUnits) && pack.available === true && packQuantity <= maxPackQuantity
+  const isValidPack = isMinMet && (!maxUnits || totalUnits <= maxUnits) && availability.canPurchase && packQuantity <= maxPackQuantity
 
   // Calculate total price of current custom pack
   const calculatedUnitPrice = useMemo(() => {
@@ -108,7 +111,7 @@ export function ConfigurablePackBuilder({
   // Handlers for adjusting variant count in pack
   const handleIncrement = (variant: PublicTesterOption) => {
     const current = selections[variant.testerVariantId] ?? 0
-    if (!canAddMore || !pack.available) return
+    if (!canAddMore || !availability.canPurchase) return
     if ((current + 1) * packQuantity > variant.stockQuantity) return
     if (variant.stockQuantity <= 0 || variant.active === false) return
 
@@ -146,7 +149,9 @@ export function ConfigurablePackBuilder({
 
   const handleAddToCart = () => {
     if (!isValidPack) {
-      if (!isMinMet) {
+      if (!availability.canPurchase) {
+        setFeedback(availability.label)
+      } else if (!isMinMet) {
         setFeedback(`Please select at least ${minUnits} tester units to complete your pack.`)
       } else if (maxUnits && totalUnits > maxUnits) {
         setFeedback(`Your pack contains more than the maximum allowed (${maxUnits}) tester units.`)
@@ -207,6 +212,11 @@ export function ConfigurablePackBuilder({
             pack.shortDescription ||
             'Craft your personalized discovery set. Choose your favorite artisanal 5 ml fragrances below.'}
         </p>
+      </div>
+
+      <div className="mx-auto w-full max-w-md lg:mx-0">
+        <p className="mb-3 text-sm font-semibold text-royal-burgundy">{availability.label}</p>
+        <PackImageGallery name={pack.name} main={pack.image} gallery={pack.gallery} videos={pack.videos} />
       </div>
 
       {/* Progress & Slots Tracking Banner */}
@@ -327,7 +337,7 @@ export function ConfigurablePackBuilder({
               )
               const isOutOfStock = variant.stockQuantity <= 0 || variant.active === false
               const canIncrement =
-                canAddMore && pack.available && !isOutOfStock && (countInPack + 1) * packQuantity <= variant.stockQuantity
+                canAddMore && availability.canPurchase && !isOutOfStock && (countInPack + 1) * packQuantity <= variant.stockQuantity
 
               return (
                 <div
@@ -450,7 +460,7 @@ export function ConfigurablePackBuilder({
             </span>
           </div>
 
-          <p role="status" className="text-sm text-royal-burgundy">{!pack.available ? 'This discovery pack is currently unavailable.' : isMinMet && packQuantity > maxPackQuantity ? 'Your pack quantity exceeds the available stock. Reduce the quantity or revise your selection.' : 'Select tester units, including repeats of the same fragrance. Final prices and delivery are confirmed by the checkout quote.'}</p>
+          <p role="status" className="text-sm text-royal-burgundy">{!availability.canPurchase ? availability.label : isMinMet && packQuantity > maxPackQuantity ? 'Your pack quantity exceeds the available stock. Reduce the quantity or revise your selection.' : 'Select tester units, including repeats of the same fragrance. Final prices and delivery are confirmed by the checkout quote.'}</p>
           {/* Feedback alert */}
           {feedback && (
             <div
@@ -535,7 +545,7 @@ export function ConfigurablePackBuilder({
               </span>
               <button
                 type="button"
-                disabled={packQuantity >= maxPackQuantity || !pack.available}
+                disabled={packQuantity >= maxPackQuantity || !availability.canPurchase}
                 onClick={() => setPackQuantity((q) => Math.min(maxPackQuantity, q + 1))}
                 aria-label="Increase pack quantity"
                 className="grid h-7 w-7 place-items-center rounded border border-soft-border bg-warm-ivory text-xs font-bold text-royal-burgundy disabled:opacity-40"
@@ -558,7 +568,9 @@ export function ConfigurablePackBuilder({
             >
               <ShoppingBag aria-hidden="true" className="h-5 w-5" />
               <span>
-                {!isMinMet
+                {!availability.canPurchase
+                  ? availability.label
+                  : !isMinMet
                   ? `Select at least ${minUnits} testers`
                   : maxUnits && totalUnits > maxUnits
                     ? `Max ${maxUnits} testers exceeded`
@@ -616,7 +628,7 @@ export function ConfigurablePackBuilder({
           })}
         >
           <ShoppingBag className="h-4 w-4" />
-          <span>{isMinMet ? 'Add to Cart' : `Min ${minUnits} needed`}</span>
+          <span>{!availability.canPurchase ? availability.label : isMinMet ? 'Add to Cart' : `Min ${minUnits} needed`}</span>
         </button>
       </div>
     </div>

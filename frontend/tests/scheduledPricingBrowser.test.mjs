@@ -102,6 +102,50 @@ for(const outcome of ['success','failure'])test('Accepted discount expires while
 const adminFixture=()=>({session:{authenticated:true,csrfToken:'fixture-csrf',identity:{id:'actor',email:'admin@example.invalid',emailVerified:true},administrator:{userId:'actor',name:'Operator',role:'Admin',roleKey:'admin',permissions:['*']}}})
 const start='2099-01-01T05:00:00.123456+05:00',end='2099-02-01T00:00:00.123456Z'
 
+for (const scheduling of [false, true]) test(`Add Product omits new-variant saved pricing while retaining editable prices${scheduling ? ' and authorized scheduling' : ''}`, {timeout:90000}, async t => {
+ const {page}=await pageFixture(t,{admin:adminFixture()}),writes=[]
+ await page.route('**/api/v1/admin/**',async route=>{
+  const req=route.request(),url=new URL(req.url())
+  if(url.pathname.endsWith('/sale-capabilities'))return route.fulfill({json:{data:{scheduledSaleWrites:scheduling}}})
+  if(url.pathname==='/api/v1/admin/categories')return route.fulfill({json:{data:{items:[],page:1,pageSize:25,total:0,totalPages:0}}})
+  if(url.pathname==='/api/v1/admin/products' && req.method()==='POST'){
+   writes.push(req.postDataJSON());return route.fulfill({json:{data:{id:productId,...writes.at(-1)}}})
+  }
+  if(url.pathname==='/api/v1/admin/products')return route.fulfill({json:{data:{items:[],page:1,pageSize:25,total:0,totalPages:0}}})
+  return route.fulfill({status:404,json:{error:{code:'NOT_FOUND',message:'Fixture endpoint unavailable'}}})
+ })
+ await page.goto(`${origin}/admin/products`)
+ await page.getByRole('button',{name:'Add Product',exact:true}).click()
+ await page.getByRole('heading',{name:'Add Product',exact:true}).waitFor()
+ assert.equal(await page.getByText('New canonical variant — saved pricing',{exact:true}).count(),0)
+ assert.equal(await page.getByText('Effective price at database snapshot',{exact:true}).count(),0)
+ assert.equal(await page.getByLabel('Sale start (ISO timestamp with UTC offset)').count(),Number(scheduling))
+ await page.getByLabel('Product name *').fill('Royal Oud')
+ await page.getByLabel('Slug *').fill('royal-oud')
+ await page.getByLabel('SKU *').fill('RF-ROYAL-OUD')
+ await page.getByLabel('Regular price *').fill('3100')
+ await page.getByLabel('Configured sale price (fixed amount)',{exact:true}).fill('2800')
+ await page.getByLabel('Stock quantity *').fill('3')
+ await page.getByLabel('Fragrance family *').fill('Woody')
+ await page.getByLabel('Primary image URL').fill('/favicon.svg')
+ if(scheduling){
+  await page.getByLabel('Scheduled sale price (PKR fixed amount)').fill('2700')
+  await page.getByLabel('Sale start (ISO timestamp with UTC offset)').fill(start)
+  await page.getByLabel('Sale end (ISO timestamp with UTC offset)').fill(end)
+ }
+ await page.getByRole('button',{name:'Save Record',exact:true}).click()
+ await page.getByRole('heading',{name:'Add Product',exact:true}).waitFor({state:'hidden'})
+ assert.equal(writes.length,1)
+ assert.equal(writes[0].price,3100)
+ assert.equal(writes[0].salePrice,2800)
+ if(scheduling){
+  assert.equal(writes[0].variants[0].regularPrice,3100)
+  assert.equal(writes[0].variants[0].salePrice,2700)
+  assert.equal(writes[0].variants[0].saleStartsAt,start)
+  assert.equal(writes[0].variants[0].saleEndsAt,end)
+ }else assert.equal(Object.hasOwn(writes[0],'variants'),false)
+})
+
 test('Admin draft detail shows authoritative pricing and disabled exact timestamp previews; immediate editing omits schedule/read-only fields', {timeout:90000},async t=>{
  const {page}=await pageFixture(t,{admin:adminFixture()});const writes=[]
  const dto={id:productId,commerceKind:'standard',name:'Baraan',slug:'baraan',sku:'RF-001',categoryId:null,category:'',image:'/favicon.svg',gallery:['/favicon.svg'],price:2900,salePrice:2450.25,oldPrice:null,stockQuantity:0,status:'Draft',scentFamily:'Woody',bottleSize:'50 ml',catalogRevision:'7',variations:[],notes:{top:[],middle:[],base:[]},variants:[{id:variantId,optionValue:'50 ml',regularPrice:2900,salePrice:2450.25,saleStartsAt:start,saleEndsAt:end,effectivePrice:2900,saleActive:false,pricingAt:'2026-10-15T00:00:00Z',validUntil:start,stockQuantity:0,available:false,active:false}]}

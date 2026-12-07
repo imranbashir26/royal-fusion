@@ -10,6 +10,7 @@ import { CollectionAdminService, CollectionApiError } from '../services/collecti
 import {
   assignProductsSchema,
   collectionIdSchema,
+  collectionBannerOptionsQuerySchema,
   createCollectionSchema,
   listCollectionsSchema,
   updateCollectionSchema,
@@ -42,6 +43,19 @@ export function createAdminCollectionsV1Router(runtime, { client = runtime.repos
     const filters = parse(listCollectionsSchema, req.query)
     res.json({ data: await service.list(filters), meta: { requestId: req.requestId } })
   }))
+
+  router.get('/banner-options', permit(['collections.manage', 'catalog.read', 'products.read']), route(async (req, res) => {
+    const result = collectionBannerOptionsQuerySchema.safeParse(req.query)
+    if (!result.success) throw new CollectionApiError(400, 'INVALID_BANNER_REQUEST', 'Banner selection requires one valid productId. Select an existing product; the collection does not need to be saved.')
+    const { productId } = result.data
+    res.json({ data: await service.bannerOptions(productId), meta: { requestId: req.requestId } })
+  }))
+
+  // Reserve the static route before /:id, including incorrect HTTP methods.
+  router.all('/banner-options', permit(['collections.manage', 'catalog.read', 'products.read']), (req, res) => {
+    res.set('Allow', 'GET')
+    res.status(405).json({ error: { code: 'BANNER_METHOD_NOT_ALLOWED', message: 'Banner photography is selected with a GET request, not a collection save.', requestId: req.requestId } })
+  })
 
   router.get('/:id', permit(['collections.manage', 'catalog.read', 'products.read']), route(async (req, res) => {
     const id = parse(collectionIdSchema, req.params.id)

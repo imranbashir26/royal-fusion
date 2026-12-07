@@ -1,6 +1,8 @@
 import { ArrowRight, Package, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import type { PublicTesterPack } from '../../services/publicTesterPacksApi'
+import { testerPackAvailability } from '../../services/testerPackAvailability'
 import { buttonClasses } from '../../utils/buttonClasses'
 import { formatCheckoutCurrency } from '../../utils/checkoutMoney'
 import { cn } from '../../utils/cn'
@@ -8,10 +10,14 @@ import { cn } from '../../utils/cn'
 interface TesterPackCardProps {
   pack: PublicTesterPack
   className?: string
+  savedView?: boolean
 }
 
-export function TesterPackCard({ pack, className }: TesterPackCardProps) {
+export function TesterPackCard({ pack, className, savedView = false }: TesterPackCardProps) {
+  const [imageBroken, setImageBroken] = useState(false)
+  useEffect(() => setImageBroken(false), [pack.image])
   const isFixed = pack.mode === 'fixed'
+  const availability = testerPackAvailability(pack)
   const packUrl = `/discovery-packs/${pack.slug || pack.id}`
 
   // Price calculations
@@ -46,9 +52,10 @@ export function TesterPackCard({ pack, className }: TesterPackCardProps) {
   )
 
   // Availability text
-  const stockBadge = !pack.available ? (
-    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
-      Sold Out
+  const stockBadge = !availability.canPurchase ? (
+    <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', availability.label === 'Sold Out'
+      ? 'bg-rose-100 text-rose-800' : 'bg-warm-ivory text-muted-taupe')}>
+      {availability.label}
     </span>
   ) : pack.availablePackCount != null && pack.availablePackCount <= 5 ? (
     <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
@@ -87,15 +94,16 @@ export function TesterPackCard({ pack, className }: TesterPackCardProps) {
         {/* Pack Image Container */}
         <Link
           aria-label={`View ${pack.name}`}
-          className="relative mb-5 block aspect-[4/3] overflow-hidden rounded-xl bg-warm-ivory/60"
+          className={cn('relative mb-5 block overflow-hidden rounded-xl bg-warm-ivory/60', savedView ? 'aspect-[4/5]' : 'aspect-[4/3]')}
           to={packUrl}
         >
-          {pack.image ? (
+          {pack.image && !imageBroken ? (
             <img
               alt={pack.name}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className={cn('h-full w-full transition-transform duration-500 group-hover:scale-105', savedView ? 'object-contain p-5' : 'object-cover')}
               loading="lazy"
               src={pack.image}
+              onError={() => setImageBroken(true)}
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center text-muted-taupe">
@@ -118,9 +126,9 @@ export function TesterPackCard({ pack, className }: TesterPackCardProps) {
               {pack.name}
             </Link>
           </h3>
-          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-taupe">
+          {!savedView && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-taupe">
             {pack.shortDescription || pack.description}
-          </p>
+          </p>}
 
           {/* Highlights / Inclusions */}
           <div className="mt-4 rounded-lg border border-soft-border/60 bg-warm-ivory/40 p-3 text-xs text-espresso">

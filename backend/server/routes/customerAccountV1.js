@@ -5,6 +5,7 @@ import { createOptionalIdentity, createOriginGuard, requireCustomerIdentity, req
 import { AUTH_ERROR_CODES } from '../auth/contracts.js'
 import { validateAuthBody } from '../auth/schemas.js'
 import { CustomerOrdersService, CustomerOrderError } from '../services/customerOrdersService.js'
+import {createGuestOrderClaimsV1Router} from './guestOrderClaimsV1.js'
 
 const patch = z.object({ name: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(40).regex(/^$|^\+?[0-9\s().-]{7,40}$/) }).strict()
@@ -16,12 +17,13 @@ const paginationQuerySchema = z.object({
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export function createCustomerAccountV1Router(runtime, { client = runtime.repository.client, customerOrdersService, logger = console, orderReadLimit = 60 } = {}) {
+export function createCustomerAccountV1Router(runtime, { client = runtime.repository.client, customerOrdersService, logger = console, orderReadLimit = 60, claimOptions = {} } = {}) {
   const router = Router()
   const ordersService = customerOrdersService ?? new CustomerOrdersService(client, { logger })
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   router.use(createOriginGuard(runtime.config), createOptionalIdentity(runtime), requireCustomerIdentity)
   router.use((req, res, next) => req.auth.identity.emailVerified ? next() : sendCode(res, AUTH_ERROR_CODES.EMAIL_VERIFICATION_REQUIRED, req.requestId))
+  router.use('/order-claims',createGuestOrderClaimsV1Router(runtime,{client,...claimOptions}))
   router.use('/orders', rateLimit({
     windowMs: 60000, limit: orderReadLimit, standardHeaders: true, legacyHeaders: false,
     keyGenerator: req => req.auth.identity.id,

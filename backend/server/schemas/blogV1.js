@@ -69,6 +69,8 @@ const block = z.object({
 })
 const body = z.array(z.union([block, sourceImage.extend({ _key: key, alt: text(160) })])).min(1).max(1000)
   .refine(value => new Set(value.map(node => node._key)).size === value.length)
+// Shared safe text validation; policy content deliberately excludes image/HTML blocks.
+export const portableTextBlockSchema = block
 const canonical = z.url().max(2048).refine(value => {
   const url = new URL(value)
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash

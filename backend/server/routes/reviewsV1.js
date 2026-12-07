@@ -12,6 +12,7 @@ import {
   adminReviewUpdateSchema,
   publicReviewSchema,
   reviewIdSchema,
+  reviewProductSearchSchema,
 } from '../schemas/reviewsV1.js'
 import { ReviewApiError, ReviewsV1Service } from '../services/reviewsV1Service.js'
 
@@ -56,10 +57,13 @@ export function createAdminReviewsV1Router(runtime, { client = runtime.repositor
     res.json({ data: await service.list(parse(adminReviewListSchema, req.query)) })
   }))
   router.get('/products', route(async (_req, res) => {
-    res.json({ data: await service.filterProducts() })
+    res.json({ data: await service.filterProducts(Object.keys(_req.query).length ? parse(reviewProductSearchSchema, _req.query) : undefined) })
+  }))
+  router.get('/summary', route(async (_req, res) => {
+    res.json({ data: await service.summary() })
   }))
   router.get('/:id', route(async (req, res) => {
-    res.json({ data: await service.get(parse(reviewIdSchema, req.params.id)) })
+    res.json({ data: await service.get(parse(reviewIdSchema, req.params.id), true) })
   }))
   router.put('/:id', ...secure, route(async (req, res) => {
     const id = parse(reviewIdSchema, req.params.id)

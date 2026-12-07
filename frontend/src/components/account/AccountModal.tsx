@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { LogOut, Mail, Phone, User, X } from 'lucide-react'
+import { Eye, EyeOff, LogOut, Mail, Phone, User, X } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../common/Button'
 import { CustomerOrderHistory } from './CustomerOrderHistory'
@@ -300,10 +300,12 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
                     />
                     <Field
                       error={errors.password}
+                      key={mode}
                       label="Password"
                       onChange={(value) => setAuthForm((current) => ({ ...current, password: value }))}
                       required
                       type="password"
+                      autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                       value={authForm.password}
                     />
                     {mode === 'signup' && (
@@ -313,6 +315,7 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
                         onChange={(value) => setAuthForm((current) => ({ ...current, confirmPassword: value }))}
                         required
                         type="password"
+                        autoComplete="new-password"
                         value={authForm.confirmPassword}
                       />
                     )}
@@ -372,6 +375,7 @@ function Field({
   error,
   type = 'text',
   required = false,
+  autoComplete,
 }: {
   label: string
   value: string
@@ -379,26 +383,41 @@ function Field({
   error?: string
   type?: 'text' | 'email' | 'password'
   required?: boolean
+  autoComplete?: string
 }) {
+  const [visible, setVisible] = useState(false)
+  const inputId = useId()
   return (
-    <label className="block">
+    <div className="block">
+    <label className="block" htmlFor={inputId}>
       <span className="mb-2 block text-sm font-bold text-brownroyal">
         {label}
         {required && <span className="text-burgundy"> *</span>}
       </span>
+    </label>
+      <div className="relative">
       <input
+        id={inputId}
         className={cn(
           'h-12 w-full rounded-full border bg-marble px-4 outline-none transition focus:border-burgundy',
           error ? 'border-burgundy' : 'border-champagne/35',
+          type === 'password' && 'pr-14',
         )}
         onChange={(event) => onChange(event.target.value)}
-        type={type}
+        type={type === 'password' && visible ? 'text' : type}
+        autoComplete={autoComplete ?? (type === 'email' ? 'email' : undefined)}
         required={required}
         aria-invalid={Boolean(error)}
         value={value}
       />
+      {type === 'password' && <button type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+        aria-pressed={visible} onClick={() => setVisible(current => !current)}
+        className="absolute right-1 top-0 grid h-12 w-12 place-items-center rounded-full text-burgundy focus-visible:outline-2 focus-visible:outline-burgundy">
+        {visible ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
+      </button>}
+      </div>
       {error && <span className="mt-1 block text-xs font-semibold text-burgundy">{error}</span>}
-    </label>
+    </div>
   )
 }
 

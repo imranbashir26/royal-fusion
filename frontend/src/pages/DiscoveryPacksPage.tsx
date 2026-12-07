@@ -1,10 +1,11 @@
 import { Droplets, Sparkles, SlidersHorizontal, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { EmptyState } from '../components/common/EmptyState'
 import { PageHeader } from '../components/common/PageHeader'
 import { TesterPackCard } from '../components/testerPacks/TesterPackCard'
 import { publicTesterPacksApi, type PublicTesterPack } from '../services/publicTesterPacksApi'
 import { cn } from '../utils/cn'
+import {usePublishPackMetadata} from '../services/RouteMetadataProvider'
 
 type PackFilter = 'all' | 'fixed' | 'configurable'
 
@@ -13,6 +14,8 @@ export function DiscoveryPacksPage() {
   const [filter, setFilter] = useState<PackFilter>('all')
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const metadata=useMemo(()=>({state:isLoading?'loading' as const:error?'unavailable' as const:'ready' as const}),[isLoading,error])
+  usePublishPackMetadata('/discovery-packs',metadata)
 
   const loadPacks = async () => {
     setIsLoading(true)

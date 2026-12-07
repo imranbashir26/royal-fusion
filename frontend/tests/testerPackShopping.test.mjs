@@ -37,6 +37,21 @@ test('two units of the same tester meet the default minimum; bounds, empty optio
   assert.equal(configurablePackLimit({ ...pack, allowedVariants: [{ ...option, active: false }] }, selected), 0)
 })
 
+test('configured minimums 2, 3 and 5 count repeated units without adding a business maximum', () => {
+  for (const minimumUnits of [2, 3, 5]) {
+    const configured = { ...pack, minimumUnits, maximumUnits: null }
+    const selection = quantityPerPack => [{ variantId: testVariantId, quantityPerPack }]
+    assert.equal(configurablePackLimit(configured, selection(minimumUnits - 1)), 0)
+    assert.ok(configurablePackLimit(configured, selection(minimumUnits)) > 0)
+    assert.ok(configurablePackLimit(configured, selection(minimumUnits + 1)) > 0)
+    assert.ok(configurablePackLimit(configured, [
+      { variantId: testVariantId, quantityPerPack: minimumUnits - 1 },
+      { variantId: testVariantId, quantityPerPack: 1 },
+    ]) > 0, 'repeated selections contribute to the total')
+  }
+  assert.equal(configurablePackLimit({ ...pack, minimumUnits: 5, maximumUnits: null }, [{ variantId: testVariantId, quantityPerPack: 7 }]), 0, 'physical stock still limits quantity')
+})
+
 test('pack persistence retains entry identities, selection, repeated units and distinct configurations', () => {
   const disk = memoryStorage(), cart = createCartStore(disk)
   cart.getState().addConfigurablePack(pack, selected)
@@ -64,7 +79,7 @@ test('scheduled inactive sale values do not override effective catalog prices', 
 
 test('public discovery pagination resolves later slugs by ID; missing, invalid and interrupted catalog states differ', async () => {
   const original = globalThis.fetch, calls = []
-  const publicPack = { ...fixed, status: 'Published', active: true, name: 'Discovery', slug: 'later-page', components: [], allowedVariants: [] }
+  const publicPack = { ...fixed, status: 'Published', active: true, manualAvailable: true, name: 'Discovery', slug: 'later-page', image: '/pack.webp', gallery: [], components: [], allowedVariants: [] }
   try {
     globalThis.fetch = async url => {
       calls.push(url)
@@ -74,6 +89,8 @@ test('public discovery pagination resolves later slugs by ID; missing, invalid a
     }
     assert.equal((await publicTesterPacksApi.getBySlugOrId('later-page')).id, testPackId)
     assert.equal(calls.length, 3)
+    globalThis.fetch = async () => Response.json({ data: { items: [{ ...publicPack, manualAvailable: undefined }], total: 1, totalPages: 1 } })
+    await assert.rejects(() => publicTesterPacksApi.list(), /invalid response/i)
     globalThis.fetch = async () => Response.json({ error: {} }, { status: 404 })
     assert.equal(await publicTesterPacksApi.getBySlugOrId(testPackId), null)
     globalThis.fetch = async () => { throw new Error('offline') }

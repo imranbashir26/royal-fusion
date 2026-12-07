@@ -7,8 +7,11 @@ import { PageTransition } from './components/animations/PageTransition'
 import { Preloader } from './components/animations/Preloader'
 import { Layout } from './components/layout/Layout'
 import { SeoManager } from './components/layout/SeoManager'
+import { PolicyDelivery } from './components/policies/PolicyDelivery'
+import { RouteScrollManager } from './components/layout/RouteScrollManager'
 import { StorefrontProvider } from './storefront/StorefrontProvider'
 import { PublicBlogProvider, type BlogIntegration } from './blog/PublicBlogProvider'
+import {RouteMetadataProvider} from './services/RouteMetadataProvider'
 
 const AdminLoginPage = lazy(() => import('./admin/AdminLoginPage').then((module) => ({ default: module.AdminLoginPage })))
 const AdminRoutes = lazy(() => import('./admin/AdminRoutes').then((module) => ({ default: module.AdminRoutes })))
@@ -37,6 +40,8 @@ function App({ blogIntegration }: { blogIntegration?: BlogIntegration } = {}) {
   return (
     <StorefrontProvider legacyBlogs={blogIntegration?.enabled !== true}>
       <AdminAuthProvider>
+        <PublicBlogProvider integration={blogIntegration}><RouteMetadataProvider>
+        <SeoManager />
         <Routes>
           <Route
             path="/admin/login"
@@ -56,14 +61,16 @@ function App({ blogIntegration }: { blogIntegration?: BlogIntegration } = {}) {
               </ProtectedAdminRoute>
             }
           />
-          <Route path="/*" element={<PublicApp blogIntegration={blogIntegration} />} />
+          <Route path="/*" element={<PublicApp />} />
         </Routes>
+        <RouteScrollManager />
+        </RouteMetadataProvider></PublicBlogProvider>
       </AdminAuthProvider>
     </StorefrontProvider>
   )
 }
 
-function PublicApp({ blogIntegration }: { blogIntegration?: BlogIntegration }) {
+function PublicApp() {
   const [isIntroVisible, setIsIntroVisible] = useState(() => {
     return !window.sessionStorage.getItem('royal-fusion-intro-played')
   })
@@ -74,13 +81,12 @@ function PublicApp({ blogIntegration }: { blogIntegration?: BlogIntegration }) {
   }, [])
 
   return (
-    <PublicBlogProvider integration={blogIntegration}><Layout>
-      <SeoManager />
+    <Layout>
       <AnimatedRoutes />
       <AnimatePresence>
         {isIntroVisible && <Preloader onComplete={handleIntroComplete} />}
       </AnimatePresence>
-    </Layout></PublicBlogProvider>
+    </Layout>
   )
 }
 
@@ -108,7 +114,7 @@ function FullscreenLoader({ label }: { label: string }) {
 
 function publicPage(Page: ElementType) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<main className="min-h-[100svh]" aria-busy="true" />}>
       <PageTransition>
         <Page />
       </PageTransition>
@@ -144,12 +150,12 @@ function AnimatedRoutes() {
         <Route path="/checkout" element={publicPage(CheckoutPage)} />
         <Route path="/checkout/success" element={publicPage(CheckoutSuccessPage)} />
         <Route path="/wishlist" element={publicPage(WishlistPage)} />
-        <Route path="/privacy-policy" element={publicPage(PrivacyPolicyPage)} />
-        <Route path="/terms-and-conditions" element={publicPage(TermsPage)} />
+        <Route path="/privacy-policy" element={<PolicyDelivery policyKey="privacy-policy">{publicPage(PrivacyPolicyPage)}</PolicyDelivery>} />
+        <Route path="/terms-and-conditions" element={<PolicyDelivery policyKey="terms-and-conditions">{publicPage(TermsPage)}</PolicyDelivery>} />
         <Route path="/terms" element={<Navigate replace to="/terms-and-conditions" />} />
         <Route path="/terms-of-service" element={<Navigate replace to="/terms-and-conditions" />} />
-        <Route path="/shipping-policy" element={publicPage(ShippingPolicyPage)} />
-        <Route path="/returns-refunds" element={publicPage(ReturnsRefundsPage)} />
+        <Route path="/shipping-policy" element={<PolicyDelivery policyKey="shipping-policy">{publicPage(ShippingPolicyPage)}</PolicyDelivery>} />
+        <Route path="/returns-refunds" element={<PolicyDelivery policyKey="returns-refunds">{publicPage(ReturnsRefundsPage)}</PolicyDelivery>} />
         <Route path="/return-policy" element={<Navigate replace to="/returns-refunds" />} />
         <Route path="*" element={publicPage(NotFoundPage)} />
       </Routes>

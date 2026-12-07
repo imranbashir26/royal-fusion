@@ -35,11 +35,12 @@ test('storefront reviews come only from production public API and not bundled or
   assert.match(publicApi, /\/v1\/public\/reviews/)
 })
 
-test('product-specific reviews and shared homepage cards use canonical product ID', () => {
+test('product reviews retain canonical IDs while homepage selection uses an independent public feed', () => {
   const details = readFileSync(path.join(root, 'src/pages/ProductDetailsPage.tsx'), 'utf8')
   const homepage = readFileSync(path.join(root, 'src/components/home/ReviewsSection.tsx'), 'utf8')
   assert.match(details, /review\.productId === product\.id/)
   assert.match(details, /<ProductReviewForm/)
-  assert.match(homepage, /item\.id === review\.productId/)
+  assert.match(homepage, /usePublicTestimonials/)
+  assert.doesNotMatch(homepage, /useStorefront/)
   assert.doesNotMatch(homepage, /bundledSampleReviews/)
 })

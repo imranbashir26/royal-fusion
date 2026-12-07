@@ -8,16 +8,18 @@ import {createAuthConfig} from '../auth/config.js'
 import {getAuthCookieNames,getSessionCsrfToken} from '../auth/cookies.js'
 import {authErrorHandler,requestContext} from '../middleware/authSecurity.js'
 import {createOrdersV1Router} from '../routes/ordersV1.js'
-import { nativeFixture } from './support/release005NativeFixture.js'
+import { nativeFixture, connection } from './support/release005NativeFixture.js'
 import { apply005 } from './support/post014DefaultAclHardening.js'
 import { state014 } from './support/fulfillmentV2Database.js'
 import { sqlClient } from './support/fulfillmentDatabase.js'
 import { CheckoutQuoteService } from '../services/checkoutQuoteService.js'
 import { OrdersV1Service } from '../services/ordersV1Service.js'
 import { testerFixture, savePack, productPatch } from './support/testerCatalogDatabase.js'
-import { fixedLine, configuredLine, requestV2, orderV2 } from './support/checkoutV2Database.js'
+import { normalLine, fixedLine, configuredLine, quoteRequest, quoteV2, requestV2, orderV2 } from './support/checkoutV2Database.js'
 import { checkedFixture } from './support/checkedV1Database.js'
-import { apply009 } from './support/scheduledSalesDatabase.js'
+import { apply009, updatePack, waitBlocked } from './support/scheduledSalesDatabase.js'
+import { client014, mutate014 } from './support/fulfillmentV2Database.js'
+import { OrdersV2Service } from '../services/ordersV2Service.js'
 
 const variantId = 'b35b3be7-a7dd-4c70-9c14-d1a9394d4711'
 const contact = { name: 'Fixture', email: 'fixture@example.invalid', phone: '00000000000' }
@@ -268,5 +270,104 @@ test('Checked V1 issued-token application adapters against native PG17; stop on 
     const before = await state014(db)
     await assert.rejects(() => orders.create({ ...orderInput(quote), items: request.items, idempotencyKey: input.idempotencyKey }), { code: 'IDEMPOTENCY_CONFLICT' })
     assert.deepEqual(await state014(db), before)
+  })
+})
+
+test('Final launch checkout acceptance: approved shipping, five product types and independent mixed-pack stock locks', async t => {
+  const f = await checkedFixture(t), { db, admin } = f
+  await apply009(db); await install(db, '010_coupon_sale_comparison.sql')
+  // Execute only against this owned empty-pack fixture, never connected Supabase.
+  await install(db, '011_configurable_tester_minimum.sql')
+  await db.query("update shipping_methods set base_fee=200,free_shipping_threshold=5000 where code='checked-fixture'")
+  await db.query('update product_variants set regular_price=300 where id=$1', [f.tester.tester.variant_id])
+  f.second = await testerFixture(db, admin, { regularPrice: 300 })
+  f.attar = { product: randomUUID(), variant: randomUUID() }
+  await db.query("insert into products(id,name,slug,sku,price,bottle_size,category_name,scent_family,main_image_url,status,active) values($1,'Synthetic Attar',$2,$3,2100,'12 ml','Attars','Woody','/fixture.webp','Published',true)", [f.attar.product, randomUUID(), randomUUID()])
+  await db.query("insert into product_variants(id,product_id,option_value,sku,regular_price,stock_quantity) values($1,$2,'12 ml',$3,2100,12)", [f.attar.variant, f.attar.product, randomUUID()])
+  const patch = () => { const value = productPatch(); delete value.price; return value }
+  f.fixed = await savePack(db, admin, null, patch(), { mode: 'fixed', fixedRegularPrice: 800, components: [
+    { testerVariantId: f.tester.tester.variant_id, quantityPerPack: 2, displayOrder: 0 },
+    { testerVariantId: f.second.tester.variant_id, quantityPerPack: 1, displayOrder: 1 },
+  ] })
+  f.configurable = await savePack(db, admin, null, patch(), { mode: 'configurable', allowedVariants: [f.tester, f.second].map((tester, displayOrder) => ({ testerVariantId: tester.tester.variant_id, active: true, displayOrder })) })
+  const first = f.tester.tester.variant_id, second = f.second.tester.variant_id
+  const service = new OrdersV2Service(client014(db), { environment: 'test', allowNonProductionOrders: true, logger: { warn() {} } })
+  const two = [normalLine(f.normal.variant), normalLine(f.attar.variant)]
+  async function scenario(name, work) { let passed = false; await t.test(name, async () => { await work(); passed = true }); if (!passed) throw Error('Critical final checkout acceptance failure: ' + name) }
+  await scenario('PKR 200 shipping, inclusive 5000 threshold, after-discount equality and delivery-charge exclusion', async () => {
+    const perfume = await quoteV2(db, quoteRequest([normalLine(f.normal.variant)]))
+    assert.deepEqual([perfume.subtotal, perfume.shippingFee, perfume.total], [2900, 200, 3100])
+    const exactly = await quoteV2(db, quoteRequest(two)); assert.deepEqual([exactly.subtotal, exactly.shippingFee, exactly.total], [5000, 0, 5000])
+    await db.query("insert into coupons(code,type,discount_value,status) values('BOUNDARY10','Percentage',10,'Active'),('BOUNDARY20','Percentage',20,'Active')")
+    const below = await quoteV2(db, { ...quoteRequest(two), couponCode: 'BOUNDARY10' })
+    assert.deepEqual([below.subtotal, below.discount, below.shippingFee, below.total], [5000, 500, 200, 4700])
+    await db.query('update product_variants set regular_price=3350 where id=$1', [f.attar.variant])
+    const discountedEquality = await quoteV2(db, { ...quoteRequest(two), couponCode: 'BOUNDARY20' })
+    assert.deepEqual([discountedEquality.subtotal, discountedEquality.discount, discountedEquality.shippingFee, discountedEquality.total], [6250, 1250, 0, 5000])
+    await db.query('update product_variants set regular_price=4800 where id=$1', [f.attar.variant])
+    const deliveryExcluded = await quoteV2(db, quoteRequest([normalLine(f.attar.variant)]))
+    assert.deepEqual([deliveryExcluded.subtotal, deliveryExcluded.shippingFee, deliveryExcluded.total], [4800, 200, 5000])
+    await db.query('update product_variants set regular_price=2100 where id=$1', [f.attar.variant])
+  })
+  await scenario('Registered five-type mixed purchase freezes one monetary line per item and aggregates shared tester demand', async () => {
+    const customer = randomUUID(); await db.query('insert into auth.users(id,email) values($1,$2)', [customer, 'fixture@example.invalid'])
+    await db.query("update profiles set status='Active' where id=$1", [customer])
+    const ids = [f.normal.variant, f.attar.variant, first, second]
+    const stocks = async () => (await db.query('select id,stock_quantity from product_variants where id=any($1::uuid[]) order by id', [ids])).rows
+    const before = await stocks()
+    const input = await requestV2(db, [...two, normalLine(first), fixedLine(f), configuredLine(f, [{ variantId: first, quantityPerPack: 2 }])])
+    const untouched = await state014(db)
+    await assert.rejects(() => new OrdersV2Service(client014(db)).create(input, customer), { code: 'CHECKOUT_UNAVAILABLE' })
+    assert.deepEqual(await state014(db), untouched)
+    const receipt = await service.create(input, customer, 'isolated-final-acceptance')
+    assert.deepEqual([receipt.subtotal, receipt.discount, receipt.shippingFee, receipt.total], [6700, 0, 0, 6700])
+    assert.equal(receipt.lines.length, 5); assert(receipt.lines.some(line => line.size === '12 ml')); assert(receipt.lines.some(line => line.size === '50 ml'))
+    assert.equal((await db.query('select customer_id from orders where id=$1', [receipt.id])).rows[0].customer_id, customer)
+    const movements = (await db.query("select variant_id,quantity_delta from inventory_movements where reference_id=$1 and reason='Order placed'", [receipt.id])).rows
+    assert.equal(movements.length, 4); assert.equal(movements.find(m => m.variant_id === first).quantity_delta, -5); assert.equal(movements.find(m => m.variant_id === second).quantity_delta, -1)
+    assert.equal((await db.query('select sum(quantity*unit_price)::numeric value from order_items where order_id=$1', [receipt.id])).rows[0].value, '6700.00')
+    const saved = await state014(db); assert.equal((await service.create(input, customer)).idempotent, true); assert.deepEqual(await state014(db), saved)
+    await updatePack(f, f.fixed, { mode: 'fixed', fixedRegularPrice: 1000, components: [{ testerVariantId: second, quantityPerPack: 3, displayOrder: 0 }] })
+    await mutate014(f, receipt.id, 'cancel', { reason: 'Restore frozen five-type fixture' })
+    assert.deepEqual(await stocks(), before)
+    assert.equal((await db.query("select count(*)::int n from inventory_movements where reference_id=$1 and reason='Order cancelled'", [receipt.id])).rows[0].n, 4)
+    assert.equal((await db.query('select count(*)::int n from inventory_movements m join product_variants v on v.id=m.variant_id where m.reference_id=$1 and v.product_id=any($2::uuid[])', [receipt.id, [f.fixed.product.id, f.configurable.product.id]])).rows[0].n, 0)
+  })
+  await scenario('Concurrent configurable purchases cannot oversell; no partial order/payment or duplicate stock deduction', async () => {
+    await db.query('update product_variants set stock_quantity=2 where id=$1', [first])
+    const input = await requestV2(db, [configuredLine(f, [{ variantId: first, quantityPerPack: 2 }])])
+    const other = { ...structuredClone(input), idempotencyKey: randomUUID() }
+    const database = (await db.query('select current_database() name')).rows[0].name
+    const a = await connection(database), b = await connection(database); a.nativePid = a.processID; b.nativePid = b.processID
+    const before = (await db.query('select count(*)::int n from orders')).rows[0].n
+    let pending
+    try {
+      await a.query('begin;set local role service_role'); const receipt = await orderV2(a, input)
+      await b.query('set role service_role'); pending = orderV2(b, other).then(value => ({ value }), error => ({ error }))
+      await waitBlocked(db, b, a); await a.query('commit')
+      const losing = await pending; assert(losing.error); assert.match(losing.error.message, /V2_(INSUFFICIENT_STOCK|SELECTION_UNAVAILABLE)/)
+      assert.equal((await db.query('select count(*)::int n from orders')).rows[0].n, before + 1)
+      assert.equal((await db.query('select stock_quantity from product_variants where id=$1', [first])).rows[0].stock_quantity, 0)
+      assert.equal((await db.query('select count(*)::int n from payments where order_id=$1', [receipt.id])).rows[0].n, 1)
+      assert.equal((await db.query("select count(*)::int n from inventory_movements where reference_id=$1 and reason='Order placed'", [receipt.id])).rows[0].n, 1)
+      const mutation = randomUUID(), payload = { reason: 'Concurrent frozen restoration' }
+      await a.query('begin'); const cancellation = await mutate014({ db: a, admin }, receipt.id, 'cancel', payload, { mutation, revision: '0' })
+      pending = mutate014({ db: b, admin }, receipt.id, 'cancel', payload, { mutation, revision: '0' }).then(value => ({ value }), error => ({ error }))
+      await waitBlocked(db, b, a); await a.query('commit')
+      const duplicate = await pending; assert.equal(duplicate.error, undefined); assert.deepEqual(duplicate.value, { ...cancellation, replayed: true })
+      assert.equal((await db.query('select stock_quantity from product_variants where id=$1', [first])).rows[0].stock_quantity, 2)
+      assert.equal((await db.query("select count(*)::int n from inventory_movements where reference_id=$1 and reason='Order cancelled'", [receipt.id])).rows[0].n, 1)
+      assert.equal((await db.query("select count(*)::int n from order_status_history where order_id=$1 and to_status='Cancelled'", [receipt.id])).rows[0].n, 1)
+      // A new purchase waits for an in-flight cancellation's physical restoration.
+      // Neither transaction consults a replacement recipe or bypasses stock locks.
+      const next = await service.create({ ...input, idempotencyKey: randomUUID() })
+      await a.query('begin'); await mutate014({ db: a, admin }, next.id, 'cancel', payload, { revision: '0' })
+      pending = orderV2(b, { ...input, idempotencyKey: randomUUID() }).then(value => ({ value }), error => ({ error }))
+      await waitBlocked(db, b, a); await a.query('commit')
+      const afterRestoration = await pending; assert.equal(afterRestoration.error, undefined); assert(afterRestoration.value.id)
+      assert.equal((await db.query('select stock_quantity from product_variants where id=$1', [first])).rows[0].stock_quantity, 0)
+      assert.equal((await db.query('select count(*)::int n from orders')).rows[0].n, before + 3)
+      assert.equal((await db.query("select count(*)::int n from inventory_movements where reference_id=$1 and reason='Order placed'", [afterRestoration.value.id])).rows[0].n, 1)
+    } finally { await a.query('rollback'); if (pending) await pending; await a.end(); await b.end() }
   })
 })

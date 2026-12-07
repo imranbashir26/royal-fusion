@@ -57,5 +57,13 @@ test('admin contact client uses cookie/CSRF transport for list, details and stat
     assert.equal(requests[2].options.method, 'PATCH')
     assert.equal(requests[2].options.headers['X-RF-CSRF'], 'contact-csrf')
     assert.deepEqual(JSON.parse(requests[2].options.body), { status: 'Read' })
+    await adminContactApi.list({ page: 1, pageSize: 50, search: 'gift@example.invalid', from: '2026-12-01', to: '2026-12-02', sort: 'oldest' })
+    const query = new URL(requests[3].path, 'http://fixture.invalid').searchParams
+    assert.equal(query.get('search'), 'gift@example.invalid'); assert.equal(query.get('from'), '2026-12-01')
+    assert.equal(query.get('to'), '2026-12-02'); assert.equal(query.get('sort'), 'oldest')
+    await adminContactApi.summary()
+    assert.equal(requests[4].path, '/api/v1/admin/contact-messages/summary')
+    await adminContactApi.setStatus(id, 'Unread', 'Read')
+    assert.deepEqual(JSON.parse(requests[5].options.body), { status: 'Unread', expectedStatus: 'Read' })
   } finally { Object.assign(globalThis, originals); await server.close() }
 })

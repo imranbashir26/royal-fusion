@@ -21,9 +21,9 @@ export class CollectionAdminService {
     return this.client
   }
 
-  async list({ search, active, featured, status } = {}) {
+  async list({ search, active, featured, status, includeSummary } = {}) {
     const client = this.requireClient()
-    let query = client.from('collections').select('*', { count: 'exact' })
+    let query = client.from('collections').select('*,product_collections(count)', { count: 'exact' })
 
     if (status && status !== 'All') {
       if (status === 'Archived') query = query.eq('active', false)
@@ -45,19 +45,31 @@ export class CollectionAdminService {
       query = query.or(`name.ilike.%${search}%,slug.ilike.%${search}%`)
     }
 
-    const { data, count, error } = await query
-      .order('display_order', { ascending: true })
-      .order('name', { ascending: true })
-
-    if (error) throw databaseError(error)
-    const items = (data ?? []).map(toCollectionDto)
-    return { items, total: count ?? items.length }
+    query=query.order('display_order',{ascending:true}).order('name',{ascending:true}).order('id',{ascending:true})
+    const rows=[]
+    let total=0
+    for(let offset=0;;offset+=500){
+      const {data,count,error}=await query.range(offset,offset+499)
+      if(error)throw databaseError(error)
+      rows.push(...data??[]);total=count??rows.length
+      if(!data||data.length<500)break
+    }
+    const items=rows.map(toCollectionDto)
+    if(includeSummary!=='true')return {items,total}
+    const exact=async query=>{const {count,error}=await query;if(error)throw databaseError(error);if(count==null)throw new CollectionApiError(503,'COLLECTION_COUNTS_UNAVAILABLE','Collection summary counts are unavailable.');return count}
+    const [totalCollections,publishedCollections,productAssignments,featuredCollections]=await Promise.all([
+      exact(client.from('collections').select('id',{count:'exact',head:true})),
+      exact(client.from('collections').select('id',{count:'exact',head:true}).eq('active',true)),
+      exact(client.from('product_collections').select('collection_id',{count:'exact',head:true})),
+      exact(client.from('collections').select('id',{count:'exact',head:true}).eq('featured',true)),
+    ])
+    return {items,total,summary:{totalCollections,publishedCollections,productAssignments,featuredCollections}}
   }
 
   async get(id) {
     const { data, error } = await this.requireClient()
       .from('collections')
-      .select('*')
+      .select('*,product_collections(count)')
       .eq('id', id)
       .maybeSingle()
 
@@ -68,6 +80,7 @@ export class CollectionAdminService {
 
   async create(input, actor) {
     const client = this.requireClient()
+    await this.assertReusableBanner(input)
     const columns = toCollectionColumns(input)
     const { data, error } = await client.from('collections').insert(columns).select('*').single()
     if (error) throw databaseError(error)
@@ -78,6 +91,7 @@ export class CollectionAdminService {
   async update(id, input, actor) {
     const client = this.requireClient()
     const existing = await this.get(id)
+    await this.assertReusableBanner(input, existing)
     const columns = toCollectionColumns(input)
 
     if (input.status === 'Archived') {
@@ -169,6 +183,8 @@ export class CollectionAdminService {
           slug,
           price,
           commerce_kind,
+          sku,
+          bottle_size,
           main_image_url,
           active,
           status
@@ -189,10 +205,66 @@ export class CollectionAdminService {
         slug: row.products.slug,
         price: row.products.price,
         mainImageUrl: row.products.main_image_url,
+        sku: row.products.sku,
+        bottleSize: row.products.bottle_size,
         active: row.products.active,
         status: row.products.status,
       } : null,
     }))
+  }
+
+  // Reference existing approved images; never claim, transfer or delete product media.
+  async bannerOptions(productId) {
+    const client = this.requireClient()
+    const { data: product, error } = await client.from('products')
+      .select('id,name,status,active,main_image_url,gallery_urls,card_image_url,card_hover_image_url')
+      .eq('id', productId).maybeSingle()
+    if (error) throw bannerLookupError()
+    if (!product) throw new CollectionApiError(404, 'BANNER_SOURCE_NOT_FOUND', 'The selected product no longer exists. Choose another product for banner photography.')
+    if (product.status !== 'Published' || !product.active) {
+      throw new CollectionApiError(400, 'INVALID_BANNER_SOURCE', 'Choose a published, active product for banner photography.')
+    }
+    const candidates = [
+      ['Main image', product.main_image_url], ['Card image', product.card_image_url],
+      ['Hover / lifestyle image', product.card_hover_image_url],
+      ...(product.gallery_urls ?? []).map((url, index) => [`Gallery image ${index + 1}`, url]),
+    ].filter(([, url]) => typeof url === 'string' && url.startsWith('https://res.cloudinary.com/'))
+    const urls = [...new Set(candidates.map(([, url]) => url))]
+    if (!urls.length) return []
+    const { data: media, error: mediaError } = await client.from('product_media')
+      .select('id,product_id,cloudinary_public_id,secure_url,alt_text')
+      .eq('media_type', 'image').in('secure_url', urls).order('id', { ascending: true })
+    if (mediaError) throw bannerLookupError()
+    return urls.flatMap(url => {
+      const row = media?.find(item => item.secure_url === url && item.product_id === product.id)
+        ?? media?.find(item => item.secure_url === url)
+      if (!row?.cloudinary_public_id) return []
+      return [{ mediaId: row.id, publicId: row.cloudinary_public_id, secureUrl: row.secure_url,
+        ownerProductId: row.product_id, sourceProductId: product.id, sourceProductName: product.name,
+        altText: row.alt_text ?? '', slots: candidates.filter(([, candidate]) => candidate === url).map(([slot]) => slot) }]
+    })
+  }
+
+  async assertReusableBanner(input, existing) {
+    const url = input.bannerSecureUrl ?? existing?.bannerSecureUrl ?? ''
+    const publicId = input.bannerCloudinaryPublicId ?? existing?.bannerCloudinaryPublicId ?? ''
+    if (existing && url === existing.bannerSecureUrl && publicId === (existing.bannerCloudinaryPublicId ?? '')) return
+    if (!url && !publicId) return
+    if (!url || !publicId) throw new CollectionApiError(400, 'INVALID_BANNER_REFERENCE', 'Select a saved banner image with its recorded Cloudinary identity.')
+    const client = this.requireClient()
+    const { data: media, error } = await client.from('product_media').select('id')
+      .eq('cloudinary_public_id', publicId).eq('secure_url', url).eq('media_type', 'image').maybeSingle()
+    if (error) throw databaseError(error)
+    if (!media) throw new CollectionApiError(400, 'INVALID_BANNER_REFERENCE', 'The selected image no longer has a matching saved media record. Select it again.')
+    // A legacy shared URL can be referenced by a product other than the media owner.
+    for (const column of ['main_image_url', 'card_image_url', 'card_hover_image_url', 'gallery_urls']) {
+      let query = client.from('products').select('id').eq('status', 'Published').eq('active', true)
+      query = column === 'gallery_urls' ? query.contains(column, [url]) : query.eq(column, url)
+      const { data, error: referenceError } = await query.limit(1)
+      if (referenceError) throw databaseError(referenceError)
+      if (data?.length) return
+    }
+    throw new CollectionApiError(400, 'INVALID_BANNER_REFERENCE', 'The selected image is no longer referenced by a published product. Select another image.')
   }
 
   async assignProducts(collectionId, productIds, actor) {
@@ -226,6 +298,10 @@ export class CollectionAdminService {
 
 function notFound() {
   return new CollectionApiError(404, 'COLLECTION_NOT_FOUND', 'Collection not found.')
+}
+
+function bannerLookupError() {
+  return new CollectionApiError(503, 'BANNER_LOOKUP_UNAVAILABLE', 'Saved product photography could not be loaded. Check that the updated Collections API is running, then try the banner selector again.')
 }
 
 function databaseError(error) {

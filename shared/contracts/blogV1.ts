@@ -55,6 +55,8 @@ export interface BlogRepository {
   getBySlug(slug: string): Promise<BlogArticle | null>
   /** Complete bounded published read; absence means sitemap enumeration is unavailable. */
   snapshotArticles?(): Promise<BlogArticle[]>
+  /** Complete body-free published snapshot for site discovery. */
+  snapshotSummaries?(): Promise<BlogSummary[]>
 }
 /** An eventual published-perspective adapter must page and count before returning results. */
 export interface BlogSource {
@@ -62,6 +64,7 @@ export interface BlogSource {
   getPublishedBySlug(slug: string): Promise<unknown | null>
   /** Count and full documents from one query, never a stitched set of mutable pages. */
   snapshotPublished?(): Promise<{ documents: unknown[]; total: number }>
+  snapshotSummaries?(): Promise<{ documents: unknown[]; total: number }>
 }
 export interface BlogListResponse { data: BlogSummary[]; pagination: BlogPagination }
 export interface BlogDetailResponse { data: BlogArticle }

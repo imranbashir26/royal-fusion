@@ -104,7 +104,7 @@ export function GiftPackagingSection() {
           </p>
           <Link
             className="group mt-7 inline-flex min-h-12 items-center justify-center gap-3 rounded-[10px] border border-champagne/40 bg-royal-burgundy px-6 py-3 text-sm font-semibold text-warm-ivory transition-colors duration-300 hover:bg-deep-wine focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-royal-burgundy motion-reduce:transition-none"
-            to="/shop?category=Gift%20Sets"
+            to="/shop?category=gift-sets"
           >
             Explore Gift Sets
             <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-300 ease-out motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1 motion-reduce:transition-none" />

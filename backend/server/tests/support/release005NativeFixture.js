@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { performance } from 'node:perf_hooks'
 import { installVerifiedLegacyPermission, installVerifiedLegacyRevocation, verifiedLegacySessionFunctions, installVerifiedLegacySessionFunction } from './singleAdminDatabase.js'
 import { installProductionCatalogMetadata } from './productionCatalogFixture.js'
 import { applyV2 } from './checkoutV2Database.js'
@@ -82,6 +83,52 @@ async function buildPrototype(legacy=false){
  finally{await markerOwner.end()}
  return template
 }
+function cloneDiagnostics(owner){
+ if(process.env.RF_NATIVE_CLONE_DIAGNOSTICS!=='1')return
+ const started=performance.now(),backendPid=owner.processID
+ let stopped=false,observer,sampleTimer,lifetimeTimer,samples=0
+ const record=(event,fields={})=>{try{console.log('RF_CLONE_DIAGNOSTIC '+JSON.stringify({operation:'fixture.database.clone',event,utc:new Date().toISOString(),elapsedMs:Math.round((performance.now()-started)*1000)/1000,backendPid,...fields}))}catch{}}
+ const stop=reason=>{
+  if(stopped)return
+  stopped=true;clearTimeout(sampleTimer);clearTimeout(lifetimeTimer)
+  record('observer.stopped',{reason,samples})
+  if(observer){
+   // Only this diagnostic socket may be forced closed; never the cloning client.
+   const client=observer,force=setTimeout(()=>client.connection?.stream?.destroy(),250)
+   force.unref();client.once('end',()=>{clearTimeout(force);record('observer.closed')})
+   try{Promise.resolve(client.end()).catch(()=>{})}catch{}
+  }
+ }
+ const poll=async()=>{
+  if(stopped)return
+  try{
+   const result=await observer.query({text:'select pid,state,query_start,wait_event_type,wait_event,pg_catalog.pg_blocking_pids(pid) blockers from pg_catalog.pg_stat_activity where pid=$1',values:[backendPid],query_timeout:1000})
+   if(stopped)return
+   const row=result.rows[0],waitType=row?.wait_event_type??null
+   const states=['active','idle','idle in transaction','idle in transaction (aborted)','fastpath function call','disabled']
+   const waits={Lock:'LOCK',LWLock:'LIGHTWEIGHT_LOCK',IO:'IO',Client:'CLIENT',Activity:'ACTIVITY',IPC:'IPC',BufferPin:'BUFFER_PIN',Timeout:'TIMEOUT',Extension:'EXTENSION'}
+   const identifier=value=>typeof value==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(value)?value:null
+   samples++
+   record('observer.sample',{sample:samples,present:Boolean(row),pid:Number.isInteger(row?.pid)?row.pid:null,state:states.includes(row?.state)?row.state:'unknown',queryStart:row?.query_start instanceof Date?row.query_start.toISOString():null,waitEventType:identifier(waitType),waitEvent:identifier(row?.wait_event),waitCategory:waits[waitType]??(waitType!==null?'UNKNOWN':row?.state==='active'?'ACTIVE_NO_REPORTED_WAIT':row?.state==='idle'?'IDLE':'UNKNOWN'),blockingPids:Array.isArray(row?.blockers)?row.blockers.filter(pid=>Number.isInteger(pid)&&pid>=0):[]})
+   if(samples>=60){stop('SAMPLE_LIMIT');return}
+   sampleTimer=setTimeout(poll,500);sampleTimer.unref()
+  }catch{if(!stopped){record('observer.rejected',{category:'MONITOR_QUERY_FAILED'});stop('OBSERVER_FAILED')}}
+ }
+ record('begin')
+ // The owner already verified the cluster marker and loopback endpoint. Never
+ // attach the observer to the template: it could itself prevent a database clone.
+ sampleTimer=setTimeout(async()=>{
+  if(stopped)return
+  try{
+   observer=new pg.Client({host:'127.0.0.1',port:59705,user:'postgres',password:'',database:'postgres',ssl:false,options:'',connectionTimeoutMillis:1000,query_timeout:1000,application_name:'rf_clone_diagnostic_owned'})
+   observer.on('error',()=>{if(!stopped){record('observer.rejected',{category:'MONITOR_CONNECTION_FAILED'});stop('OBSERVER_FAILED')}})
+   await observer.connect()
+   if(!stopped){record('observer.connected');void poll()}
+  }catch{if(!stopped){record('observer.rejected',{category:'MONITOR_CONNECTION_FAILED'});stop('OBSERVER_FAILED')}}
+ },250)
+ sampleTimer.unref();lifetimeTimer=setTimeout(()=>stop('LIFETIME_LIMIT'),35000);lifetimeTimer.unref()
+ return (event,error)=>{record(event,{category:event==='complete'?'COMPLETED':event==='cancelled'?'CANCELLED':'REJECTED',...(/^[0-9A-Z]{5}$/.test(error?.code??'')?{code:error.code}:{})});stop('CLONE_FINISHED')}
+}
 export async function nativeFixture(t,{pre013=false}={}){
  // The isolated pre-013 template permits genuine historical alias creation before
  // installing the UUID fence. Never seed legacy orders through a checked writer.
@@ -89,7 +136,10 @@ export async function nativeFixture(t,{pre013=false}={}){
  if(pre013){legacyPrototype??=buildPrototype(true);template=await legacyPrototype}
  else{prototype??=buildPrototype();template=await prototype}
  const name='rf_release005_'+randomUUID().replaceAll('-',''),owner=await connection()
- await owner.query(`create database "${name}" template ${template}`);await owner.end()
+ const diagnostic=cloneDiagnostics(owner)
+ try{await owner.query(`create database "${name}" template ${template}`);diagnostic?.('complete')}
+ catch(error){diagnostic?.(error?.code==='57014'||error?.name==='AbortError'?'cancelled':'rejected',error);throw error}
+ await owner.end()
  const db=await connection(name)
  t.after(async()=>{await db.end();const owner=await connection();await owner.query(`drop database "${name}"`);await owner.end()})
  return db

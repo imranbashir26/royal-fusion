@@ -43,12 +43,13 @@ export function createAdminContactV1Router(runtime, { client = runtime.repositor
     next()
   })
   router.get('/', route(async (req, res) => res.json({ data: await service.list(parse(contactListSchema, req.query)) })))
+  router.get('/summary', route(async (_req, res) => res.json({ data: await service.summary() })))
   router.get('/:id', route(async (req, res) => res.json({ data: await service.get(parse(contactIdSchema, req.params.id)) })))
   router.patch('/:id/status', createOriginGuard(runtime.config), requireAuthenticatedCsrf(runtime.config),
     json({ limit: '1kb' }), route(async (req, res) => {
-      const { status } = parse(contactStatusSchema, req.body)
+      const { status, expectedStatus } = parse(contactStatusSchema, req.body)
       res.json({ data: await service.setStatus(parse(contactIdSchema, req.params.id), status,
-        { userId: req.administrator.userId, requestId: req.requestId }) })
+        { userId: req.administrator.userId, requestId: req.requestId }, expectedStatus) })
     }))
   router.use(errorHandler)
   return router

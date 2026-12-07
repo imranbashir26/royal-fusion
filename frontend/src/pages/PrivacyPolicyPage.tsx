@@ -58,10 +58,6 @@ export function PrivacyPolicyPage() {
             <strong className="text-burgundy">Customer Concierge Inquiries:</strong> If you contact us via email, WhatsApp,
             or our website contact form, we retain records of the correspondence to assist with your order inquiries.
           </li>
-          <li>
-            <strong className="text-burgundy">Newsletter Subscriptions:</strong> If you voluntarily subscribe to our fragrance
-            journal or updates, we retain your email address until you choose to unsubscribe.
-          </li>
         </ul>
       </section>
 

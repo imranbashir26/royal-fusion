@@ -40,6 +40,9 @@ test('admin media client sends the selected File to the protected upload endpoin
     assert.equal(requests[0].options.body.get('file'), file)
     assert.equal(requests[0].options.body.get('mediaType'), 'card')
     assert.equal(requests[0].options.body.has('productId'), false)
+    await adminMediaApi.upload(file, { productId: 'product-id', mediaType: 'gallery',
+      replaceUrl: 'https://res.cloudinary.com/demo/image/upload/old.webp' })
+    assert.equal(requests[1].options.body.get('replaceUrl'), 'https://res.cloudinary.com/demo/image/upload/old.webp')
   } finally {
     globalThis.fetch = originalFetch
     globalThis.window = originalWindow

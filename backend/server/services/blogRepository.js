@@ -79,6 +79,22 @@ export class BlogRepository {
     } catch { throw new BlogApiError('BLOGS_UNAVAILABLE') }
   }
 
+  /** Complete public summaries, without retrieving/rendering article bodies.
+   * @returns {Promise<import('../../../shared/contracts/blogV1.js').BlogSummary[]>} */
+  async snapshotSummaries() {
+    try {
+      if (!this.source?.snapshotSummaries) throw new Error()
+      const raw = await this.source.snapshotSummaries()
+      if (Buffer.byteLength(JSON.stringify(raw)) > BLOG_SITEMAP_MAX_SOURCE_BYTES) throw new Error()
+      const snapshot = blogSourceSnapshotSchema.parse(raw)
+      const documents = snapshot.documents.map(value => blogSourceSummarySchema.parse(value))
+      if (new Set(documents.map(row => row._id)).size !== documents.length
+        || new Set(documents.map(row => row.slug.current)).size !== documents.length
+        || documents.some((row, i) => i > 0 && compareArticles(documents[i - 1], row) > 0)) throw new Error()
+      return documents.map(document => this.#summary(document))
+    } catch { throw new BlogApiError('BLOGS_UNAVAILABLE') }
+  }
+
   /** @param {import('zod').infer<typeof blogSourceArticleSchema>} document
    * @returns {import('../../../shared/contracts/blogV1.js').BlogArticle} */
   #article(document) {

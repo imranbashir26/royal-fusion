@@ -1,4 +1,4 @@
-import { adminAuthClient } from './adminAuthClient'
+import { adminAuthClient, AdminAuthError } from './adminAuthClient'
 import type {AdminSaleSnapshot} from './saleSchedule'
 import {bulkSaleRequestOptions} from './bulkSaleContract.ts'
 import type {FixedPackId, FixedPackSalePayload} from './bulkSaleContract'
@@ -14,9 +14,38 @@ export interface TesterPack extends AdminSaleSnapshot {
 }
 export interface PackSave { product: Record<string, unknown>; definition: Record<string, unknown>; expectedRevision?: string; expectedDefinitionRevision?: string }
 const base='/v2/admin/tester-packs'
+export function testerPackLoadError(error:unknown):string {
+ if(error instanceof AdminAuthError) {
+  if(error.status===401) return 'Your session has expired. Sign in again to edit tester packs.'
+  if(error.status===403) return 'You do not have permission to view this tester pack.'
+  if(error.status===404) return 'This tester pack no longer exists. Refresh the list.'
+  return `Unable to load tester pack details: ${error.message}`
+ }
+ return `Unable to load tester pack details: ${error instanceof Error?error.message:'Please retry.'}`
+}
 export const testerPacksApi={
  list(page=1) { return adminAuthClient.protectedRequest<{items:TesterPack[];totalPages:number}>(`${base}?page=${page}&pageSize=25`) },
- get(id:string,options?:{signal?:AbortSignal}) { return adminAuthClient.protectedRequest<TesterPack>(`${base}/${encodeURIComponent(id)}`,options) },
+ async get(id:string,options?:{signal?:AbortSignal}) {
+  const controller=new AbortController()
+  let timedOut=false
+  const abort=()=>controller.abort()
+  if(options?.signal?.aborted) abort()
+  options?.signal?.addEventListener('abort',abort,{once:true})
+  const timer=setTimeout(()=>{timedOut=true;controller.abort()},20_000)
+  try {
+   const pack=await adminAuthClient.protectedRequest<TesterPack>(`${base}/${encodeURIComponent(id)}`,{signal:controller.signal})
+   if(!pack || pack.id!==id || !['fixed','configurable'].includes(pack.mode) || !Array.isArray(pack.gallery) || !Array.isArray(pack.components) || !Array.isArray(pack.allowedVariants) || !pack.catalogRevision || !pack.definitionRevision) {
+    throw new Error('The server returned incomplete or mismatched pack details. Please retry.')
+   }
+   return pack
+  } catch(error) {
+   if(timedOut) throw new AdminAuthError('The request timed out. Please retry.','TESTER_PACK_LOAD_TIMEOUT')
+   throw error
+  } finally {
+   clearTimeout(timer)
+   options?.signal?.removeEventListener('abort',abort)
+  }
+ },
  testers() { return adminAuthClient.protectedRequest<TesterOption[]>(`${base}/tester-options`) },
  save(id:string|null,body:PackSave) { return adminAuthClient.protectedRequest<TesterPack>(id?`${base}/${encodeURIComponent(id)}`:base,{method:id?'PATCH':'POST',body:JSON.stringify(body)}) },
  updateSalePricing(id:FixedPackId,body:FixedPackSalePayload,options?:{requestId?:string;signal?:AbortSignal}) {
@@ -77,6 +106,9 @@ export interface PublicTesterPack {
   manualAvailable: boolean
   available: boolean
   availablePackCount: number | null
+  stockAvailable?: boolean | null
+  orderingEnabled?: boolean
+  purchasable?: boolean
   components: PublicTesterOption[]
   allowedVariants: PublicTesterOption[]
 }

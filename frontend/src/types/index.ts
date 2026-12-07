@@ -47,6 +47,9 @@ export interface ProductVariant {
 }
 
 export interface Product {
+  /** Publication evidence from the canonical public catalogue, not inventory. */
+  status?: string
+  active?: boolean
   seoTitle?: string
   seoDescription?: string
   commerceKind?: 'standard' | 'tester'
@@ -62,11 +65,13 @@ export interface Product {
   reviewCount: number
   image: string
   gallery: string[]
+  videos?: ProductVideo[]
   badge: string
   description: string
   shortDescription: string
   notes: FragranceNotes
   scentFamily: ScentFamily
+  fragranceProfile?: string
   longevity: string
   sillage: string
   occasion: string[]
@@ -84,6 +89,14 @@ export interface Product {
   cardImage?: string
   cardHoverImage?: string
   cardBackgroundColor?: string
+}
+
+export interface ProductVideo {
+  id: string
+  url: string
+  posterUrl?: string
+  altText?: string
+  displayOrder: number
 }
 
 export interface Category {

@@ -1,3 +1,5 @@
+import { isCoreCategory } from '../utils/categorySafety.js'
+
 export function toCategoryDto(row) {
   if (!row) return null
   return {
@@ -15,6 +17,9 @@ export function toCategoryDto(row) {
     seoDescription: row.seo_description ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    isCore: isCoreCategory(row),
+    slugLocked: isCoreCategory(row),
+    canDelete: false,
   }
 }
 

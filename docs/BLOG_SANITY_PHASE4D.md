@@ -46,11 +46,14 @@ contract. No production domain is guessed or hardcoded. A localhost HTTP value c
 satisfy the Phase 4B HTTPS canonical contract; local tests inject
 `https://shop.example.invalid`. No actual deployment/environment value is changed.
 
-This public dataset needs no token. SANITY_API_TOKEN, browser tokens, arbitrary
+This public dataset needs no token. For this public adapter, SANITY_API_TOKEN, browser tokens, arbitrary
 headers, preview options and API-host overrides are not read from the environment or
 passed to the client. `perspective: 'published'` is explicit on client configuration
 and each fetch, especially because the pinned pre-2025-02-19 API defaults to raw.
 Stega and source maps are disabled. SDK retries are zero.
+
+The separate server-only editorial read capability now consumes SANITY_API_TOKEN;
+it is never shared with this public adapter. See [authenticated reads](SANITY_AUTHENTICATED_READS.md).
 
 The factory is compatible with the installed, reviewed `@sanity/client` 7.23.0 and
 the existing Studio API date. Native client construction/configuration is verified

@@ -15,8 +15,9 @@ export default {
     { name: 'collectionCopy', title: 'Collection Section Copy', type: 'text', rows: 4 },
     { name: 'giftTitle', title: 'Gift Section Title', type: 'string' },
     { name: 'giftCopy', title: 'Gift Section Copy', type: 'text', rows: 4 },
-    { name: 'newsletterTitle', title: 'Newsletter Title', type: 'string' },
-    { name: 'newsletterCopy', title: 'Newsletter Copy', type: 'text', rows: 3 },
+    // Retain hidden schema definitions so historical values remain intact.
+    { name: 'newsletterTitle', title: 'Legacy Newsletter Title', type: 'string', hidden: true, readOnly: true, deprecated: { reason: 'Newsletter functionality has been removed.' } },
+    { name: 'newsletterCopy', title: 'Legacy Newsletter Copy', type: 'text', rows: 3, hidden: true, readOnly: true, deprecated: { reason: 'Newsletter functionality has been removed.' } },
     {
       name: 'featuredProductSlugs',
       title: 'Featured Product Slugs',

@@ -20,7 +20,7 @@ const config = createAuthConfig({
   ENABLE_ADMIN_MFA: 'false',
 })
 const names = getAuthCookieNames(config)
-const productColumns = new Set(['id', 'name', 'main_image_url', 'gallery_urls', 'card_image_url', 'card_hover_image_url', 'updated_at'])
+const productColumns = new Set(['id', 'name', 'commerce_kind', 'main_image_url', 'gallery_urls', 'card_image_url', 'card_hover_image_url', 'updated_at'])
 const servers = []
 after(async () => {
   await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))))
@@ -67,6 +67,11 @@ class Query {
     this.filters.push((row) => row[key] === value)
     return this
   }
+  contains(key, values) {
+    this.filters.push((row) => Array.isArray(row[key]) && values.every((value) => row[key].includes(value)))
+    return this
+  }
+  limit(count) { this.rowLimit = count; return this }
   insert(value) {
     this.mode = 'insert'
     this.value = value
@@ -101,6 +106,10 @@ class Query {
     if (!rows) throw new Error(`Unexpected table: ${this.table}`)
 
     if (this.mode === 'insert') {
+      if (this.table === 'product_media' && this.db.failClaimInsert) {
+        this.db.failClaimInsert = false
+        return { data: null, error: { code: '08006', message: 'Simulated insert failure' } }
+      }
       if (this.table === 'product_media' && this.db.simulateClaimConflict) {
         this.db.simulateClaimConflict = false
         rows.push({ id: randomUUID(), ...this.value })
@@ -127,7 +136,7 @@ class Query {
     rows.forEach((row, idx) => {
       if (this.filters.every((f) => f(row))) {
         matchingIndices.push(idx)
-        selected.push(row)
+        if (!this.rowLimit || selected.length < this.rowLimit) selected.push(row)
       }
     })
 
@@ -157,6 +166,7 @@ async function start({ cloudinaryFails = false } = {}) {
       {
         id: productId,
         name: 'Royal Mirage',
+        commerce_kind: 'standard',
         slug: 'royal-mirage',
         sku: 'RF-RM-01',
         main_image_url: 'https://res.cloudinary.com/demo/image/upload/v1/royal-fusion/products/' + productId + '/main-old.webp',
@@ -179,6 +189,9 @@ async function start({ cloudinaryFails = false } = {}) {
       },
     ],
     audits: [],
+    promotions: [],
+    collections: [],
+    categories: [],
   }
 
   const client = mockClient(db)
@@ -346,7 +359,48 @@ test('new-product uploads use the protected media API and return permanent Cloud
   assert.equal((await uploadRequest(api, { actor: 'manager', csrf: false, mediaType: 'gallery' })).body.error.code, 'CSRF_INVALID')
 })
 
-test('staged media attaches only to a product that references it and can then be deleted normally', async () => {
+test('tester and pack media require staged upload and revisioned catalog save', async () => {
+  for (const kind of ['tester', 'tester_pack']) {
+    const api = await start()
+    api.db.products[0].commerce_kind = kind
+    const count = api.uploadedPublicIds.length
+    const upload = await uploadRequest(api, { actor: 'manager', productId: api.productId, mediaType: 'gallery' })
+    assert.equal(upload.status, 409)
+    assert.equal(upload.body.error.code, 'STAGED_MEDIA_REQUIRED')
+    assert.equal(api.uploadedPublicIds.length, count)
+    const removal = await deleteRequest(api, { actor: 'manager', productId: api.productId, secureUrl: api.db.products[0].main_image_url })
+    assert.equal(removal.status, 409)
+    assert.equal(removal.body.error.code, 'STAGED_MEDIA_REQUIRED')
+    assert.equal(api.destroyedPublicIds.length, 0)
+    assert.equal((await uploadRequest(api, { actor: 'manager', mediaType: 'gallery' })).status, 201)
+  }
+})
+
+test('staged deletion preserves assets referenced by another product', async () => {
+  const api = await start()
+  const upload = await uploadRequest(api, { actor: 'manager', mediaType: 'gallery' })
+  const { secureUrl, uploadToken } = upload.body.data
+  api.db.products.push({ ...api.db.products[0], id: randomUUID(), main_image_url: secureUrl, gallery_urls: [] })
+  const removal = await stagedRequest(api, '/staged', { method: 'DELETE', body: { uploadToken } })
+  assert.equal(removal.status, 409)
+  assert.equal(api.destroyedPublicIds.length, 0)
+})
+
+test('failed main claim restores the prior primary and a retry claims the new main', async () => {
+  const api = await start()
+  const upload = await uploadRequest(api, { actor: 'manager', mediaType: 'main' })
+  const { secureUrl, uploadToken, publicId } = upload.body.data
+  api.db.products[0].main_image_url = secureUrl
+  api.db.failClaimInsert = true
+  assert.equal((await stagedRequest(api, '/staged/claim', { body: { productId: api.productId, uploadToken } })).status, 500)
+  assert.equal(api.db.product_media.filter(row => row.is_primary).length, 1)
+  assert.equal(api.db.product_media.some(row => row.cloudinary_public_id === publicId), false)
+  assert.equal((await stagedRequest(api, '/staged/claim', { body: { productId: api.productId, uploadToken } })).status, 200)
+  assert.equal(api.db.product_media.filter(row => row.is_primary).length, 1)
+  assert.equal(api.db.product_media.find(row => row.is_primary).cloudinary_public_id, publicId)
+})
+
+test('staged media attaches only to a product that references it and can then be detached without provider deletion', async () => {
   const api = await start()
   const upload = await uploadRequest(api, { actor: 'manager', mediaType: 'gallery' })
   const { secureUrl, publicId, uploadToken } = upload.body.data
@@ -372,7 +426,7 @@ test('staged media attaches only to a product that references it and can then be
   assert.equal((await stagedRequest(api, '/staged', { method: 'DELETE', body: { uploadToken } })).status, 409)
   const removed = await deleteRequest(api, { actor: 'manager', productId: api.productId, secureUrl })
   assert.equal(removed.status, 200)
-  assert(api.destroyedPublicIds.includes(publicId))
+  assert.equal(api.destroyedPublicIds.includes(publicId), false)
 })
 
 test('media service has no products.image_url or products.gallery column references', () => {
@@ -451,6 +505,35 @@ test('gallery upload selected as the product main image claims one primary media
   assert.equal(api.db.product_media.length, 1)
 })
 
+test('staged main replacement preserves the old asset and claims one current primary', async () => {
+  const api = await start()
+  const old = api.db.product_media[0]
+  const upload = await uploadRequest(api, { actor: 'manager', mediaType: 'main' })
+  const { secureUrl, publicId, uploadToken } = upload.body.data
+  api.db.products[0].main_image_url = secureUrl
+  const response = await stagedRequest(api, '/staged/claim', { body: { productId: api.productId, uploadToken } })
+  assert.equal(response.status, 200)
+  assert.equal(old.is_primary, false)
+  assert.equal(api.db.product_media.find(row => row.cloudinary_public_id === publicId).is_primary, true)
+  assert.equal(api.db.product_media.filter(row => row.is_primary).length, 1)
+  assert.equal(api.destroyedPublicIds.length, 0)
+  assert.equal((await stagedRequest(api, '/staged/claim', { body: { productId: api.productId, uploadToken } })).status, 200)
+})
+
+test('staged deletion refuses assets referenced by saved main or gallery URLs before claim', async () => {
+  const api = await start()
+  for (const mediaType of ['main', 'gallery']) {
+    const upload = await uploadRequest(api, { actor: 'manager', mediaType })
+    const { secureUrl, publicId, uploadToken } = upload.body.data
+    if (mediaType === 'main') api.db.products[0].main_image_url = secureUrl
+    else api.db.products[0].gallery_urls = [secureUrl]
+    const denied = await stagedRequest(api, '/staged', { method: 'DELETE', body: { uploadToken } })
+    assert.equal(denied.status, 409)
+    assert.equal(denied.body.error.code, 'MEDIA_ALREADY_REFERENCED')
+    assert.equal(api.destroyedPublicIds.includes(publicId), false)
+  }
+})
+
 test('claim succeeds when another request inserted the same media before the claim insert completed', async () => {
   const api = await start()
   const upload = await uploadRequest(api, { actor: 'manager', mediaType: 'gallery' })
@@ -473,7 +556,7 @@ test('staged media deletion requires its original administrator token', async ()
   assert.equal((await stagedRequest(api, '/staged', { method: 'DELETE', csrf: false, body: { uploadToken } })).body.error.code, 'CSRF_INVALID')
   assert.equal((await stagedRequest(api, '/staged', { method: 'DELETE', body: { uploadToken: `${uploadToken}x` } })).status, 403)
   assert.equal((await stagedRequest(api, '/staged', { method: 'DELETE', body: { uploadToken } })).status, 200)
-  assert(api.destroyedPublicIds.includes(publicId))
+  assert.equal(api.destroyedPublicIds.includes(publicId), false)
 })
 
 test('unauthenticated upload is denied (401)', async () => {
@@ -604,8 +687,8 @@ test('successful main image upload updates product and records replacement of su
   const prod = api.db.products.find((p) => p.id === api.productId)
   assert.equal(prod.main_image_url, res.body.data.secureUrl)
 
-  // Superseded old asset was safely deleted from Cloudinary
-  assert(api.destroyedPublicIds.includes(oldPublicId))
+  // Preserve superseded assets: a delayed campaign attachment cannot be excluded.
+  assert.equal(api.destroyedPublicIds.includes(oldPublicId), false)
 
   // Audit log recorded product_media.replace
   const audit = api.db.audits.find((a) => a.action === 'product_media.replace')
@@ -658,7 +741,7 @@ test('cardImage and cardHoverImage upload and persist to products table and prod
   assert.equal(cardMediaRow.is_primary, false)
 })
 
-test('gallery add and remove maintains deterministic list and cleans up Cloudinary', async () => {
+test('gallery add and remove maintains deterministic list and defers Cloudinary cleanup', async () => {
   const api = await start()
 
   // Add 1
@@ -700,8 +783,8 @@ test('gallery add and remove maintains deterministic list and cleans up Cloudina
   assert.equal(prod.gallery_urls.length, 1)
   assert.equal(prod.gallery_urls[0], g2.body.data.secureUrl)
 
-  // g1 publicId destroyed in Cloudinary
-  assert(api.destroyedPublicIds.includes(g1.body.data.publicId))
+  // Detach the product reference while preserving the provider asset for reconciliation.
+  assert.equal(api.destroyedPublicIds.includes(g1.body.data.publicId), false)
 
   // Audit log recorded product_media.delete
   const delAudit = api.db.audits.find((a) => a.action === 'product_media.delete')

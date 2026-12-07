@@ -5,6 +5,7 @@ import { fallbackStorefrontData, storefrontService } from '../services/storefron
 import type { StorefrontData } from '../types/admin'
 import { useCartStore } from '../store/cartStore'
 import { applyCatalogRefresh, bindPricingActivity, createCatalogRefreshController, staleCatalog } from '../services/catalogRefresh'
+import { usePublicPromotions } from '../services/usePublicPromotions'
 
 interface StorefrontContextValue extends StorefrontData {
   isLoading: boolean
@@ -15,6 +16,7 @@ interface StorefrontContextValue extends StorefrontData {
 const StorefrontContext = createContext<StorefrontContextValue | null>(null)
 
 export function StorefrontProvider({ children, legacyBlogs = true }: { children: ReactNode; legacyBlogs?: boolean }) {
+  const promotions = usePublicPromotions()
   const [data, setData] = useState<StorefrontData>(fallbackStorefrontData)
   const [isLoading, setIsLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
@@ -46,11 +48,12 @@ export function StorefrontProvider({ children, legacyBlogs = true }: { children:
   const value = useMemo(
     () => ({
       ...data,
+      banners: promotions,
       isLoading,
       catalogError,
       refresh,
     }),
-    [data, isLoading, catalogError, refresh],
+    [data, promotions, isLoading, catalogError, refresh],
   )
 
   return <StorefrontContext.Provider value={value}>
@@ -65,4 +68,13 @@ export function useStorefront() {
     throw new Error('useStorefront must be used inside StorefrontProvider')
   }
   return context
+}
+
+/** Read-only Admin rendering surface: uses real storefront components without
+ * starting catalog requests, reconciliation, storage writes or refresh timers. */
+export function StorefrontPreviewProvider({ children, settings, homepage, banners = [] }: {
+  children: ReactNode; settings: StorefrontData['settings']; homepage: StorefrontData['homepage']; banners?: StorefrontData['banners']
+}) {
+  return <StorefrontContext.Provider value={{ ...fallbackStorefrontData, settings, homepage, banners,
+    isLoading: false, catalogError: null, refresh: async () => {} }}>{children}</StorefrontContext.Provider>
 }

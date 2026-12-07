@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {saleTimestamp,validateSaleWindow} from './saleSchedule.js'
+import {fiveImageCollectionError} from '../utils/fiveImageCollection.js'
 
 const text = (max) => z.string().trim().max(max)
 const money = z.number().finite().positive().max(9999999999.99).multipleOf(0.01)
@@ -24,7 +25,7 @@ const component = z.object({ testerVariantId: z.string().uuid(), quantityPerPack
 const member = z.object({ testerVariantId: z.string().uuid(), active: z.boolean(), displayOrder: z.number().int().min(0).max(2147483647) }).strict()
 const unique = (items, ctx) => { if (new Set(items.map(i => i.testerVariantId.toLowerCase())).size !== items.length) ctx.addIssue({ code: 'custom', message: 'Duplicate tester.' }) }
 export const packDefinitionSchema = z.object({
-  mode: z.enum(['fixed','configurable']).optional(), minimumUnits: z.literal(2).nullable().optional(),
+  mode: z.enum(['fixed','configurable']).optional(), minimumUnits: z.number().int().min(2).max(2147483647).nullable().optional(),
   maximumUnits: z.number().int().min(2).max(2147483647).nullable().optional(),
   fixedRegularPrice: money.nullable().optional(), fixedSalePrice: money.nullable().optional(),
   fixedSaleStartsAt:saleTimestamp.nullable().optional(),fixedSaleEndsAt:saleTimestamp.nullable().optional(),
@@ -34,9 +35,18 @@ export const packDefinitionSchema = z.object({
 }).strict().superRefine((value,context)=>{
  validateSaleWindow(value,context,{sale:'fixedSalePrice',start:'fixedSaleStartsAt',end:'fixedSaleEndsAt'})
  if(value.fixedSalePrice!=null&&value.fixedRegularPrice!=null&&value.fixedSalePrice>=value.fixedRegularPrice)context.addIssue({code:'custom',path:['fixedSalePrice'],message:'Sale must be below regular price.'})
+ if(value.mode==='fixed'&&(value.minimumUnits!=null||value.maximumUnits!=null))context.addIssue({code:'custom',message:'Fixed packs cannot have tester quantity bounds.'})
  if(value.mode==='configurable'&&(value.fixedRegularPrice!=null||value.fixedSalePrice!=null||value.fixedSaleStartsAt!=null||value.fixedSaleEndsAt!=null))context.addIssue({code:'custom',message:'Configurable packs have no own prices or sale schedule.'})
+ if(value.mode==='configurable'&&value.minimumUnits===null)context.addIssue({code:'custom',path:['minimumUnits'],message:'Configurable packs require a minimum of at least 2.'})
+ if(value.minimumUnits!=null&&value.maximumUnits!=null&&value.maximumUnits<value.minimumUnits)context.addIssue({code:'custom',path:['maximumUnits'],message:'Maximum tester units must be at least the configured minimum.'})
 })
 export const createPackSchema = z.object({ product: packProductSchema, definition: packDefinitionSchema.safeExtend({ mode: z.enum(['fixed','configurable']) }) }).strict().superRefine((v,c) => {
+  const imageError = fiveImageCollectionError(v.product.image, v.product.gallery ?? [])
+  if (imageError) c.addIssue({code:'custom',path:['product','gallery'],message:imageError})
+  const allowed = new Set([v.product.image, ...(v.product.gallery ?? [])])
+  if ([v.product.cardImage, v.product.cardHoverImage].some(url => url && !allowed.has(url))) {
+    c.addIssue({code:'custom',path:['product','cardImage'],message:'Pack card images must use the main or gallery images.'})
+  }
   const d=v.definition
   if (d.mode==='fixed' && (!d.fixedRegularPrice || d.allowedVariants || d.minimumUnits != null || d.maximumUnits != null)) c.addIssue({ code:'custom', message:'Invalid fixed definition.' })
   if (d.mode==='configurable' && (d.fixedRegularPrice != null || d.fixedSalePrice != null || d.components || d.minimumUnits===null)) c.addIssue({code:'custom',message:'Invalid configurable definition.'})

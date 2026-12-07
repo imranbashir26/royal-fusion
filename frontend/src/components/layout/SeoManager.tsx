@@ -1,43 +1,28 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
-import { useStorefront } from '../../storefront/StorefrontProvider'
-import { resolveStorefrontSeo, resolvePublicBlogSeo } from '../../services/storefrontSeo'
-import { usePublicBlogIntegration } from '../../blog/PublicBlogProvider'
+import {useLayoutEffect,useMemo} from 'react'
+import {useLocation} from 'react-router-dom'
+import {useStorefront} from '../../storefront/StorefrontProvider'
+import {resolveStorefrontSeo,resolveSanityRouteMetadata,resolveRouteMetadata} from '../../services/storefrontSeo'
+import {usePublicBlogIntegration} from '../../blog/PublicBlogProvider'
+import {usePackMetadata} from '../../services/RouteMetadataProvider'
+import {applyRouteMetadata} from '../../services/metadataHead'
+import {applyRouteStructuredData,createStructuredData} from '../../services/structuredData'
+import logo from '../../assets/brand/logo.png'
 
-export function SeoManager() {
-  const location = useLocation()
-  const { seo, products, categories, collections, blogs } = useStorefront()
-  const integration = usePublicBlogIntegration()
-
-  useEffect(() => {
-    const metadata = integration.enabled && /^\/blogs(?:\/|$)/.test(location.pathname)
-      ? integration.client ? resolvePublicBlogSeo(location.pathname, integration.metadata, integration.client.configuration, location.search)
-        : { title: 'Royal Fusion Journal', description: '', ogTitle: 'Royal Fusion Journal', ogDescription: '',
-          robots: 'noindex,follow', ogImage: '', canonical: '' }
-      : resolveStorefrontSeo(location.pathname, location.search, { seo, products, categories, collections, blogs }, window.location.origin)
-    document.title = metadata.title
-    setMeta('description', metadata.description)
-    setMeta('og:title', metadata.ogTitle, 'property')
-    setMeta('og:description', metadata.ogDescription, 'property')
-    setMeta('robots', metadata.robots)
-    if (metadata.ogImage) setMeta('og:image', metadata.ogImage, 'property')
-    else document.head.querySelector('meta[property="og:image"]')?.remove()
-    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
-    if (metadata.canonical) {
-      if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical) }
-      canonical.href = metadata.canonical
-    } else canonical?.remove()
-  }, [location.pathname, location.search, seo, products, categories, collections, blogs, integration])
-
+/** Mounted above public AND Admin routes, so navigation cannot retain public tags. */
+export function SeoManager(){
+  const location=useLocation(),{seo,products,categories,collections,blogs,settings,reviews,isLoading,catalogError}=useStorefront()
+  const integration=usePublicBlogIntegration(),pack=usePackMetadata()
+  const metadata=useMemo(()=>integration.enabled&&/^\/blogs(?:\/|$)/.test(location.pathname)
+    ?integration.client?resolveSanityRouteMetadata(location.pathname,integration.metadata,integration.client.configuration,location.search)
+      :resolveRouteMetadata({path:location.pathname,search:location.search})
+    :resolveStorefrontSeo(location.pathname,location.search,{seo,products,categories,collections,blogs},undefined,
+      {catalogState:catalogError?'unavailable':isLoading?'loading':'ready',pack}),
+    [location.pathname,location.search,seo,products,categories,collections,blogs,isLoading,catalogError,pack,integration])
+  const structuredData=useMemo(()=>createStructuredData({path:location.pathname,metadata,settings,products,approvedReviews:reviews,
+    publicDataReady:!isLoading&&!catalogError,pack,bundledLogo:logo,
+    article:integration.enabled?integration.metadata:undefined,blogConfiguration:integration.client?.configuration}),
+    [location.pathname,metadata,settings,products,reviews,isLoading,catalogError,pack,integration])
+  useLayoutEffect(()=>{applyRouteMetadata(document,metadata);applyRouteStructuredData(document,structuredData)},[metadata,structuredData])
+  useLayoutEffect(()=>()=>{applyRouteMetadata(document,resolveRouteMetadata({path:'/admin'}));applyRouteStructuredData(document,null)},[])
   return null
-}
-
-function setMeta(name: string, content: string, attribute: 'name' | 'property' = 'name') {
-  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)
-  if (!element) {
-    element = document.createElement('meta')
-    element.setAttribute(attribute, name)
-    document.head.appendChild(element)
-  }
-  element.content = content
 }

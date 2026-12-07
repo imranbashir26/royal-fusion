@@ -31,13 +31,13 @@ const presentation: Record<string, { image: string; alt: string; label: string; 
     image: attars,
     alt: 'Royal Fusion concentrated perfume oils in a traditional attar setting',
     label: 'Shop attars',
-    to: '/attars',
+    to: '/shop?category=attars',
   },
   'gift-sets': {
     image: giftSets,
     alt: 'Three Royal Fusion perfumes presented in a burgundy gift box',
     label: 'Shop gift sets',
-    to: '/shop?category=Gift%20Sets',
+    to: '/shop?category=gift-sets',
   },
   'best-sellers': {
     image: bestSellers,

@@ -2,7 +2,7 @@ import {AdminBulkSales} from './AdminBulkSales'
 import { Edit, Plus, Search, Trash2 } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/common/Button'
 import { AdminAuthError } from '../services/adminAuthClient'
 import { adminProductsApi, productErrorMessage } from '../services/adminProductsApi'
@@ -11,13 +11,26 @@ import { selectableCategories } from '../services/adminCategoryContract'
 import { adminCollectionsApi, collectionErrorMessage } from '../services/adminCollectionsApi'
 import { adminMediaApi, mediaErrorMessage, secureMediaUrl } from '../services/adminMediaApi'
 import { cn } from '../utils/cn'
+import { AdminEmptyState, AdminStatusBadge } from './AdminUi'
 import { AdminMediaUploader } from './AdminMediaUploader'
+import { AdminVideoUploader } from './AdminVideoUploader'
 import { useAdminAuth } from './AdminAuthProvider'
 import type { AdminField, AdminResourceConfig } from './adminConfig'
 import { resourceConfigs } from './adminConfig'
 import {SaleScheduleFields} from './SaleScheduleFields'
 import type {AdminSaleSnapshot} from '../services/saleSchedule'
 import {useSaleSchedulingCapability} from '../services/saleSchedulingCapability'
+import {fiveImageCollectionError} from '../services/fiveImageCollection'
+import { distinctProductImageCount, productMediaLimits } from '../services/productMediaLimits'
+import { AdminProductTagField } from './AdminProductTagField'
+import { AdminFragranceCopy } from './AdminFragranceCopy'
+import { AdminProductFilters, AdminProductSummary, AdminProductTable, defaultProductFilters } from './AdminProductListing'
+import type { ProductListingFilters } from './AdminProductListing'
+import type { AdminProductPage, ProductListOptions } from '../services/adminProductsApi'
+import { AdminSourceFragranceSelector } from './AdminSourceFragranceSelector'
+import { AdminCategoryFormSections, AdminCategorySummary, AdminCategoryTable } from './AdminCategoryManagement'
+import type { AdminCategoryListResponse } from '../services/adminCategoriesApi'
+import './AdminProducts.css'
 
 type AdminRecord = Record<string, unknown> & { id?: string }
 
@@ -28,6 +41,17 @@ const NOTE_PRESETS: Record<string, string[]> = {
   'tags': ['Best Seller', 'Signature Perfume', 'Long Lasting', 'Gift Set', 'Unisex', 'Attar Oil', 'Woody Notes', 'Fresh Scent'],
   'occasion': ['Evening / Formal', 'Daily / Office', 'Date Night', 'Special Events', 'All Season', 'Summer Fresh', 'Winter Warmth'],
 }
+
+const PRODUCT_EDITOR_SECTIONS = [
+  {id:'basic',title:'Basic Information',fields:['commerceKind','name','slug','sku','categoryId','bottleSize','sourceProductId','shortDescription','description']},
+  {id:'pricing',title:'Pricing & Inventory',fields:['price','salePrice','oldPrice','stockQuantity','testerAvailable']},
+  {id:'fragrance',title:'Fragrance Profile',fields:['scentFamily','gender','concentration','longevity','occasion','inspiredBy','notes.top','notes.middle','notes.base']},
+  {id:'media',title:'Media & Gallery',fields:['image','gallery','imageAlt']},
+  {id:'appearance',title:'Card Appearance',fields:['cardImage','cardHoverImage','cardBackgroundColor']},
+  {id:'merchandising',title:'Merchandising & Variations',fields:['tags','badge','variations','isFeatured','isBestSeller','isNewArrival','isPremium','isAttar']},
+  {id:'publishing',title:'SEO & Publishing',fields:['seoTitle','seoDescription','status']},
+]
+const PRODUCT_FLAG_HELP:Record<string,string>={isFeatured:'Highlights this product in featured placements.',isBestSeller:'Marks this product as a configured best seller.',isNewArrival:'Includes this product in new-arrival placements.',isPremium:'Marks the product as part of the luxury / premium range.',isAttar:'Preserves the product’s Attar classification independently of its category.',testerAvailable:'Manual tester purchasing availability. Stock and ordering restrictions still apply.'}
 
 export function AdminResourcePage() {
   const { resource = 'products' } = useParams()
@@ -51,9 +75,10 @@ export function AdminResourceManager({ resource }: { resource: string }) {
     return (
       <section className="space-y-5">
         <AdminShellTitle title={config.label} eyebrow="Integration pending" />
-        <p className="rounded-lg border border-champagne/25 bg-ivory p-5 text-brownroyal" role="status">
-          Production integration for {config.label.toLowerCase()} is pending. This module is currently unavailable.
-        </p>
+        <div className="admin-state" role="status">
+          <p className="font-serif text-2xl font-semibold text-burgundy">{config.label} is unavailable</p>
+          <p className="mt-2">Production integration for {config.label.toLowerCase()} is pending. This module is currently unavailable.</p>
+        </div>
       </section>
     )
   }
@@ -66,6 +91,9 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
   const isCategory = config.endpoint === 'categories'
   const isCollection = config.endpoint === 'collections'
   const isDedicated = isProduct || isCategory || isCollection
+  const [searchParams]=useSearchParams()
+  const categoryFromUrl=isProduct?searchParams.get('categoryId')??'':''
+  const validCategoryFromUrl=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryFromUrl)?categoryFromUrl:''
   const { can, refreshSession } = useAdminAuth()
   const canEdit = isProduct
     ? can('products:manage')
@@ -81,6 +109,18 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
+  const [productFilters,setProductFilters]=useState<ProductListingFilters>(()=>({...defaultProductFilters,categoryId:validCategoryFromUrl}))
+  const [categorySummary,setCategorySummary]=useState<AdminCategoryListResponse['summary']>()
+  useEffect(()=>{if(isProduct){setProductFilters(current=>current.categoryId===validCategoryFromUrl?current:{...current,categoryId:validCategoryFromUrl});setPage(1)}},[isProduct,validCategoryFromUrl])
+  const [productSummary,setProductSummary]=useState<AdminProductPage['summary']>()
+  const [productCategories,setProductCategories]=useState<{id:string;name:string}[]>([])
+  const [productCategoryError,setProductCategoryError]=useState('')
+  useEffect(()=>{
+    if(!isProduct)return
+    let active=true
+    adminCategoriesApi.list({status:'All'}).then(rows=>{if(active)setProductCategories(rows.map(({id,name})=>({id,name})))}).catch(cause=>{if(active)setProductCategoryError(categoryErrorMessage(cause))})
+    return()=>{active=false}
+  },[isProduct])
   const loadSequence = useRef(0)
   const [editingItem, setEditingItem] = useState<AdminRecord | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
@@ -101,7 +141,9 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
     setError('')
     try {
       if (isProduct) {
-        const result = await adminProductsApi.list({ page, pageSize: 25, search: searchQuery, status: statusFilter })
+        const [sortBy,sortDirection]=productFilters.sort.split(':') as [ProductListOptions['sortBy'],ProductListOptions['sortDirection']]
+        const result = await adminProductsApi.list({ page, pageSize: productFilters.pageSize, search: searchQuery, status: statusFilter,
+          categoryId:productFilters.categoryId||undefined,productType:productFilters.productType||undefined,stock:productFilters.stock||undefined,sortBy,sortDirection,includeSummary:true })
         if (sequence !== loadSequence.current) return
         if (page > 1 && result.totalPages < page) {
           setPage(Math.max(1, result.totalPages))
@@ -110,11 +152,13 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
         setItems(result.items)
         setTotal(result.total)
         setTotalPages(result.totalPages)
+        setProductSummary(result.summary)
       } else if (isCategory) {
-        const result = await adminCategoriesApi.list({ search: searchQuery, status: statusFilter })
+        const result = await adminCategoriesApi.listWithSummary({ search: searchQuery, status: statusFilter })
         if (sequence !== loadSequence.current) return
-        setItems(result)
-        setTotal(result.length)
+        setItems(result.items)
+        setTotal(result.total)
+        setCategorySummary(result.summary)
       } else if (isCollection) {
         const result = await adminCollectionsApi.list({ search: searchQuery, status: statusFilter })
         if (sequence !== loadSequence.current) return
@@ -139,7 +183,7 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
     } finally {
       if (sequence === loadSequence.current) setIsLoading(false)
     }
-  }, [isCategory, isCollection, isProduct, page, refreshSession, searchQuery, statusFilter])
+  }, [isCategory, isCollection, isProduct, page, refreshSession, searchQuery, statusFilter, productFilters])
 
   useEffect(() => {
     void load()
@@ -198,6 +242,7 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
   }
 
   const remove = async (item: AdminRecord) => {
+    if(isCategory&&item.canDelete!==true){setError('Category deletion is unavailable to protect existing product, coupon and other category dependencies.');return}
     const title = String(item.name ?? item.title ?? item.code ?? item.email ?? config.singular)
     const confirmed = window.confirm(
       isProduct
@@ -243,7 +288,7 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className={cn('space-y-5',isProduct&&'admin-products-module')}>
       <AdminShellTitle title={config.label} eyebrow="Admin Management">
         {!config.readOnly && canEdit && (
           <Button onClick={openAdd}>
@@ -253,11 +298,20 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
         )}
       </AdminShellTitle>
 
-      <div className="rounded-lg border border-champagne/25 bg-ivory p-4 shadow-sm">
-        <div className={cn('grid gap-3', isDedicated ? 'lg:grid-cols-[1fr_180px]' : 'lg:grid-cols-[1fr_180px_auto]')}>
-          <label className="flex h-11 items-center gap-3 rounded-full border border-champagne/35 bg-marble px-4">
+      {isProduct&&<AdminProductSummary summary={productSummary}/>}
+      {isCategory&&<AdminCategorySummary summary={categorySummary}/>}
+      {isProduct?<><AdminProductFilters search={query} status={statusFilter} filters={productFilters} categories={productCategories}
+        onSearch={value=>{setQuery(value);setPage(1)}} onStatus={value=>{setStatusFilter(value);setPage(1)}}
+        onChange={patch=>{setProductFilters(current=>({...current,...patch}));setPage(1)}}
+        onReset={()=>{setQuery('');setDebouncedQuery('');setStatusFilter('All');setProductFilters(defaultProductFilters);setPage(1)}}/>
+        {productCategoryError&&<p role="alert" className="admin-error">Category filters could not be loaded: {productCategoryError}</p>}
+      </>:<div className="admin-panel p-4">
+        <div className={cn('grid gap-3', isCategory ? 'lg:grid-cols-[minmax(0,1fr)_180px_auto]' : isDedicated ? 'lg:grid-cols-[1fr_180px]' : 'lg:grid-cols-[1fr_180px_auto]')}>
+          <label className="admin-search flex h-11 items-center gap-3 rounded-lg border border-champagne/35 bg-white px-4">
             <Search className="h-4 w-4 text-oldgold" />
             <input
+              aria-label={`Search ${config.label.toLowerCase()}`}
+              maxLength={isCategory?100:undefined}
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
               onChange={(event) => { setQuery(event.target.value); if (isDedicated) setPage(1) }}
               placeholder={`Search ${config.label.toLowerCase()}...`}
@@ -265,7 +319,8 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
             />
           </label>
           <select
-            className="h-11 rounded-full border border-champagne/35 bg-marble px-4 text-sm font-bold outline-none"
+            aria-label={`Filter ${config.label.toLowerCase()} by status`}
+            className="h-11 rounded-lg border border-champagne/35 bg-white px-4 text-sm font-bold outline-none"
             onChange={(event) => { setStatusFilter(event.target.value); if (isDedicated) setPage(1) }}
             value={statusFilter}
           >
@@ -286,23 +341,21 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
             <option>false</option>
             </>}
           </select>
+          {isCategory&&<button type="button" className="admin-button-secondary" onClick={()=>{setQuery('');setDebouncedQuery('');setStatusFilter('All');setPage(1)}}>Reset Filters</button>}
         </div>
-      </div>
+      </div>}
 
       {isProduct && canEdit && <AdminBulkSales scope="products" items={filteredItems.map(item => ({id:item.id, name:String(item.name ?? item.id)}))} />}
 
       {error && <Alert tone="error">{error}</Alert>}
       {success && <Alert tone="success">{success}</Alert>}
 
-      <div className="overflow-hidden rounded-lg border border-champagne/25 bg-ivory shadow-sm">
+      <div className={cn('admin-panel',isProduct?'admin-product-table-panel':'overflow-hidden')}>
         {isLoading ? (
-          <div className="p-8 text-center text-brownroyal/65">Loading {config.label.toLowerCase()}...</div>
+          <div className="admin-state" role="status">Loading {config.label.toLowerCase()}...</div>
         ) : !error && filteredItems.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="font-serif text-3xl font-semibold text-burgundy">No records found</p>
-            <p className="mt-2 text-brownroyal/65">Use search/filter or add a new record.</p>
-          </div>
-        ) : (
+          <AdminEmptyState title={config.endpoint === 'collections' ? 'No collections found' : 'No records found'} detail="Use search or status filters to narrow your results." />
+        ) : isProduct ? <AdminProductTable items={filteredItems} canEdit={canEdit} onEdit={item=>void openEdit(item)} onArchive={item=>void remove(item)}/> : isCategory ? <AdminCategoryTable items={filteredItems} canEdit={canEdit} canBrowseProducts={can('products:read')} onEdit={item=>void openEdit(item)} onDelete={item=>void remove(item)}/> : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
               <thead className="bg-marble text-xs uppercase tracking-[0.16em] text-oldgold">
@@ -318,7 +371,7 @@ function ConfiguredResourcePage({ config }: { config: AdminResourceConfig }) {
                   <tr className="hover:bg-marble/55" key={item.id}>
                     {config.columns.map((column) => (
                       <td className="max-w-[260px] px-4 py-4 align-top" key={column}>
-                        <CellValue value={getPath(item, column)} />
+                        <CellValue column={column} value={getPath(item, column)} />
                       </td>
                     ))}
                     <td className="px-4 py-4">
@@ -390,15 +443,49 @@ function AdminRecordForm({
   const { refreshSession } = useAdminAuth()
   const [form, setForm] = useState<AdminRecord>(() => ({
     ...(initialValue ?? createDefaultRecord(config.fields)),
+    ...(!initialValue && config.endpoint === 'products' ? {status:'Draft'} : {}),
     ...(initialValue && config.endpoint === 'products' ? {variantEditBaseline:structuredClone(Object.fromEntries(['price','salePrice','stockQuantity','sku','bottleSize','variations'].map(key=>[key,initialValue[key]])))} : {}),
-    ...(!initialValue && config.endpoint === 'categories' ? { active: true } : {}),
+    ...(!initialValue && config.endpoint === 'categories' ? { active: true, status:'Draft' } : {}),
   } as AdminRecord))
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isUploadingMedia, setIsUploadingMedia] = useState(false)
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false)
+  const [mediaClaimPending, setMediaClaimPending] = useState(false)
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([])
   const [categoryError, setCategoryError] = useState('')
   const [categoryLoading, setCategoryLoading] = useState(config.endpoint === 'products')
+  const [activeSection,setActiveSection]=useState('basic')
+  const [invalidSections,setInvalidSections]=useState<string[]>([])
+  const initialForm=useRef(JSON.stringify(form))
+  const dialog=useRef<HTMLDivElement>(null)
+  const closeAction=useRef<()=>void>(()=>{})
+  const productEditor=config.endpoint==='products'
+  const categoryEditor=config.endpoint==='categories'
+  const containedEditor=productEditor||categoryEditor
+  useEffect(()=>{
+    if(!containedEditor)return
+    const beforeUnload=(event:BeforeUnloadEvent)=>{if(JSON.stringify(form)!==initialForm.current){event.preventDefault();event.returnValue=''}}
+    window.addEventListener('beforeunload',beforeUnload)
+    return()=>window.removeEventListener('beforeunload',beforeUnload)
+  },[form,containedEditor])
+  useEffect(()=>{
+    if(!containedEditor)return
+    const previousFocus=document.activeElement as HTMLElement|null
+    const previousOverflow=document.body.style.overflow
+    document.body.style.overflow='hidden'
+    dialog.current?.focus()
+    const keydown=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){event.preventDefault();closeAction.current();return}
+      if(event.key!=='Tab')return
+      const focusable=Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')??[]).filter(element=>element.getClientRects().length>0)
+      const first=focusable[0],last=focusable[focusable.length-1]
+      if(event.shiftKey&&(document.activeElement===first||document.activeElement===dialog.current)){event.preventDefault();last?.focus()}
+      else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===dialog.current)){event.preventDefault();first?.focus()}
+    }
+    document.addEventListener('keydown',keydown)
+    return()=>{document.body.style.overflow=previousOverflow;document.removeEventListener('keydown',keydown);previousFocus?.focus()}
+  },[containedEditor])
 
   useEffect(() => {
     if (config.endpoint !== 'products') return
@@ -425,8 +512,9 @@ function AdminRecordForm({
 
   const stagedMediaRef = useRef(new Map<string, string>())
   const activeUploadsRef = useRef(0)
+  const isTester = config.endpoint === 'products' && form.commerceKind === 'tester'
 
-  const onUploadMedia = async (fieldName: string, file: File): Promise<string> => {
+  const onUploadMedia = async (fieldName: string, file: File, replaceUrl?: string): Promise<string> => {
     const mediaType =
       fieldName === 'image'
         ? 'main'
@@ -436,7 +524,7 @@ function AdminRecordForm({
             ? 'cardHover'
             : 'gallery'
 
-    const productId = initialValue?.id ? String(initialValue.id) : (form.id ? String(form.id) : undefined)
+    const productId = isTester ? undefined : initialValue?.id ? String(initialValue.id) : (form.id ? String(form.id) : undefined)
     activeUploadsRef.current += 1
     setIsUploadingMedia(true)
     try {
@@ -444,20 +532,23 @@ function AdminRecordForm({
         productId,
         mediaType,
         altText: `${String(getPath(form, 'name') || 'Product')} ${fieldName}`,
+        expectedRevision: productId ? String(form.catalogRevision ?? initialValue?.catalogRevision ?? '') || undefined : undefined,
+        replaceUrl: replaceUrl || (productId && mediaType !== 'gallery' ? String(getPath(form, fieldName) || '') : undefined),
       })
+      if (res.catalogRevision) setForm((current) => ({ ...current, catalogRevision: res.catalogRevision }))
       const uploadedUrl = secureMediaUrl(res)
       if (!productId && !res.uploadToken) throw new Error('Upload could not be attached to a new product.')
       if (fieldName !== 'gallery') {
         const previousUrl = String(getPath(form, fieldName) || '')
         const previousToken = stagedMediaRef.current.get(previousUrl)
-        if (previousToken && previousUrl !== uploadedUrl) {
+        if (previousToken && previousUrl !== uploadedUrl && !isTester) {
           await adminMediaApi.deleteStaged(previousToken)
           stagedMediaRef.current.delete(previousUrl)
         }
       }
       if (res.uploadToken) stagedMediaRef.current.set(res.secureUrl, res.uploadToken)
       if (fieldName === 'image') {
-        setForm((current) => ({
+        if (!isTester) setForm((current) => ({
           ...current,
           gallery: [...new Set([
             ...(Array.isArray(current.gallery) ? current.gallery.filter((url) => url !== current.image) : []),
@@ -465,7 +556,19 @@ function AdminRecordForm({
           ])],
         }))
       } else if (fieldName === 'gallery') {
-        setForm((current) => current.image ? current : { ...current, image: uploadedUrl })
+        if (!isTester) setForm((current) => current.image ? current : { ...current, image: uploadedUrl })
+      }
+      const previousMediaUrl = replaceUrl || (mediaType !== 'gallery' ? String(getPath(form, fieldName) || '') : '')
+      if (productId && previousMediaUrl && previousMediaUrl !== uploadedUrl) {
+        setForm((current) => ({
+          ...current,
+          image: current.image === previousMediaUrl ? uploadedUrl : current.image,
+          cardImage: current.cardImage === previousMediaUrl ? uploadedUrl : current.cardImage,
+          cardHoverImage: current.cardHoverImage === previousMediaUrl ? uploadedUrl : current.cardHoverImage,
+          gallery: Array.isArray(current.gallery)
+            ? current.gallery.map((url) => url === previousMediaUrl ? uploadedUrl : url)
+            : current.gallery,
+        }))
       }
       return uploadedUrl
     } catch (err) {
@@ -483,8 +586,9 @@ function AdminRecordForm({
       stagedMediaRef.current.delete(imageUrl)
     } else {
       const productId = initialValue?.id ? String(initialValue.id) : (form.id ? String(form.id) : undefined)
-      if (productId && (imageUrl.startsWith('https://res.cloudinary.com') || imageUrl.includes('royal-fusion'))) {
-        await adminMediaApi.delete({ productId, secureUrl: imageUrl })
+      if (!isTester && productId && (imageUrl.startsWith('https://res.cloudinary.com') || imageUrl.includes('royal-fusion'))) {
+        const result = await adminMediaApi.delete({ productId, secureUrl: imageUrl })
+        if (result.catalogRevision) setForm((current) => ({ ...current, catalogRevision: result.catalogRevision }))
       }
     }
     setForm((current) => {
@@ -492,7 +596,7 @@ function AdminRecordForm({
       return {
         ...current,
         gallery,
-        ...(current.image === imageUrl ? { image: gallery[0] || '' } : {}),
+        ...(current.image === imageUrl ? { image: isTester ? '' : gallery[0] || '' } : {}),
         ...(current.cardImage === imageUrl ? { cardImage: '' } : {}),
         ...(current.cardHoverImage === imageUrl ? { cardHoverImage: '' } : {}),
       }
@@ -500,26 +604,59 @@ function AdminRecordForm({
   }
 
   const handleClose = () => {
-    if (activeUploadsRef.current > 0) return
-    if (!form.id && stagedMediaRef.current.size) {
+    if (isSaving || activeUploadsRef.current > 0 || isUploadingVideo) return
+    if (mediaClaimPending) { setError('Finish media attachment by saving again before closing.'); return }
+    if(containedEditor&&JSON.stringify(form)!==initialForm.current&&!window.confirm(`Discard unsaved ${config.singular.toLowerCase()} changes?${productEditor?' Uploaded or removed media already processed by the existing media service will not be undone.':''}`))return
+    if ((!form.id || isTester) && stagedMediaRef.current.size) {
       const tokens = [...stagedMediaRef.current.values()]
       stagedMediaRef.current.clear()
       void Promise.allSettled(tokens.map((token) => adminMediaApi.deleteStaged(token)))
     }
     onClose()
   }
+  closeAction.current=handleClose
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
-    if (activeUploadsRef.current > 0) {
-      setError('Wait for image uploads to finish before saving.')
+    setInvalidSections([])
+    if (activeUploadsRef.current > 0 || isUploadingVideo) {
+      setError('Wait for media uploads to finish before saving.')
       return
     }
     try {
+      if(productEditor){
+        const invalid=Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('input,select,textarea')).filter(control=>!control.validity.valid)
+        if(invalid.length){
+          const sections=[...new Set(invalid.map(control=>control.closest<HTMLElement>('[data-product-section]')?.dataset.productSection).filter((value):value is string=>Boolean(value)))]
+          setInvalidSections(sections);if(sections[0])setActiveSection(sections[0]);setError('Complete the highlighted sections before saving.')
+          requestAnimationFrame(()=>invalid[0]?.focus());return
+        }
+      }
       const payload = normalizePayload(config.fields, form)
       const validationErrors = validateAdminRecord(config, payload)
+      if (isTester) {
+        const gallery = Array.isArray(payload.gallery) ? payload.gallery.map(String) : []
+        const changed = !initialValue || payload.image !== initialValue.image ||
+          JSON.stringify(gallery) !== JSON.stringify(initialValue.gallery ?? []) ||
+          payload.cardImage !== initialValue.cardImage || payload.cardHoverImage !== initialValue.cardHoverImage
+        if (changed) {
+          const imageError = fiveImageCollectionError(String(payload.image ?? ''), gallery)
+          if (imageError) validationErrors.push(imageError)
+          const allowed = new Set([payload.image, ...gallery])
+          if ([payload.cardImage, payload.cardHoverImage].some(url => url && !allowed.has(url))) {
+            validationErrors.push('Tester card images must use the main or gallery images.')
+          }
+        }
+      }
       if (validationErrors.length > 0) {
+        if(productEditor){
+          const text=validationErrors.join(' ').toLowerCase()
+          const sections=PRODUCT_EDITOR_SECTIONS.filter(section=>section.fields.some(name=>text.includes(name.toLowerCase())||text.includes(config.fields.find(field=>field.name===name)?.label.toLowerCase()??'__no_field__'))).map(section=>section.id)
+          if(/price|stock|sale/.test(text)&&!sections.includes('pricing'))sections.push('pricing')
+          if(/image|gallery|media/.test(text)&&!sections.includes('media'))sections.push('media')
+          setInvalidSections(sections);if(sections[0])setActiveSection(sections[0])
+        }
         setError(validationErrors.join(' '))
         return
       }
@@ -528,12 +665,16 @@ function AdminRecordForm({
       if (initialValue || (config.endpoint === 'products' && form.id)) {
         if (config.endpoint === 'products') {
           const productId = String(initialValue?.id || form.id)
-          await adminProductsApi.update(productId, { ...payload, expectedRevision: String(initialValue?.catalogRevision ?? form.catalogRevision ?? '') })
+          const saved=await adminProductsApi.update(productId, { ...payload, expectedRevision: String(form.catalogRevision ?? initialValue?.catalogRevision ?? '') })
+          if(isTester) setForm(current=>({...current,catalogRevision:saved.catalogRevision}))
           try {
+            if(isTester && stagedMediaRef.current.size) setMediaClaimPending(true)
             for (const [secureUrl, uploadToken] of stagedMediaRef.current) {
-              await adminMediaApi.claim(productId, uploadToken)
+              if(isTester && ![payload.image,...(Array.isArray(payload.gallery)?payload.gallery:[])].includes(secureUrl)) await adminMediaApi.deleteStaged(uploadToken)
+              else await adminMediaApi.claim(productId, uploadToken)
               stagedMediaRef.current.delete(secureUrl)
             }
+            setMediaClaimPending(false)
           } catch (err) {
             setError(`Product saved, but media attachment failed: ${mediaErrorMessage(err)} Save again to retry.`)
             return
@@ -548,10 +689,13 @@ function AdminRecordForm({
           if (stagedMediaRef.current.size > 0) {
             setForm((current) => ({ ...current, id: created.id, catalogRevision: created.catalogRevision }))
             try {
+              if(isTester) setMediaClaimPending(true)
               for (const [secureUrl, uploadToken] of stagedMediaRef.current) {
-                await adminMediaApi.claim(created.id, uploadToken)
+                if(isTester && ![payload.image,...(Array.isArray(payload.gallery)?payload.gallery:[])].includes(secureUrl)) await adminMediaApi.deleteStaged(uploadToken)
+                else await adminMediaApi.claim(created.id, uploadToken)
                 stagedMediaRef.current.delete(secureUrl)
               }
+              setMediaClaimPending(false)
             } catch (err) {
               setError(`Product created (ID: ${created.id}), but media attachment failed: ${mediaErrorMessage(err)} Save again to retry.`)
               return
@@ -568,6 +712,7 @@ function AdminRecordForm({
       }
     } catch (err) {
       if (err instanceof AdminAuthError && err.status === 401) void refreshSession().catch(() => {})
+      if(productEditor&&err instanceof SyntaxError){setInvalidSections(['merchandising']);setActiveSection('merchandising')}
       setError(
         config.endpoint === 'products'
           ? productErrorMessage(err)
@@ -585,17 +730,20 @@ function AdminRecordForm({
   }
 
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-brownroyal/55 p-4 backdrop-blur-sm">
-      <div className="mx-auto my-6 max-w-5xl rounded-lg border border-champagne/30 bg-ivory shadow-2xl">
+    <div className={cn('fixed inset-0 z-[70] bg-brownroyal/55 p-4 backdrop-blur-sm',containedEditor?'admin-product-editor-overlay':'overflow-y-auto')}>
+      <div ref={dialog} tabIndex={containedEditor?-1:undefined} role={containedEditor?'dialog':undefined} aria-modal={containedEditor?true:undefined} aria-labelledby={containedEditor?'admin-product-editor-title':undefined} className={cn('mx-auto rounded-lg border border-champagne/30 bg-ivory shadow-2xl',containedEditor?'admin-product-editor':'my-6 max-w-5xl',categoryEditor&&'admin-category-editor')}>
         <div className="flex items-center justify-between border-b border-champagne/25 px-5 py-4">
-          <h2 className="font-serif text-3xl font-semibold text-burgundy">
+          <h2 id="admin-product-editor-title" className="font-serif text-3xl font-semibold text-burgundy">
             {initialValue || (config.endpoint === 'products' && form.id) ? `Edit ${config.singular}` : `Add ${config.singular}`}
           </h2>
-          <button className="text-sm font-bold text-burgundy" disabled={isUploadingMedia} onClick={handleClose} type="button">
+          {containedEditor&&<AdminStatusBadge value={initialValue?.id||form.id?String(form.status||'Draft'):'Unsaved'}/>}
+          <button className="admin-button-secondary" disabled={isSaving || isUploadingMedia || isUploadingVideo} onClick={handleClose} type="button">
             Close
           </button>
         </div>
-        <form className="p-5 space-y-6" onSubmit={handleSubmit}>
+        <form className={containedEditor?'admin-product-editor-form':'p-5 space-y-6'} noValidate={productEditor} onSubmit={handleSubmit}>
+          <div className={containedEditor?'admin-product-editor-body':'space-y-6'}>
+          <fieldset disabled={isSaving} className="min-w-0"><legend className="sr-only">{config.singular} fields</legend>
           {config.endpoint === 'products' ? (
             <ProductFormSections
               config={config}
@@ -606,8 +754,11 @@ function AdminRecordForm({
               setValue={setValue}
               onUploadMedia={onUploadMedia}
               onDeleteMedia={onDeleteMedia}
+              onRevisionChange={(revision) => setForm((current) => ({ ...current, catalogRevision: revision }))}
+              onVideoBusyChange={setIsUploadingVideo}
+              activeSection={activeSection} onSectionChange={setActiveSection} invalidSections={invalidSections}
             />
-          ) : (
+          ) : categoryEditor ? <AdminCategoryFormSections form={form} onChange={patch=>setForm(current=>({...current,...patch}))}/> : (
             <div className="grid gap-4 md:grid-cols-2">
               {config.fields.map((field) => (
                 <AdminFormField
@@ -631,11 +782,15 @@ function AdminRecordForm({
           {config.endpoint === 'products' && !categoryLoading && !categoryError && categories.length === 0 && (
             <p className="text-sm text-brownroyal/65">No published, active categories are available. Create one in <a className="font-bold text-burgundy underline" href="/admin/categories">Categories</a>, then reopen this form.</p>
           )}
-          {error && <Alert className="mt-5" tone="error">{error}</Alert>}
-          <div className="mt-6 flex justify-end gap-3 border-t border-champagne/25 pt-4">
-            <Button disabled={isUploadingMedia} onClick={handleClose} variant="outline">Cancel</Button>
-            <Button disabled={isSaving || isUploadingMedia} type="submit">
-              {isSaving ? 'Saving...' : 'Save Record'}
+          {error && !containedEditor && <Alert className="mt-5" tone="error">{error}</Alert>}
+          </fieldset>
+          </div>
+          <div className={containedEditor?'admin-product-editor-footer':'mt-6 flex justify-end gap-3 border-t border-champagne/25 pt-4'}>
+            {containedEditor&&error&&<Alert className="w-full" tone="error">{error}</Alert>}
+            {containedEditor&&<p className="mr-auto text-xs text-brownroyal/70" role="status">{error?'Review the fields and save errors.':isUploadingMedia||isUploadingVideo?'Wait for media operations to finish.':'Changes apply only through the existing Save workflow.'}</p>}
+            <Button disabled={isSaving || isUploadingMedia || isUploadingVideo} onClick={handleClose} variant="outline">Cancel</Button>
+            <Button disabled={isSaving || isUploadingMedia || isUploadingVideo} type="submit">
+              {isSaving ? 'Saving...' : containedEditor ? initialValue||form.id?'Save Changes':`Create ${config.singular}` : 'Save Record'}
             </Button>
           </div>
         </form>
@@ -653,6 +808,9 @@ function ProductFormSections({
   setForm,
   onUploadMedia,
   onDeleteMedia,
+  onRevisionChange,
+  onVideoBusyChange,
+  activeSection, onSectionChange, invalidSections,
 }: {
   config: AdminResourceConfig
   categories: Array<{ id: string; name: string }>
@@ -660,65 +818,91 @@ function ProductFormSections({
   getPath: (source: Record<string, unknown>, path: string) => unknown
   setValue: (field: AdminField, value: unknown) => void
   setForm: React.Dispatch<React.SetStateAction<AdminRecord>>
-  onUploadMedia?: (fieldName: string, file: File) => Promise<string>
+  onUploadMedia?: (fieldName: string, file: File, replaceUrl?: string) => Promise<string>
   onDeleteMedia?: (fieldName: string, imageUrl: string) => Promise<void>
+  onRevisionChange?: (revision: string) => void
+  onVideoBusyChange?: (busy: boolean) => void
+  activeSection:string
+  onSectionChange:(value:string)=>void
+  invalidSections:string[]
 }) {
   const {can} = useAdminAuth()
   const scheduling = useSaleSchedulingCapability(can('products:manage'))
+  const [showHoverPreview,setShowHoverPreview]=useState(false)
   const edits = (form.saleScheduleEdits ?? {}) as Record<string,AdminSaleSnapshot>
   const editSale = (id: string, patch: AdminSaleSnapshot) => setForm(current => ({...current,
     saleScheduleEdits:{...(current.saleScheduleEdits as Record<string,AdminSaleSnapshot> ?? {}),[id]:{...edits[id],...patch}},
   }))
-  const sections = [
-    {
-      title: '🏷️ 1. Basic Information & Pricing',
-      fields: ['commerceKind', 'sourceProductId', 'testerAvailable', 'name', 'slug', 'sku', 'categoryId', 'price', 'salePrice', 'oldPrice', 'stockQuantity', 'bottleSize', 'shortDescription', 'description'],
-    },
-    {
-      title: '🧪 2. Fragrance Pyramid & Notes Profile',
-      fields: ['scentFamily', 'gender', 'concentration', 'longevity', 'occasion', 'inspiredBy', 'notes.top', 'notes.middle', 'notes.base'],
-    },
-    {
-      title: '🖼️ 3. Media & Product Gallery',
-      fields: ['gallery', 'image', 'imageAlt'],
-    },
-    {
-      title: '🎨 4. Product Card Presentation (Concept 7)',
-      fields: ['cardImage', 'cardHoverImage', 'cardBackgroundColor'],
-    },
-    {
-      title: '⭐ 5. Badges, Variations & Publishing',
-      fields: ['tags', 'badge', 'variations', 'isFeatured', 'isBestSeller', 'isNewArrival', 'isPremium', 'isAttar', 'status', 'seoTitle', 'seoDescription'],
-    },
-  ]
+  const sections = PRODUCT_EDITOR_SECTIONS
 
   const fieldMap = new Map(config.fields.map((f) => [f.name, f]))
+  const imageLimit = productMediaLimits(form.commerceKind === 'tester' ? 'tester' : 'standard').images
+  const galleryImages = Array.isArray(form.gallery) ? form.gallery.map(String) : []
+  const imageCount = distinctProductImageCount({
+    image: String(form.image ?? ''), gallery: galleryImages,
+    cardImage: String(form.cardImage ?? ''), cardHoverImage: String(form.cardHoverImage ?? ''),
+  })
 
   return (
-    <div className="space-y-6">
-      {Array.isArray(form.variants) && form.variants.map((variant: AdminSaleSnapshot & {id: string; optionValue?: string}) => (
-        <SaleScheduleFields key={variant.id} sale={variant} label={`Variant ${variant.optionValue ?? variant.id}`} enabled={scheduling} edited={edits[variant.id]} onChange={patch=>editSale(variant.id,patch)} />
-      ))}
-      {!form.id && !Array.isArray(form.variants) && <SaleScheduleFields sale={{regularPrice:Number(form.price),salePrice:form.salePrice ? Number(form.salePrice) : null}} label="New canonical variant" enabled={scheduling} edited={edits.new} onChange={patch=>editSale('new',patch)} />}
+    <div className="admin-product-sections">
+      <div className="admin-product-tabs" role="tablist" aria-label="Product editor sections">{sections.map((section,index)=><button
+        type="button" role="tab" key={section.id} id={`product-tab-${section.id}`} aria-controls={`product-panel-${section.id}`}
+        aria-selected={activeSection===section.id} tabIndex={activeSection===section.id?0:-1}
+        onClick={()=>onSectionChange(section.id)} onKeyDown={event=>{
+          let next=index
+          if(event.key==='ArrowRight')next=(index+1)%sections.length
+          else if(event.key==='ArrowLeft')next=(index+sections.length-1)%sections.length
+          else if(event.key==='Home')next=0
+          else if(event.key==='End')next=sections.length-1
+          else return
+          event.preventDefault();onSectionChange(sections[next].id);document.getElementById(`product-tab-${sections[next].id}`)?.focus()
+        }}>{section.title}{invalidSections.includes(section.id)&&<span className="admin-product-tab-error" aria-label="Contains validation errors">!</span>}</button>)}</div>
       {sections.map((section) => {
+        const isTester = form.commerceKind === 'tester'
         const sectionFields = section.fields
           .map((fieldName) => fieldMap.get(fieldName))
-          .filter((f): f is AdminField => Boolean(f))
+          .filter((f): f is AdminField => Boolean(f) && (!['sourceProductId','testerAvailable'].includes(f?.name??'') || isTester))
 
         if (sectionFields.length === 0) return null
 
-        const isPresentationSection = section.title.includes('Product Card Presentation')
+        const isPresentationSection = section.id==='appearance'
         const bgHex = String(getPath(form, 'cardBackgroundColor') || '#E7C78F')
         const defaultCardImg = String(getPath(form, 'cardImage') || getPath(form, 'image') || '')
         const hoverCardImg = String(getPath(form, 'cardHoverImage') || '')
 
         return (
-          <fieldset className="rounded-lg border border-champagne/35 bg-ivory p-4 shadow-sm" key={section.title}>
+          <fieldset className="admin-product-editor-panel" key={section.id} data-product-section={section.id} hidden={activeSection!==section.id}
+            role="tabpanel" id={`product-panel-${section.id}`} aria-labelledby={`product-tab-${section.id}`} tabIndex={0}>
             <legend className="px-2 font-serif text-lg font-bold text-burgundy bg-ivory rounded border border-champagne/30">
               {section.title}
             </legend>
+            {section.id==='basic'&&!form.id&&<details className="admin-product-expandable"><summary>Copy Fragrance Details <span>Optional · copy selected fields once</span></summary><AdminFragranceCopy form={form} setForm={setForm}/></details>}
+            {section.id==='pricing'&&Array.isArray(form.variants)&&form.variants.length>0&&<details className="admin-product-expandable"><summary>Saved canonical variant pricing <span>{form.variants.length} variants · database snapshots</span></summary>{form.variants.map((variant:AdminSaleSnapshot&{id:string;optionValue?:string})=><SaleScheduleFields key={variant.id} sale={variant} label={`Variant ${variant.optionValue??variant.id}`} enabled={scheduling} edited={edits[variant.id]} onChange={patch=>editSale(variant.id,patch)}/>)}</details>}
+            {section.id==='pricing'&&!scheduling&&<p className="text-xs leading-relaxed text-brownroyal/70">Scheduled-sale controls are unavailable. Existing immediate-sale editing remains available; saved schedule bounds are preserved unless the existing workflow explicitly clears the sale.</p>}
             <div className="mt-3 grid gap-4 md:grid-cols-2">
-              {sectionFields.map((field) => field.name === 'categoryId' ? (
+              {['media','appearance'].includes(section.id) && (
+                <div className="md:col-span-2 space-y-1" aria-live="polite">
+                  <p className="text-sm text-brownroyal/70">
+                    Images: {imageCount} / {imageLimit} distinct images selected · {Math.max(0, imageLimit - imageCount)} remaining. The main, gallery, card and hover slots share this allowance.
+                  </p>
+                  {imageCount > imageLimit && <p role="alert" className="text-sm text-burgundy">Existing media exceeds the new limit. Remove or reuse images before changing media.</p>}
+                  {isTester && Boolean(form.image) && fiveImageCollectionError(String(form.image), Array.isArray(form.gallery) ? form.gallery.map(String) : []) && (
+                    <p role="alert" className="text-sm text-burgundy">
+                      {fiveImageCollectionError(String(form.image), Array.isArray(form.gallery) ? form.gallery.map(String) : [])} Correct the collection before saving image changes.
+                    </p>
+                  )}
+                </div>
+              )}
+              {section.id==='media' && (
+                <AdminVideoUploader productId={String(form.id ?? '') || undefined}
+                  kind={form.commerceKind === 'tester' ? 'tester' : 'standard'}
+                  onRevisionChange={onRevisionChange} onBusyChange={onVideoBusyChange} />
+              )}
+              {sectionFields.map((field) => field.name==='commerceKind' ? <label key={field.name} className="admin-field">Product type<select value={String(form.commerceKind||'standard')} disabled={Boolean(form.id)} onChange={event=>setValue(field,event.target.value)}><option value="standard">Perfume / Attar</option><option value="tester">Individual 5 ml tester</option></select><span className="text-xs font-normal text-brownroyal/65">Product type cannot change after creation.</span></label>
+              :field.name==='sourceProductId'?<AdminSourceFragranceSelector key={field.name} value={String(form.sourceProductId||'')} currentProductId={form.id} onChange={value=>setValue(field,value)}/>
+              :field.name==='variations'?<details key={field.name} className="admin-product-expandable md:col-span-2"><summary>Advanced · Variations JSON</summary><p className="text-xs text-brownroyal/70">Existing canonical variant validation and revision protection apply. This is the existing advanced interface.</p><AdminFormField field={field} value={getPath(form,field.name)} onChange={value=>setValue(field,value)}/></details>
+              :field.type==='checkbox'?<div key={field.name} className="admin-product-toggle-row"><div><strong>{field.label}</strong><p>{PRODUCT_FLAG_HELP[field.name]}</p></div><button type="button" role="switch" aria-label={field.label} aria-checked={Boolean(getPath(form,field.name))} className="admin-product-toggle" onClick={()=>setValue(field,!getPath(form,field.name))}><span/></button></div>
+              :field.name === 'categoryId' ? (
                 <label key={field.name}>
                   <span className="mb-2 block text-sm font-bold text-brownroyal">Category</span>
                   <select
@@ -733,10 +917,31 @@ function ProductFormSections({
                     {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                   </select>
                 </label>
+              ) : ['tags','occasion', 'notes.top', 'notes.middle', 'notes.base'].includes(field.name) ? (
+                <div className={field.name.startsWith('notes.')?'admin-product-note-group':undefined} key={field.name}><AdminProductTagField
+                  label={field.label}
+                  onChange={value => setValue(field, value)}
+                  presets={NOTE_PRESETS[field.name]}
+                  value={getPath(form, field.name)}
+                /></div>
+              ) : ['cardImage', 'cardHoverImage'].includes(field.name) ? (
+                <div key={field.name} className="min-w-0"><label>
+                  <span className="mb-2 block text-sm font-bold text-brownroyal">{field.name==='cardImage'?'Product Card Image':field.label}</span>
+                  <select className="h-12 w-full rounded-lg border border-champagne/35 bg-white px-3 text-sm focus:border-burgundy"
+                    value={String(getPath(form, field.name) ?? '')} onChange={event => setValue(field, event.target.value)}>
+                    <option value="">{field.name==='cardHoverImage'?'No hover image':'No dedicated card image'}</option>
+                    {[...new Set([form.image, ...(Array.isArray(form.gallery) ? form.gallery : [])].filter(Boolean))].map((url,index) => (
+                      <option value={String(url)} key={String(url)}>{url===form.image?'Main image':`Gallery image ${index+(form.image?0:1)}`}</option>
+                    ))}
+                    {Boolean(getPath(form, field.name)) && ![form.image, ...(Array.isArray(form.gallery) ? form.gallery : [])].includes(getPath(form, field.name)) && (
+                      <option value={String(getPath(form, field.name))}>{isTester?'Legacy image — select a current image to replace':'Current dedicated image'}</option>
+                    )}
+                  </select>
+                </label>{!isTester&&<AdminFormField field={{...field,label:field.name==='cardImage'?'Upload a dedicated card image':'Upload a dedicated hover image',help:undefined}} value={getPath(form,field.name)} onChange={value=>setValue(field,value)} onUpload={onUploadMedia?(file,replaceUrl)=>onUploadMedia(field.name,file,replaceUrl):undefined} onDelete={onDeleteMedia?url=>onDeleteMedia(field.name,url):undefined} maxItems={getPath(form,field.name)?1:Math.min(1,Math.max(0,imageLimit-imageCount))} showUrlInput={false} productPresentation/>}</div>
               ) : (
                 <AdminFormField
                   allowUpload={true}
-                  field={field}
+                  field={field.name==='image'?{...field,type:'images',label:'Main product image'}:field.name==='cardImage'?{...field,label:'Product Card Image',help:'Dedicated product image on the selected card background.'}:field.name==='cardBackgroundColor'?{...field,help:'Select a preset or enter a custom HEX background color.'}:field}
                   key={field.name}
                   onChange={(value) => setValue(field, value)}
                   onDelete={onDeleteMedia ? (imageUrl) => onDeleteMedia(field.name, imageUrl) : undefined}
@@ -744,12 +949,23 @@ function ProductFormSections({
                     setForm((current) => ({
                       ...current,
                       image,
+                      ...(isTester ? {gallery: [
+                        ...(Array.isArray(current.gallery) ? current.gallery.filter(url => url !== image) : []),
+                        ...(current.image && current.image !== image ? [current.image] : []),
+                      ]} : {}),
                     }))
                   }}
-                  onUpload={onUploadMedia ? (file) => onUploadMedia(field.name, file) : undefined}
+                  onUpload={onUploadMedia ? (file, replaceUrl) => onUploadMedia(field.name, file, replaceUrl) : undefined}
+                  maxItems={field.name === 'gallery' ? galleryImages.length + Math.max(0, imageLimit - imageCount) : field.name==='image'?form.image?1:Math.min(1,Math.max(0,imageLimit-imageCount)):undefined}
+                  showUrlInput={!isTester || !['image', 'gallery'].includes(field.name)}
+                  productPresentation
                   value={getPath(form, field.name)}
                 />
               ))}
+              {section.id==='publishing'&&<div className="admin-product-seo-preview md:col-span-2"><p className="text-xs text-brownroyal/65">SEO title: {Array.from(String(form.seoTitle||'')).length} characters · Meta description: {Array.from(String(form.seoDescription||'')).length} characters</p><p className="text-xs text-brownroyal/65">Illustrative search-result preview · typically 50–60 title and 150–160 description characters</p><small>royal-fusion.com › {String(form.slug||'product')}</small><h4>{String(form.seoTitle||form.name||'Product title')}</h4><p>{String(form.seoDescription||form.shortDescription||'Add a meta description to preview the search snippet.')}</p></div>}
+              {section.fields.includes('price') && !form.id && !Array.isArray(form.variants) && scheduling && (
+                <SaleScheduleFields sale={{regularPrice:Number(form.price),salePrice:form.salePrice ? Number(form.salePrice) : null}} label="New canonical variant" enabled={scheduling} edited={edits.new} onChange={patch=>editSale('new',patch)} controlsOnly />
+              )}
             </div>
 
             {isPresentationSection && (
@@ -757,9 +973,10 @@ function ProductFormSections({
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-oldgold mb-3">
                   Live Card Preview (Hover over card to preview lifestyle photoshoot)
                 </p>
+                <button type="button" className="admin-button-secondary mb-3" aria-pressed={showHoverPreview} disabled={!hoverCardImg} onClick={()=>setShowHoverPreview(value=>!value)}>{showHoverPreview?'Show default image':'Show hover preview'}</button>
                 <div className="flex flex-col sm:flex-row items-center gap-5">
                   <div
-                    className="group relative aspect-[4/5] w-44 overflow-hidden rounded-[14px] border border-soft-border/80 shadow-md"
+                    className={cn('group relative aspect-[4/5] w-44 overflow-hidden rounded-[14px] border border-soft-border/80 shadow-md',showHoverPreview&&'admin-product-card-preview--hover')}
                     style={{ backgroundColor: bgHex }}
                   >
                     {Boolean(getPath(form, 'badge')) && (
@@ -778,7 +995,7 @@ function ProductFormSections({
                       />
                     ) : (
                       <div className="grid h-full place-items-center text-xs font-bold text-brownroyal/40">
-                        No PNG selected
+                        No card image selected
                       </div>
                     )}
                     {hoverCardImg && (
@@ -792,8 +1009,8 @@ function ProductFormSections({
                   <div className="space-y-1.5 text-xs text-brownroyal/80 max-w-sm">
                     <p className="font-serif text-base font-bold text-burgundy">{String(getPath(form, 'name') || 'Product Name')}</p>
                     <p><strong>Configured Color:</strong> <span className="font-mono font-semibold text-burgundy">{bgHex}</span></p>
-                    <p><strong>Default Bottle Image:</strong> {getPath(form, 'cardImage') ? 'Dedicated card PNG' : 'Fallback to primary image'}</p>
-                    <p><strong>Hover Image:</strong> {hoverCardImg ? 'Configured (crossfade active)' : 'None (solid PNG retained)'}</p>
+                    <p><strong>Default Bottle Image:</strong> {getPath(form, 'cardImage') ? 'Dedicated card image' : 'Fallback to primary image'}</p>
+                    <p><strong>Hover Image:</strong> {hoverCardImg ? 'Configured (crossfade active)' : 'None (default image retained)'}</p>
                   </div>
                 </div>
               </div>
@@ -813,14 +1030,20 @@ function AdminFormField({
   allowUpload = true,
   onUpload,
   onDelete,
+  maxItems,
+  showUrlInput,
+  productPresentation = false,
 }: {
   field: AdminField
   value: unknown
   onChange: (value: unknown) => void
   onMainImageSelect?: (value: string) => void
   allowUpload?: boolean
-  onUpload?: (file: File) => Promise<string>
+  onUpload?: (file: File, replaceUrl?: string) => Promise<string>
   onDelete?: (image: string) => Promise<void>
+  maxItems?: number
+  showUrlInput?: boolean
+  productPresentation?: boolean
 }) {
   const type = field.type ?? 'text'
   const label = (
@@ -1021,6 +1244,9 @@ function AdminFormField({
           onDelete={onDelete}
           onMainImageSelect={onMainImageSelect}
           onUpload={onUpload}
+          maxItems={maxItems}
+          showUrlInput={showUrlInput}
+          productPresentation={productPresentation}
           value={images}
         />
         {field.help && <p className="mt-2 text-xs text-brownroyal/60">{field.help}</p>}
@@ -1084,10 +1310,14 @@ function AdminShellTitle({
   )
 }
 
-function CellValue({ value }: { value: unknown }) {
+function CellValue({ value, column }: { value: unknown; column: string }) {
   if (typeof value === 'boolean') {
-    return <span className={cn('rounded-full px-2 py-1 text-xs font-bold', value ? 'bg-[#2f8f5b]/12 text-[#2f8f5b]' : 'bg-burgundy/10 text-burgundy')}>{String(value)}</span>
+    return <AdminStatusBadge value={column === 'featured' ? (value ? 'Featured' : 'Not featured') : value ? 'Yes' : 'No'} />
   }
+  if (column === 'status' && typeof value === 'string') return <AdminStatusBadge value={value} />
+  if (column === 'price' && typeof value === 'number') return <span className="font-semibold tabular-nums">PKR {value.toLocaleString('en-PK')}</span>
+  if (column === 'name') return <span className="font-semibold text-burgundy">{String(value ?? '-')}</span>
+  if (column === 'sku') return <span className="text-xs font-medium tracking-wide text-brownroyal">{String(value ?? '-')}</span>
   if (Array.isArray(value)) return <span>{value.join(', ')}</span>
   if (value && typeof value === 'object') return <span>{JSON.stringify(value)}</span>
   return <span className="line-clamp-2">{String(value ?? '-')}</span>
@@ -1130,6 +1360,8 @@ function createDefaultRecord(fields: AdminField[]) {
             : type === 'select'
               ? field.options?.[0] ?? ''
               : ''
+    // These single-image controls use string API fields; galleries use arrays.
+    if (field.name === 'cardImage' || field.name === 'cardHoverImage') return setPath(acc, field.name, '')
     return setPath(acc, field.name, value)
   }, {})
 }
@@ -1204,10 +1436,6 @@ function validateAdminRecord(config: AdminResourceConfig, payload: Record<string
     }
   }
 
-  if (config.endpoint === 'newsletter' && !isValidEmail(String(payload.email ?? ''))) {
-    errors.push('Subscriber email must be valid.')
-  }
-
   return [...new Set(errors)]
 }
 
@@ -1228,10 +1456,6 @@ function validateDateRange(payload: Record<string, unknown>, errors: string[]) {
   if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
     errors.push('End date must be after start date.')
   }
-}
-
-function isValidEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 }
 
 function getPath(source: Record<string, unknown>, path: string): unknown {

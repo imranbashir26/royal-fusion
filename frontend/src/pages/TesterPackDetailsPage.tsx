@@ -1,16 +1,22 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { EmptyState } from '../components/common/EmptyState'
 import { ConfigurablePackBuilder } from '../components/testerPacks/ConfigurablePackBuilder'
 import { FixedPackView } from '../components/testerPacks/FixedPackView'
 import { publicTesterPacksApi, type PublicTesterPack } from '../services/publicTesterPacksApi'
+import {usePublishPackMetadata} from '../services/RouteMetadataProvider'
+import type {MetadataState} from '../../../shared/metadataPolicy.js'
 
 export function TesterPackDetailsPage() {
   const { slugOrId } = useParams<{ slugOrId: string }>()
   const [pack, setPack] = useState<PublicTesterPack | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [loadedFor,setLoadedFor]=useState('')
+  const [metadataState,setMetadataState]=useState<MetadataState>('loading')
+  const metadata=useMemo(()=>({state:loadedFor!==slugOrId||isLoading?'loading' as const:metadataState,...(pack?{data:pack}:{})}),[loadedFor,slugOrId,isLoading,pack,metadataState])
+  usePublishPackMetadata(`/discovery-packs/${slugOrId??''}`,metadata)
 
   const loadId = useRef(0)
   const loadPack = useCallback(async () => {
@@ -23,14 +29,16 @@ export function TesterPackDetailsPage() {
       const data = await publicTesterPacksApi.getBySlugOrId(slugOrId)
       if (requestId !== loadId.current) return
       setPack(data)
+      setMetadataState(data?'ready':'missing')
       if (!data) {
         setError('The requested discovery pack could not be found.')
       }
     } catch (err) {
       if (requestId !== loadId.current) return
       setError(err instanceof Error ? err.message : 'Failed to load discovery pack details')
+      setMetadataState('unavailable')
     } finally {
-      if (requestId === loadId.current) setIsLoading(false)
+      if (requestId === loadId.current) {setLoadedFor(slugOrId);setIsLoading(false)}
     }
   }, [slugOrId])
 

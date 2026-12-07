@@ -45,6 +45,7 @@ export function categoryErrorMessage(error: unknown): string {
   }
   const status = Number(error.status)
   const code = 'code' in error ? String((error as { code: unknown }).code) : ''
+  if(['CORE_CATEGORY_PROTECTED','CATEGORY_DELETION_UNAVAILABLE','CATEGORY_CHANGED','INVALID_CATEGORY_IMAGE','CATEGORY_IMAGE_LOOKUP_FAILED','CATEGORY_COUNTS_UNAVAILABLE'].includes(code))return error.message
   switch (status) {
     case 400:
       return 'Check the category fields, name, and slug before saving.'

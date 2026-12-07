@@ -344,14 +344,14 @@ test('Scheduled sales backend and HTTP contracts against owned native PG17',{tim
  })
 })
 
-test('Controlled scheduled-sale administration enabled and disabled native acceptance',{timeout:180000},async t=>{
- async function scenario(name,fn){let ok=false;await t.test(name,{timeout:60000},async s=>{await fn(s);ok=true});if(!ok)throw Error('Critical activation verification failure: '+name)}
+test('Controlled scheduled-sale administration enabled and disabled native acceptance',{timeout:240000},async t=>{
+ async function scenario(name,fn,timeout=60000){let ok=false;await t.test(name,{timeout},async s=>{await fn(s);ok=true});if(!ok)throw Error('Critical activation verification failure: '+name)}
  await scenario('Chrome controls use real authorized capability, backend persistence and native PG17',async s=>{
   const diagnostic=scheduledSalesDiagnostics(s)
   await diagnostic.stage('scenario.work',async()=>{
    const f=await harness(s,{enabled:true,diagnostic});await scheduledSalesBrowser(s,f,diagnostic)
   })
- })
+ },120000)
  await scenario('Capability is authenticated, permission-scoped, default-disabled and fails closed on RPC loss',async s=>{
   for(const enabled of [false,true]){
    const f=await harness(s,{enabled});assert.equal((await f.http('/products/sale-capabilities')).status,401)

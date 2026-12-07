@@ -67,17 +67,40 @@ export class ReviewsV1Service {
   async productsById(ids, publicOnly = false) {
     const unique = [...new Set(ids.filter(Boolean))]
     if (!unique.length) return new Map()
-    let query = this.requireClient().from('products').select('id,name,status,active').in('id', unique)
+    let query = this.requireClient().from('products').select('id,name,slug,main_image_url,status,active').in('id', unique)
     if (publicOnly) query = query.eq('status', 'Published').eq('active', true)
     const { data, error } = await query
     if (error) throw dbError()
     return new Map((data ?? []).map((row) => [row.id, row]))
   }
 
-  async filterProducts() {
-    const { data, error } = await this.requireClient().from('products').select('id,name').order('name', { ascending: true })
+  async filterProducts(filters) {
+    let query = this.requireClient().from('products').select('id,name', { count: 'exact' })
+    if (filters?.search) query = query.ilike('name', `%${filters.search}%`)
+    query = query.order('name', { ascending: true }).order('id', { ascending: true })
+    if (filters) query = query.range((filters.page - 1) * filters.pageSize, filters.page * filters.pageSize - 1)
+    const { data, count, error } = await query
     if (error) throw dbError()
-    return (data ?? []).map((row) => ({ id: row.id, name: row.name }))
+    const items = (data ?? []).map((row) => ({ id: row.id, name: row.name }))
+    return filters ? { items, total: count ?? 0, page: filters.page, pageSize: filters.pageSize } : items
+  }
+
+  async summary() {
+    // Exact HEAD counts avoid PostgREST row caps and never download customer copy.
+    const count = async (status, rating) => {
+      let query = this.requireClient().from('reviews').select('id', { count: 'exact', head: true })
+      if (status) query = query.eq('status', status)
+      if (rating) query = query.eq('rating', rating)
+      const result = await query
+      if (result.error || result.count == null) throw dbError()
+      return result.count
+    }
+    const [total, pending, approved, rejected, ...ratings] = await Promise.all([
+      count(), count('Pending'), count('Approved'), count('Rejected'),
+      ...[1, 2, 3, 4, 5].map(rating => count('Approved', rating)),
+    ])
+    const rated = ratings.reduce((sum, value) => sum + value, 0)
+    return { total, pending, approved, rejected, averageRating: rated ? ratings.reduce((sum, value, index) => sum + value * (index + 1), 0) / rated : null }
   }
 
   async list(filters) {
@@ -90,27 +113,48 @@ export class ReviewsV1Service {
       if (term) query = query.or(`name.ilike.%${term}%,text.ilike.%${term}%`)
     }
     const from = (filters.page - 1) * filters.pageSize
-    const { data, count, error } = await query.order('created_at', { ascending: false })
+    if (filters.sort === 'rating_high' || filters.sort === 'rating_low') query = query.order('rating', { ascending: filters.sort === 'rating_low' })
+    const { data, count, error } = await query.order('created_at', { ascending: filters.sort === 'oldest' }).order('id', { ascending: true })
       .range(from, from + filters.pageSize - 1)
     if (error) throw dbError()
     const products = await this.productsById((data ?? []).map((row) => row.product_id))
     return { items: (data ?? []).map((row) => adminDto(row, products)), total: count ?? 0, page: filters.page, pageSize: filters.pageSize }
   }
 
-  async get(id) {
+  async get(id, includeHistory = false) {
     const { data, error } = await this.requireClient().from('reviews').select(adminColumns).eq('id', id).maybeSingle()
     if (error) throw dbError()
     if (!data) throw notFound()
-    return adminDto(data, await this.productsById([data.product_id]))
+    const review = adminDto(data, await this.productsById([data.product_id]))
+    if (includeHistory) {
+      try {
+        const result = await this.requireClient().from('admin_audit_logs').select('action,created_at')
+          .eq('resource', 'reviews').eq('resource_id', id).in('action', ['review.approve', 'review.reject', 'review.update'])
+          .order('created_at', { ascending: false }).range(0, 49)
+        if (result.error) throw result.error
+        review.moderationHistory = (result.data ?? []).map(row => ({ action: row.action, createdAt: row.created_at }))
+        review.moderationHistoryAvailable = true
+      } catch {
+        review.moderationHistory = []; review.moderationHistoryAvailable = false
+        this.logger.warn?.({ event: 'reviews.history_unavailable', reviewId: id })
+      }
+    }
+    return review
   }
 
   async update(id, input, actor) {
+    if (!input.expectedUpdatedAt) throw new ReviewApiError(400, 'INVALID_REVIEW_REQUEST', 'The saved review revision is required.')
     const existing = await this.get(id)
-    const { data, error } = await this.requireClient().from('reviews')
-      .update({ status: input.status, featured: input.featured })
-      .eq('id', id).select(adminColumns).maybeSingle()
+    let query = this.requireClient().from('reviews')
+      .update({ status: input.status })
+      .eq('id', id)
+    if (input.expectedUpdatedAt) query = query.eq('updated_at', input.expectedUpdatedAt)
+    const { data, error } = await query.select(adminColumns).maybeSingle()
     if (error) throw dbError()
-    if (!data) throw notFound()
+    if (!data) {
+      if (input.expectedUpdatedAt) throw new ReviewApiError(409, 'REVIEW_CHANGED', 'This review changed. Reopen it before moderating again.')
+      throw notFound()
+    }
     const action = input.status !== existing.status
       ? input.status === 'Approved' ? 'review.approve' : input.status === 'Rejected' ? 'review.reject' : 'review.update'
       : 'review.update'
@@ -149,6 +193,10 @@ function adminDto(row, products) {
     id: row.id,
     productId: row.product_id,
     product: products.get(row.product_id)?.name ?? row.product,
+    productImage: products.get(row.product_id)?.main_image_url ?? '',
+    productSlug: products.get(row.product_id)?.slug ?? '',
+    productStatus: products.get(row.product_id)?.status ?? null,
+    productActive: products.get(row.product_id)?.active ?? false,
     name: row.name,
     city: row.city,
     rating: row.rating,

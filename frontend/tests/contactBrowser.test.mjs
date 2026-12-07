@@ -79,30 +79,34 @@ test('admin inbox loads PostgreSQL DTOs, pages, fetches details and changes only
     requests.push({ method: req.method(), path: url.pathname, body: req.postDataJSON(), headers: req.headers() })
     const row = rows.find(item => item.id === id)
     let data
-    if (req.method() === 'PATCH') { row.status = req.postDataJSON().status; data = row }
+    if (id === 'summary') data = { total: rows.length, unread: rows.filter(item => item.status === 'Unread').length, read: rows.filter(item => item.status === 'Read').length }
+    else if (req.method() === 'PATCH') { row.status = req.postDataJSON().status; data = row }
     else if (id) data = row
     else {
       const filtered = rows.filter(item => !url.searchParams.get('status') || item.status === url.searchParams.get('status'))
       const current = Number(url.searchParams.get('page')), start = (current - 1) * 20
-      data = { items: filtered.slice(start, start + 20).map(({ message: _message, ...summary }) => summary), total: filtered.length, page: current, pageSize: 20 }
+      data = { items: filtered.slice(start, start + 20).map(({ message, ...summary }) => ({ ...summary, excerpt: message })), total: filtered.length, page: current, pageSize: 20 }
     }
     return route.fulfill({ json: { data } })
   })
   await page.goto(`${origin}/admin/contact-messages`)
   await page.getByRole('button', { name: 'View message from Customer 1', exact: true }).waitFor()
-  assert.equal(await page.getByText('Private message 1', { exact: true }).count(), 0)
+  assert.equal(await page.locator('.contact-excerpt').first().innerText(), 'Private message 1')
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await page.getByRole('button', { name: 'View message from Customer 21', exact: true }).click()
-  await page.getByText('Private message 21', { exact: true }).waitFor()
+  await page.locator('.contact-original').filter({ hasText: 'Private message 21' }).waitFor()
+  page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Mark read', exact: true }).click()
-  await page.getByRole('status').filter({ hasText: 'Message marked read.' }).waitFor()
+  await page.getByRole('status').filter({ hasText: 'Message marked read.' }).first().waitFor()
+  page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Mark unread', exact: true }).click()
-  await page.getByRole('status').filter({ hasText: 'Message marked unread.' }).waitFor()
+  await page.getByRole('status').filter({ hasText: 'Message marked unread.' }).first().waitFor()
   const mutations = requests.filter(req => req.method === 'PATCH')
-  assert.deepEqual(mutations.map(req => req.body), [{ status: 'Read' }, { status: 'Unread' }])
+  assert.deepEqual(mutations.map(req => req.body), [{ status: 'Read', expectedStatus: 'Unread' }, { status: 'Unread', expectedStatus: 'Read' }])
   assert.ok(mutations.every(req => req.headers['x-rf-csrf'] === 'fixture-csrf'))
+  await page.getByRole('button', { name: 'Close message', exact: true }).last().click()
   await page.getByLabel('Message status').selectOption('Read')
-  await page.getByText('No contact messages match this filter.', { exact: true }).waitFor()
+  await page.getByText('No messages match these filters', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: /^(Export|Delete|Add Contact)/ }).count(), 0)
 })
 test('contact-only permission exposes the inbox navigation and grants list/detail access without wildcard', async t => {
@@ -112,6 +116,7 @@ test('contact-only permission exposes the inbox navigation and grants list/detai
   await page.route('**/api/v1/admin/contact-messages**', route => {
     const request = route.request(), path = new URL(request.url()).pathname
     requests.push({ method: request.method(), path })
+    if (path.endsWith('/summary')) return route.fulfill({ json: { data: { total: 1, unread: 1, read: 0 } } })
     return route.fulfill({ json: { data: path.endsWith(item.id) ? { ...item, message: 'Focused private inquiry.' }
       : { items: [item], total: 1, page: 1, pageSize: 20 } } })
   })
@@ -127,7 +132,7 @@ test('contact-only permission exposes the inbox navigation and grants list/detai
   assert.ok(requests.every(request => request.method === 'GET'))
   // StrictMode can repeat safe reads; the allowed endpoint set must remain exact.
   assert.deepEqual([...new Set(requests.map(request => request.path))], [
-    '/api/v1/admin/contact-messages', `/api/v1/admin/contact-messages/${item.id}`,
+    '/api/v1/admin/contact-messages', '/api/v1/admin/contact-messages/summary', `/api/v1/admin/contact-messages/${item.id}`,
   ])
 })
 test('unrelated permission hides contact navigation and denies the direct inbox without any contact request', async t => {

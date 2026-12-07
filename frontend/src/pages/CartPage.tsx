@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { EmptyState } from '../components/common/EmptyState'
 import { PageHeader } from '../components/common/PageHeader'
 import { QuantityStepper } from '../components/common/QuantityStepper'
-import { ProductBottle } from '../components/products/ProductBottle'
+import { CartProductImage } from '../components/products/CartProductImage'
 import { useCartStore } from '../store/cartStore'
 import { useStorefront } from '../storefront/StorefrontProvider'
 import { buttonClasses } from '../utils/buttonClasses'
@@ -100,9 +100,9 @@ export function CartPage() {
                   <span className="sr-only">Select {item.product.name}, {item.size}</span>
                 </label>
                 <div className="grid min-w-0 flex-1 gap-5 md:grid-cols-[130px_1fr_auto] md:items-center">
-                  <div className="rounded-lg bg-cream">
-                    <ProductBottle compact className="h-32 w-full" name={item.product.name} tone={item.product.image} />
-                  </div>
+                  <CartProductImage name={item.product.name}
+                    image={products.find(product => product.id === item.productId)?.cardImage || item.product.image}
+                    background={products.find(product => product.id === item.productId)?.cardBackgroundColor} />
                   <div>
                     <Link to={item.kind === 'fixed_tester_pack' || item.kind === 'configurable_tester_pack' ? `/discovery-packs/${item.packId}` : item.product.slug ? `/product/${item.product.slug}` : '/shop'}>
                       <h2 className="font-serif text-3xl font-semibold text-burgundy">{item.product.name}</h2>

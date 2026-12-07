@@ -1,4 +1,4 @@
-import type { Product, Category, Collection } from '../types'
+import type { Product, ProductVideo, Category, Collection } from '../types'
 import type { StorefrontData } from '../types/admin'
 import {
   attachCollectionMembership,
@@ -31,6 +31,25 @@ export const supabaseStorefrontService = {
 
     const products = (await loadNormalProductRows(client)).map(mapProduct)
     const variants = await loadPublicVariants(client, products.map((product) => product.id))
+    const videoRows: Array<{id:string;product_id:string;secure_url:string;alt_text:string;display_order:number}> = []
+    if (products.length) {
+      for (let offset = 0; offset < products.length; offset += 100) {
+        const { data, error } = await client.from('product_media')
+          .select('id,product_id,secure_url,alt_text,display_order')
+          .eq('media_type', 'video').in('product_id', products.slice(offset, offset + 100).map((product) => product.id))
+          .order('display_order', { ascending: true })
+        if (error) throw new Error('Product media is temporarily unavailable.')
+        videoRows.push(...(data ?? []))
+      }
+    }
+    const videosByProduct = new Map<string, ProductVideo[]>()
+    for (const row of videoRows) {
+      if (!/^https:\/\/res\.cloudinary\.com\/.*\/video\/upload\/.*\.mp4(?:\?.*)?$/i.test(row.secure_url)) continue
+      const current = videosByProduct.get(row.product_id) ?? []
+      current.push({ id: row.id, url: row.secure_url, altText: row.alt_text,
+        displayOrder: row.display_order, posterUrl: row.secure_url.replace(/\.mp4(?:\?.*)?$/i, '.jpg') })
+      videosByProduct.set(row.product_id, current)
+    }
     const byProduct = new Map<string, typeof variants>()
     for (const variant of variants) {
       const list = byProduct.get(variant.productId) ?? []
@@ -38,7 +57,8 @@ export const supabaseStorefrontService = {
       byProduct.set(variant.productId, list)
     }
     return products.map((product) => {
-      const result = {...product, variants: byProduct.get(product.id) ?? [], variantIdentityScope: 'public' as const}
+      const result = {...product, variants: byProduct.get(product.id) ?? [],
+        videos: videosByProduct.get(product.id) ?? [], variantIdentityScope: 'public' as const}
       const variant = defaultVariant(result)
       return {...result, ...(variant ? {price:variantPrice(variant), oldPrice:variant.regularPrice} : {oldPrice:undefined})}
     })

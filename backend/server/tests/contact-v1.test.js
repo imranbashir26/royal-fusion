@@ -12,6 +12,7 @@ import { getAuthCookieNames, getSessionCsrfToken } from '../auth/cookies.js'
 import { authErrorHandler, requestContext } from '../middleware/authSecurity.js'
 import { createAdminContactV1Router, createPublicContactV1Router } from '../routes/contactV1.js'
 import { contactDatabase } from './support/contactDatabase.js'
+import { ContactV1Service } from '../services/contactV1Service.js'
 
 const origin = 'https://shop.example.invalid'
 const config = createAuthConfig({ NODE_ENV: 'test', CLIENT_ORIGIN: origin,
@@ -274,4 +275,73 @@ test('production legacy contact fence preserves JSON bytes and existing ordering
   await submit(api)
   assert.equal(await readFile(file, 'utf8'), bytes)
   assert.equal((await rows()).length, 1)
+})
+
+test('authoritative private summary counts ignore list filters and preserve supported statuses', async t => {
+  const api = await start(t)
+  await fixture.db.query(`insert into contact_messages (name,email,subject,message,status) values
+    ('Fixture One','one@example.invalid','Gift inquiry','A gift message','Unread'),
+    ('Fixture Two','two@example.invalid','Support inquiry','A support message','Read')`)
+  for (const [actor, status] of [[undefined, 401], [customer, 403], [denied, 403], [manager, 200]]) {
+    const result = await request(api, '/api/v1/admin/contact-messages/summary', { actor })
+    assert.equal(result.status, status)
+    assert.equal(result.headers.get('cache-control'), 'no-store')
+    if (status === 200) assert.deepEqual(result.body.data, { total: 2, unread: 1, read: 1 })
+  }
+  const filtered = await request(api, '/api/v1/admin/contact-messages?status=Unread&pageSize=1', { actor: manager })
+  assert.equal(filtered.body.data.total, 1)
+  assert.equal(filtered.body.data.items[0].excerpt, 'A gift message')
+  assert.equal(Object.hasOwn(filtered.body.data.items[0], 'message'), false)
+})
+
+test('search covers all four fields, quotes grammar safely and treats SQL wildcards literally', async t => {
+  const api = await start(t)
+  await fixture.db.query(`insert into contact_messages (name,email,subject,message) values
+    ('Alpha Sender','alpha@example.invalid','Gift advice','Body needle with 10%_off, (special) "quoted" \\path'),
+    ('Beta Sender','beta@example.invalid','Other subject','Different body')`)
+  for (const search of ['Alpha Sender', 'alpha@example.invalid', 'Gift advice', 'Body needle', '10%_off', ', (special) "quoted" \\path']) {
+    const result = await request(api, `/api/v1/admin/contact-messages?search=${encodeURIComponent(search)}`, { actor: manager })
+    assert.equal(result.status, 200, search); assert.equal(result.body.data.total, 1, search)
+    assert.equal(result.body.data.items[0].name, 'Alpha Sender')
+  }
+  for (const search of ['%', '_', '"),status.eq.Read,or("']) {
+    const result = await request(api, `/api/v1/admin/contact-messages?search=${encodeURIComponent(search)}`, { actor: manager })
+    assert.equal(result.status, 200); assert.equal(result.body.data.total, search.length === 1 ? 1 : 0)
+  }
+})
+
+test('Karachi calendar dates include both boundaries, sorting is deterministic and invalid filters fail', async t => {
+  const api = await start(t)
+  for (const [index, instant] of ['2026-11-30T18:59:59.999Z', '2026-11-30T19:00:00Z', '2026-12-01T18:59:59.999Z', '2026-12-01T19:00:00Z'].entries()) {
+    await fixture.db.query(`insert into contact_messages (name,email,subject,message,created_at) values ($1,'fixture@example.invalid','Fixture','Fixture body',$2)`, [`Sender ${index}`, instant])
+  }
+  const base = '/api/v1/admin/contact-messages'
+  const result = await request(api, `${base}?from=2026-12-01&to=2026-12-01&sort=oldest`, { actor: manager })
+  assert.deepEqual(result.body.data.items.map(row => row.name), ['Sender 1', 'Sender 2'])
+  const descending = await request(api, `${base}?sort=sender_desc&pageSize=1`, { actor: manager })
+  assert.equal(descending.body.data.items[0].name, 'Sender 3')
+  for (const query of ['from=2026-02-30', 'from=2026-12-02&to=2026-12-01', 'sort=unsafe', 'status=Resolved', 'search=%00']) {
+    assert.equal((await request(api, `${base}?${query}`, { actor: manager })).status, 400)
+  }
+})
+
+test('stale and concurrent status updates fail with 409 and cannot overwrite a newer status', async t => {
+  const api = await start(t)
+  await submit(api)
+  const [original] = await rows(), path = `/api/v1/admin/contact-messages/${original.id}/status`
+  const changed = await request(api, path, { method: 'PATCH', actor: manager, body: { status: 'Read', expectedStatus: 'Unread' } })
+  assert.equal(changed.status, 200)
+  const stale = await request(api, path, { method: 'PATCH', actor: manager, body: { status: 'Unread', expectedStatus: 'Unread' } })
+  assert.equal(stale.status, 409); assert.equal(stale.body.error.code, 'CONTACT_CHANGED')
+  assert.equal((await rows())[0].status, 'Read')
+  const service = new ContactV1Service(fixture.client)
+  const get = service.get.bind(service)
+  service.get = async id => {
+    const snapshot = await get(id)
+    await fixture.db.query('update contact_messages set status=$1 where id=$2', ['Unread', id])
+    return snapshot
+  }
+  await assert.rejects(service.setStatus(original.id, 'Unread', { userId: manager }, 'Read'), error => error.code === 'CONTACT_CHANGED')
+  assert.deepEqual((await rows())[0], { ...original, status: 'Unread' })
+  assert.equal((await fixture.db.query('select * from admin_audit_logs')).rows.length, 1)
 })

@@ -10,7 +10,7 @@ export const createCategorySchema = z.object({
   imageUrl: z.string().trim().max(1000).optional(),
   displayOrder: z.coerce.number().int().min(0).optional().default(0),
   showOnHomepage: z.boolean().optional().default(false),
-  status: z.enum(['Published', 'Draft', 'Unpublished', 'Archived']).optional().default('Published'),
+  status: z.enum(['Published', 'Draft', 'Unpublished', 'Archived']).optional().default('Draft'),
   active: z.boolean().optional().default(true),
   seoTitle: z.string().trim().max(200).optional().default(''),
   seoDescription: z.string().trim().max(500).optional().default(''),
@@ -59,4 +59,7 @@ export const listCategoriesSchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.string().trim().optional(),
   active: z.enum(['true', 'false', 'all']).optional(),
+  includeSummary: z.literal('true').optional(),
 })
+
+export const categoryImageOptionsQuerySchema = z.object({ productId: z.string().uuid('Choose an existing product to browse its saved photography.') }).strict()

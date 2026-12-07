@@ -2,6 +2,8 @@ import type { BlogPost, Category, Collection, Product, ProductVariant, Review } 
 import type { Banner, StorefrontData, Testimonial } from '../types/admin'
 
 export interface SupabaseProductRow {
+  status?: string
+  active?: boolean
   seo_title?: string
   seo_description?: string
   id: string
@@ -175,6 +177,8 @@ export function isAttarCategory(name?: string): boolean {
 
 export function normalizeProductType(categoryName?: string, concentration?: string): string {
   const category = categoryName?.trim().toLowerCase() ?? ''
+  if (category === 'perfume' || category === 'perfumes') return 'Perfumes'
+  if (category === 'tester' || category === 'testers') return 'Testers'
   if (category === 'attar' || category === 'attars') return 'Attar'
   if (category === 'gift set' || category === 'gift sets') return 'Gift Set'
   if (category === 'eau de parfum') return 'Eau de Parfum'
@@ -194,6 +198,8 @@ export function mapProduct(row: SupabaseProductRow): Product {
   return {
     id: row.id,
     commerceKind: row.commerce_kind as 'standard' | 'tester',
+    status: row.status,
+    active: row.active,
     seoTitle: row.seo_title ?? '',
     seoDescription: row.seo_description ?? '',
     slug: row.slug,
@@ -207,7 +213,7 @@ export function mapProduct(row: SupabaseProductRow): Product {
     reviewCount: 0,
     image: row.main_image_url,
     gallery: row.gallery_urls?.length ? row.gallery_urls : [row.main_image_url],
-    badge: row.badge || 'Featured',
+    badge: row.badge?.trim() ?? '',
     description: row.description || '',
     shortDescription: row.short_description || '',
     notes: {
@@ -216,6 +222,7 @@ export function mapProduct(row: SupabaseProductRow): Product {
       base: row.base_notes ?? [],
     },
     scentFamily: normalizeScentFamily(row.scent_family),
+    fragranceProfile: row.scent_family || '',
     longevity: row.longevity || '',
     sillage: row.sillage || '',
     occasion: row.occasion ?? [],

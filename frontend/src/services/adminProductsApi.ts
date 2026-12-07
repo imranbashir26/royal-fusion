@@ -22,6 +22,7 @@ export interface AdminProductPage {
   pageSize: number
   total: number
   totalPages: number
+  summary?: {total:number;perfumes:number;attars:number;testers:number;discoveryPacks:number}
 }
 
 export interface ProductListOptions {
@@ -29,16 +30,24 @@ export interface ProductListOptions {
   pageSize: number
   search: string
   status: string
+  categoryId?: string
+  productType?: 'perfume' | 'attar' | 'tester' | 'fragrance'
+  stock?: 'in_stock' | 'low_stock' | 'out_of_stock'
+  sortBy?: 'name' | 'price' | 'stock' | 'created' | 'updated'
+  sortDirection?: 'asc' | 'desc'
+  includeSummary?: boolean
 }
 
 const basePath = '/v1/admin/products'
 
 export const adminProductsApi = {
-  list({ page, pageSize, search, status }: ProductListOptions) {
+  list({ page, pageSize, search, status, categoryId, productType, stock, sortBy, sortDirection, includeSummary }: ProductListOptions, options?: {signal?: AbortSignal}) {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
     if (search.trim()) params.set('search', search.trim())
     if (status !== 'All') params.set('status', status)
-    return adminAuthClient.protectedRequest<AdminProductPage>(`${basePath}?${params}`)
+    for (const [key,value] of Object.entries({categoryId,productType,stock,sortBy,sortDirection})) if (value) params.set(key,value)
+    if (includeSummary) params.set('includeSummary','true')
+    return adminAuthClient.protectedRequest<AdminProductPage>(`${basePath}?${params}`, options)
   },
   get(id: string, options?: {signal?: AbortSignal}) {
     return adminAuthClient.protectedRequest<AdminProduct>(`${basePath}/${encodeURIComponent(id)}`, options)

@@ -63,8 +63,9 @@ export function mapPublicSettingsRows(rows: PublicSettingsRow[]): Pick<Storefron
       googleMapsUrl: safeHttps(settings.googleMapsUrl),
     },
     shipping: {
-      defaultShippingFee: nonnegativeAmount(shipping.defaultShippingFee ?? commerce.shippingFee, 250),
-      freeShippingAbove: nonnegativeAmount(shipping.freeShippingAbove ?? commerce.shippingThreshold, 7000),
+      // Historical display metadata only; storefront charges use shipping_methods.
+      defaultShippingFee: nonnegativeAmount(shipping.defaultShippingFee ?? commerce.shippingFee),
+      freeShippingAbove: nonnegativeAmount(shipping.freeShippingAbove ?? commerce.shippingThreshold),
       deliveryTimeText: publicText(shipping.deliveryTimeText),
       shippingPolicyText: publicText(shipping.shippingPolicyText),
       returnPolicyText: publicText(shipping.returnPolicyText),
@@ -89,7 +90,7 @@ function publicHomepage(source: JsonObject): Record<string, unknown> {
   const result: Record<string, unknown> = {}
   for (const key of [
     'heroEyebrow', 'heroHeading', 'heroSubtitle', 'heroImageAlt', 'primaryCtaText',
-    'secondaryCtaText', 'collectionTitle', 'collectionText', 'promotionalBannerText', 'newsletterTitle',
+    'secondaryCtaText', 'collectionTitle', 'collectionText', 'promotionalBannerText',
   ]) {
     if (typeof source[key] === 'string') result[key] = publicText(source[key])
   }
@@ -142,7 +143,7 @@ function safeLink(value: unknown): string {
 function safeHttps(value: unknown): string {
   try {
     const url = new URL(publicText(value))
-    return url.protocol === 'https:' ? url.toString() : ''
+    return url.protocol === 'https:' && !url.username && !url.password ? url.toString() : ''
   } catch {
     return ''
   }
@@ -157,7 +158,7 @@ function safeSocial(value: unknown, domains: string[]): string {
     ? link : ''
 }
 
-function nonnegativeAmount(value: unknown, fallback: number): number {
+function nonnegativeAmount(value: unknown): number | null {
   const amount = typeof value === 'number' ? value : Number(value)
-  return value !== null && value !== '' && Number.isFinite(amount) && amount >= 0 ? amount : fallback
+  return (typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value))) && Number.isFinite(amount) && amount >= 0 ? amount : null
 }

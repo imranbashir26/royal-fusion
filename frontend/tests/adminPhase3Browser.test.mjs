@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pageFixture, origin } from './support/variantBrowserHarness.mjs'
+import {dashboard,mutation as seoMutation,origin as canonicalOrigin} from '../../backend/server/tests/support/seoFixture.js'
+import {mkdtempSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+const seoScreenshots=mkdtempSync(join(tmpdir(),'rf-seo-workspace-'))
 
 const customerId = '00000000-0000-4000-8000-000000000001', couponId = '00000000-0000-4000-8000-000000000002'
 const adminFixture = (permissions = ['*']) => ({ paths: [], requests: [], session: {
   authenticated: true, csrfToken: 'fixture-csrf', identity: { id: 'actor', email: 'admin@example.invalid', emailVerified: true },
   administrator: { userId: 'actor', name: 'Operator', role: 'Admin', roleKey: 'admin', permissions },
-}, coupon: { id: couponId, code: 'PARENT10', type: 'Percentage', pricingPolicy:'LEGACY', discountValue: 10, minimumOrderAmount: 0, maxDiscountAmount: null, description: 'Existing parent coupon', startDate: null, endDate: null, usageLimit: 10, perCustomerUsageLimit: 1, status: 'Active', usedCount: 3, updatedAt: '2026-10-10T00:00:00Z' }, seo: [] })
+}, coupon: { id: couponId, code: 'PARENT10', type: 'Percentage', pricingPolicy:'LEGACY', discountValue: 10, minimumOrderAmount: 0, maxDiscountAmount: null, description: 'Existing parent coupon', startDate: null, endDate: null, usageLimit: 10, perCustomerUsageLimit: 1, status: 'Active', usedCount: 3, updatedAt: '2026-10-10T00:00:00Z' }, seo: dashboard() })
 async function setup(t, admin = adminFixture()) {
   const { page } = await pageFixture(t, { admin })
   page.setDefaultTimeout(15000)
@@ -32,8 +37,10 @@ async function setup(t, admin = adminFixture()) {
       else data = { items: [admin.coupon], total: 1, page: 1, pageSize: 20 }
     } else if (resource === 'seo') {
       if (req.method() === 'PUT') {
-        data = { id: 'seo', pageKey: id, routePath: id === 'home' ? '/' : `/${id}`, ...req.postDataJSON(), active: true, robots: 'index,follow', updatedAt: '2026-10-10T00:00:01Z' }
-        admin.seo = [data]
+        if(admin.writeMode==='conflict')return route.fulfill({status:409,json:{error:{code:'SEO_CONFLICT',message:'Explicitly reload and review.'}}})
+        if(admin.writeMode==='uncertain')return route.abort('connectionreset')
+        data = seoMutation(admin.seo.pages.find(p=>p.pageKey===id),req.postDataJSON().patch)
+        admin.seo.pages=admin.seo.pages.map(p=>p.pageKey===id?data.page:p)
       } else data = admin.seo
     }
     return route.fulfill({ json: { data } })
@@ -98,20 +105,128 @@ test('coupon creation defaults inactive and blocks duplicate submissions while p
   assert.equal(mutations.length, 1); assert.equal(mutations[0].body.status, 'Inactive'); assert.equal('usedCount' in mutations[0].body, false)
 })
 
-test('SEO static-page editor saves approved fields and keeps editorial/deferred modules isolated', async t => {
+test('SEO guarded editor retains per-page drafts, saves intentional fields and preserves read-only controls', async t => {
   const admin = adminFixture(['seo.manage']), page = await setup(t, admin)
   await page.goto(`${origin}/admin/seo`)
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).click()
   await page.getByLabel('Storefront page', { exact: true }).selectOption('contact')
   await page.getByLabel('SEO title', { exact: true }).fill('Contact Royal Fusion')
-  await page.getByLabel('Canonical URL', { exact: true }).fill('https://royalfusion.example/contact')
-  await page.getByRole('button', { name: 'Save SEO Settings', exact: true }).click()
+  await page.getByLabel('Canonical URL', { exact: true }).fill(`${canonicalOrigin}/contact`)
+  await page.getByLabel('Storefront page', { exact: true }).selectOption('home')
+  await page.getByLabel('Meta description', { exact: true }).fill('Home unsaved description')
+  await page.getByLabel('Storefront page', { exact: true }).selectOption('contact')
+  assert.equal(await page.getByLabel('SEO title', { exact: true }).inputValue(),'Contact Royal Fusion')
+  await page.getByRole('tab',{name:'Social Sharing',exact:true}).click()
+  assert.equal(await page.getByLabel('Existing Open Graph image (read-only)',{exact:true}).getAttribute('readonly'),'')
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).click()
+  for(let i=0;i<3;i++)await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'))})
+  assert.equal(await page.getByLabel('SEO title', { exact: true }).inputValue(),'Contact Royal Fusion')
+  await page.getByRole('button', { name: 'Save Page SEO', exact: true }).click()
   await page.getByRole('status').filter({ hasText: 'SEO settings saved.' }).waitFor()
-  const mutation = admin.requests.find(req => req.method === 'PUT')
-  assert.equal(mutation.path, '/api/v1/admin/seo/contact'); assert.equal(mutation.headers['x-rf-csrf'], 'fixture-csrf')
-  assert.equal('robots' in mutation.body, false); assert.equal('active' in mutation.body, false)
+  const saved = admin.requests.find(req => req.method === 'PUT')
+  assert.equal(saved.path, '/api/v1/admin/seo/contact'); assert.equal(saved.headers['x-rf-csrf'], 'fixture-csrf')
+  assert.deepEqual(saved.body,{patch:{title:'Contact Royal Fusion',canonicalUrl:`${canonicalOrigin}/contact`},expectedRevision:{contractVersion:15,pageKey:'contact',routePath:'/contact',state:'absent',token:null}})
+  await page.getByText('Inactive saved metadata',{exact:true}).waitFor()
+  await page.getByLabel('Storefront page', { exact: true }).selectOption('home')
+  assert.equal(await page.getByLabel('Meta description', { exact: true }).inputValue(),'Home unsaved description')
+  page.once('dialog',dialog=>dialog.dismiss())
+  await page.getByRole('button',{name:'Reload SEO Settings',exact:true}).click()
+  assert.equal(await page.getByLabel('Meta description', { exact: true }).inputValue(),'Home unsaved description')
+  page.once('dialog',dialog=>dialog.dismiss())
+  await page.locator('a[href="/admin/dashboard"]').first().click()
+  assert.equal(new URL(page.url()).pathname,'/admin/seo')
+  assert.equal(await page.getByLabel('Meta description', { exact: true }).inputValue(),'Home unsaved description')
+  assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true)
   assert.doesNotMatch(await page.getByLabel('Storefront page').innerText(), /blog|journal|product/)
-  await page.getByRole('button', { name: 'Editable Pages', exact: true }).click()
-  await page.getByRole('status').filter({ hasText: 'Production integration for editable pages is pending.' }).waitFor()
+  assert.equal(admin.requests.filter(req=>req.method==='PUT').length,1)
+})
+
+test('SEO workspace tabs, empty metrics, previews and responsive layouts are honest and read-only', {timeout:180000},async t=>{
+  const admin=adminFixture(['seo.manage']),page=await setup(t,admin)
+  await page.goto(`${origin}/admin/seo`);await page.getByText('Guarded SEO adapter ready',{exact:true}).waitFor()
+  assert.deepEqual(await page.locator('.seo-stat strong').allTextContents(),['6','0','0','6'])
+  assert.deepEqual(await page.locator('.seo-completeness strong').allTextContents(),['0 / 6','0 / 6','0 / 6'])
+  assert.equal(await page.getByRole('button',{name:/Edit Page SEO for/}).count(),6)
+  await page.getByRole('button',{name:'Edit Page SEO for Contact',exact:true}).click()
+  assert.equal(await page.getByLabel('Storefront page',{exact:true}).inputValue(),'contact')
+  assert.equal(await page.getByLabel('SEO title',{exact:true}).inputValue(),'')
+  assert.equal(await page.getByRole('button',{name:'Save Page SEO',exact:true}).isDisabled(),true)
+  assert.equal(await page.locator('.seo-search-preview .seo-preview-url').textContent(),canonicalOrigin+'/contact')
+  await page.getByRole('button',{name:'Mobile',exact:true}).click()
+  assert(await page.locator('.seo-search-preview').evaluate(el=>el.getBoundingClientRect().width<=361))
+  await page.getByText('Current storefront fallback (read-only)',{exact:true}).click()
+  assert((await page.locator('.seo-fallback').textContent()).includes(canonicalOrigin+'/contact'))
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).focus();await page.keyboard.press('End')
+  assert.equal(await page.getByRole('tab',{name:'Technical SEO',exact:true}).getAttribute('aria-selected'),'true')
+  assert.equal(await page.getByRole('tabpanel',{name:'Technical SEO',exact:true}).locator('input,select,textarea,button').count(),0)
+  await page.getByText('Structured data',{exact:true}).waitFor();await page.getByText('Google Search Console',{exact:true}).waitFor()
+  await page.getByRole('tab',{name:'Technical SEO',exact:true}).press('Home')
+  assert.equal(await page.getByRole('tab',{name:'SEO Overview',exact:true}).getAttribute('aria-selected'),'true')
+  for(const width of [320,375,768,1280]){
+    await page.setViewportSize({width,height:950})
+    for(const tab of ['SEO Overview','Page SEO','Social Sharing','Technical SEO']){
+      await page.getByRole('tab',{name:tab,exact:true}).click()
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),`${tab} page overflow at ${width}`)
+      const bounds=await page.getByRole('tab',{name:tab,exact:true}).evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color,controls:el.getAttribute('aria-controls'),connected:!!document.getElementById(el.getAttribute('aria-controls'))}))
+      assert.equal(bounds.bg,'rgb(117, 22, 49)');assert.equal(bounds.color,'rgb(255, 255, 255)');assert(bounds.connected)
+      if(tab==='Social Sharing'){await page.getByText('No sharing image available',{exact:true}).waitFor();assert.equal(await page.getByLabel('Cloudinary public ID (read-only)',{exact:true}).getAttribute('readonly'),'')}
+      if(width===375||width===1280)await page.screenshot({path:join(seoScreenshots,`${width}-${tab.replaceAll(' ','-')}.png`),fullPage:true})
+    }
+  }
+  assert(admin.requests.every(r=>r.method==='GET'));console.log('Isolated SEO screenshots: '+seoScreenshots)
+})
+
+test('SEO Page and Social saves share only the acknowledged revision and retain other drafts',async t=>{
+  const admin=adminFixture(['seo.manage']),page=await setup(t,admin)
+  await page.goto(`${origin}/admin/seo`);await page.getByRole('tab',{name:'Page SEO',exact:true}).click()
+  await page.getByLabel('SEO title',{exact:true}).fill('Page fixture title')
+  await page.getByRole('tab',{name:'Social Sharing',exact:true}).click();await page.getByLabel('Open Graph title',{exact:true}).fill('Social fixture title')
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).click();await page.getByRole('button',{name:'Save Page SEO',exact:true}).click()
+  await page.getByRole('status').filter({hasText:'SEO settings saved.'}).waitFor()
+  assert.deepEqual(admin.requests.filter(r=>r.method==='PUT')[0].body.patch,{title:'Page fixture title'})
+  const revision=structuredClone(admin.seo.pages[0].revision)
+  await page.getByRole('tab',{name:'Social Sharing',exact:true}).click();assert.equal(await page.getByLabel('Open Graph title',{exact:true}).inputValue(),'Social fixture title')
+  await page.getByRole('button',{name:'Save Social Sharing',exact:true}).click();await page.getByText('No pending changes',{exact:true}).waitFor()
+  const writes=admin.requests.filter(r=>r.method==='PUT');assert.equal(writes.length,2);assert.deepEqual(writes[1].body.patch,{ogTitle:'Social fixture title'});assert.deepEqual(writes[1].body.expectedRevision,revision)
+  assert.equal(admin.seo.pages[0].readOnly.active,false)
+  await page.getByRole('tab',{name:'SEO Overview',exact:true}).click();assert.deepEqual(await page.locator('.seo-stat strong').allTextContents(),['6','1','0','5'])
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).click();await page.getByLabel('SEO title',{exact:true}).fill('New pending page title')
+  await page.getByRole('tab',{name:'Social Sharing',exact:true}).click();await page.getByLabel('Open Graph description',{exact:true}).fill('Retained social description')
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).click();await page.getByRole('button',{name:'Discard Page SEO',exact:true}).click()
+  assert.equal(await page.getByLabel('SEO title',{exact:true}).inputValue(),'Page fixture title')
+  await page.getByRole('tab',{name:'Social Sharing',exact:true}).click();assert.equal(await page.getByLabel('Open Graph description',{exact:true}).inputValue(),'Retained social description')
+})
+
+test('SEO shared conflicts and uncertain outcomes block replay without losing tab drafts',async t=>{
+  for(const failure of ['conflict','uncertain']){
+    const admin=adminFixture(['seo.manage']);admin.writeMode=failure;const page=await setup(t,admin)
+    await page.goto(`${origin}/admin/seo`);await page.getByRole('tab',{name:'Page SEO',exact:true}).click();await page.getByLabel('SEO title',{exact:true}).fill('Retained title')
+    await page.getByRole('tab',{name:'Social Sharing',exact:true}).click();await page.getByLabel('Open Graph title',{exact:true}).fill('Retained social')
+    await page.getByRole('button',{name:'Save Social Sharing',exact:true}).click();await page.getByRole('alert').filter({hasText:'Your edits and original revision are retained'}).waitFor()
+    assert.equal(await page.getByLabel('Open Graph title',{exact:true}).inputValue(),'Retained social');assert.equal(await page.getByRole('button',{name:'Save Social Sharing',exact:true}).isDisabled(),true)
+    await page.getByRole('tab',{name:'Page SEO',exact:true}).click();assert.equal(await page.getByLabel('SEO title',{exact:true}).inputValue(),'Retained title');assert.equal(await page.getByRole('button',{name:'Save Page SEO',exact:true}).isDisabled(),true)
+    assert.equal(admin.requests.filter(r=>r.method==='PUT').length,1);assert.equal(admin.seo.pages[0].revision.state,'absent')
+  }
+})
+
+test('SEO saved active/inactive coverage and existing imagery remain read-only without RPC availability',async t=>{
+  const admin=adminFixture(['seo.manage'])
+  admin.seo.pages[0]=seoMutation(admin.seo.pages[0],{title:'Active fixture',description:'Saved description',ogTitle:'Social fixture',ogDescription:'Saved social'}).page
+  Object.assign(admin.seo.pages[0].readOnly,{active:true,robots:'noindex,follow',ogImage:'https://catalog.invalid/seo-fixture.webp',ogImagePublicId:'fixture/owned-image'})
+  admin.seo.pages[1]=seoMutation(admin.seo.pages[1],{title:'Inactive fixture'}).page
+  admin.seo.writeAccess={enabled:false,code:'SEO_RELEASE_UNAVAILABLE'};admin.seo.pages.forEach(p=>p.revision=null)
+  const original=structuredClone(admin.seo),page=await setup(t,admin)
+  await page.route('**/seo-fixture.webp',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#751631"/></svg>'}))
+  await page.goto(`${origin}/admin/seo`);await page.getByText('Read-only — Release 015 unavailable',{exact:true}).waitFor()
+  assert.deepEqual(await page.locator('.seo-stat strong').allTextContents(),['6','2','1','4'])
+  await page.getByRole('tab',{name:'Page SEO',exact:true}).click();assert.equal(await page.getByLabel('SEO title',{exact:true}).getAttribute('readonly'),'')
+  await page.getByText('Active saved metadata',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Save Page SEO',exact:true}).isDisabled(),true)
+  await page.getByRole('tab',{name:'Social Sharing',exact:true}).click();await page.getByRole('img',{name:'Existing sharing image preview'}).waitFor()
+  assert.equal(await page.getByLabel('Cloudinary public ID (read-only)',{exact:true}).inputValue(),'fixture/owned-image')
+  assert.equal(await page.getByLabel('Cloudinary public ID (read-only)',{exact:true}).getAttribute('readonly'),'')
+  assert.equal(await page.locator('input[type=file],button[role=switch]').count(),0)
+  await page.getByRole('tab',{name:'Technical SEO',exact:true}).click();await page.getByText('Robots: noindex,follow',{exact:true}).waitFor()
+  assert.deepEqual(admin.seo,original);assert(admin.requests.every(r=>r.method==='GET'))
 })
 
 test('unrelated permission hides each Phase 3 navigation item and denies direct routes without requests', async t => {
@@ -143,17 +258,17 @@ test('public SEO read safely renders literal metadata, preserves intentional rob
     return route.fulfill({ json: [{ active: true, route_path: '/contact', title, description: 'Contact us', robots: 'noindex,follow', canonical_url: 'https://royalfusion.example/contact', og_image_secure_url: 'javascript:alert(1)' }, { active: false, route_path: '/about', title: 'Inactive' }], headers: { 'access-control-allow-origin': '*' } })
   })
   await page.goto(`${origin}/contact`)
-  await page.waitForFunction(expected => document.title === expected, title)
+  await page.waitForFunction(() => document.title === 'Contact')
   assert.equal(await page.evaluate(() => window.__seoInjected), undefined)
   assert.equal(await page.locator('head script').filter({ hasText: 'window.__seoInjected' }).count(), 0)
   assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,follow')
   assert.equal(await page.locator('meta[property="og:image"]').count(), 0)
-  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${origin}/contact`)
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${canonicalOrigin}/contact`)
   assert.ok(requests.length > 0); assert.ok(requests.every(url => url.searchParams.get('active') === 'eq.true'))
   assert.ok(requests.every(url => !/admin|updated_at|public_id/.test(url.searchParams.get('select'))))
   await page.goto(`${origin}/about?tracking=1`)
-  await page.waitForFunction(expected => document.querySelector('link[rel="canonical"]')?.href === expected, `${origin}/about`)
-  assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'index,follow')
+  await page.waitForFunction(expected => document.querySelector('link[rel="canonical"]')?.href === expected, `${canonicalOrigin}/about`)
+  assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,follow')
   assert.notEqual(await page.title(), 'Inactive')
 })
 

@@ -137,6 +137,28 @@ export function AdminBulkSales({scope, items}: {scope: Scope; items: readonly So
     if (d.rows.some(r => ownerId(r) === ownerId(row) && r.revision !== row.revision)) {d.error = 'This product changed. Remove its selected rows and load it again.'; changed(d); return}
     d.details.set(ownerId(row), d.choice.detail); d.rows.push({...row}); invalidate(); changed(d)
   }
+  const selectVisible = async () => {
+    if(locked||d.busy)return
+    d.busy=true;d.error='';changed(d)
+    const skipped:string[]=[]
+    try {
+      for(const item of items){
+        if(d.rows.length>=50)break
+        if(!item.id||scope==='packs'&&item.mode!=='fixed')continue
+        try {
+          const choice=await readChoice(item.id,scope)
+          if(!d.authorized)break
+          d.choice=choice
+          for(const row of choice.rows){
+            if(d.rows.length>=50)break
+            if(!d.rows.some(selected=>selected.key===row.key))add(row)
+          }
+        } catch(error){skipped.push(`${item.name??item.id}: ${message(error)}`)}
+      }
+      d.choice=undefined
+      if(skipped.length)d.error=`Skipped ineligible or unavailable rows: ${skipped.join('; ')}`
+    } finally {d.busy=false;changed(d)}
+  }
   const edit = (row: Row, patch: SaleEdit) => {if (locked) return; row.edit = {...row.edit, ...patch}; invalidate(); changed(d)}
   const validation = (row: Row) => {try {const plan = prepare(d, [row]); return !d.capability && plan.groups.some(g => g.requiresScheduling) ? 'Scheduling is unavailable. Keep the saved schedule and amount, or clear the sale.' : ''} catch (e) {return message(e)}}
   const invalid = d.rows.filter(r => validation(r))
@@ -182,7 +204,7 @@ export function AdminBulkSales({scope, items}: {scope: Scope; items: readonly So
     }); d.busy = false; changed(d)
   }
   return <section aria-label="Bulk fixed sale administration" className="min-w-0 space-y-4 rounded-lg border border-champagne/40 bg-ivory p-4">
-    <div className="flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => {d.open = !d.open; changed(d)}}>{d.open ? 'Hide bulk sale editor' : 'Bulk fixed sales'}</Button><span role="status">{d.rows.length}/50 selected rows · {scope === 'products' ? 'Products and standalone testers' : 'Fixed tester packs only'}</span></div>
+    <div className="flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => {d.open = !d.open; changed(d)}}>{d.open ? 'Hide bulk sale editor' : 'Bulk fixed sales'}</Button><span role="status">{scope==='products'?`${new Set(d.rows.map(ownerId)).size} selected products · ${d.rows.length}/50 canonical rows`:`${d.rows.length}/50 selected rows · Fixed tester packs only`}</span></div>
     {d.open && <>
       <h2 className="font-serif text-2xl">Bulk fixed sales</h2>
       <p className="font-bold">Items save independently. An interruption may leave some changes applied.</p>
@@ -190,15 +212,16 @@ export function AdminBulkSales({scope, items}: {scope: Scope; items: readonly So
       <p role="status">{d.capability ? 'Server scheduling capability enabled.' : 'Scheduling unavailable. Immediate unscheduled sales and clearing remain available. Backend validation is authoritative.'}</p>
       {d.error && <p role="alert" className="text-burgundy">{d.error}</p>}
       <fieldset disabled={locked || d.busy} className="space-y-3"><legend className="font-bold">Choose from the current listing</legend>
+        {scope==='products'&&<div className="flex flex-wrap items-center gap-3"><Button size="sm" variant="outline" disabled={!items.length||d.rows.length>=50} onClick={()=>void selectVisible()}>Select All Eligible Visible Rows</Button><Button size="sm" variant="ghost" disabled={!d.rows.length} onClick={()=>{d.rows=[];d.details.clear();d.choice=undefined;invalidate();changed(d)}}>Clear Selection</Button><span className="text-xs">Up to 50 canonical rows. Each product is read and validated before selection.</span></div>}
         <div className="flex flex-wrap gap-2">{items.map(item => <Button key={item.id} size="sm" variant="outline" disabled={!item.id || scope === 'packs' && item.mode !== 'fixed'} onClick={() => item.id && void loadChoice(item.id)}>Choose {item.name ?? item.id}{scope === 'packs' && item.mode !== 'fixed' ? ' (configurable: ineligible)' : ''}</Button>)}</div>
-        {d.choice && <fieldset className="space-y-2"><legend>Explicitly add each canonical row</legend>{d.choice.rows.map(row => <div className="break-words rounded border border-champagne/30 p-3" key={row.key}><p>{row.name} · {row.reference}</p><Button size="sm" variant="outline" onClick={() => add(row)}>Add {row.name} {row.identity.kind === 'variant' ? row.reference.split(' · ')[0] : 'fixed pack'}</Button></div>)}</fieldset>}
+        {d.choice && (scope==='products'?<fieldset className="space-y-2"><legend>Select eligible canonical rows</legend>{d.choice.rows.map(row => <label className="flex items-start gap-3 break-words rounded border border-champagne/30 p-3" key={row.key}><input className="mt-1" type="checkbox" checked={d.rows.some(selected=>selected.key===row.key)} disabled={!d.rows.some(selected=>selected.key===row.key)&&d.rows.length>=50} onChange={event=>{if(event.target.checked)add(row);else{d.rows=d.rows.filter(selected=>selected.key!==row.key);if(!d.rows.some(selected=>ownerId(selected)===ownerId(row)))d.details.delete(ownerId(row));invalidate();changed(d)}}}/><span><strong className="block">{row.name}</strong><span className="text-xs">{row.reference}</span></span></label>)}</fieldset>:<fieldset className="space-y-2"><legend>Explicitly add each canonical row</legend>{d.choice.rows.map(row=><div className="break-words rounded border border-champagne/30 p-3" key={row.key}><p>{row.name} · {row.reference}</p><Button size="sm" variant="outline" onClick={()=>add(row)}>Add {row.name} fixed pack</Button></div>)}</fieldset>)}
       </fieldset>
       <p>Fixed PKR amounts only, up to two decimal places. Asia/Karachi UTC+05:00. Use explicit UTC offsets; start inclusive, end exclusive. Untouched timestamp microseconds are preserved. Blank edited bounds explicitly clear that bound.</p>
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">{d.rows.map(row => {
         const error = validation(row), outcome = d.state?.rows.find(r => r.key === row.key), intended = d.plan?.groups.flatMap(g => g.rows).find(r => r.key === row.key)?.intended
         const scheduled = row.before.saleStartsAt !== null || row.before.saleEndsAt !== null
         return <article key={row.key} aria-label={`Sale row ${row.name} ${row.reference.split(' · ')[0]}`} className="min-w-0 space-y-3 break-words rounded border border-champagne/40 p-3">
-          <h3 className="font-bold">{row.name} · {row.identity.commerceKind}</h3><p className="text-xs [overflow-wrap:anywhere]">{row.reference}</p>
+          <h3 className="font-bold">{row.name} · {scope==='products'?row.identity.commerceKind==='tester'?'Individual tester':'Product':row.identity.commerceKind}</h3><p className="text-xs [overflow-wrap:anywhere]">{row.reference}</p>
           <p>Regular {money(row.before.regularPrice)} · Configured {row.before.salePrice === null ? 'None' : money(row.before.salePrice)}</p>
           <p>Effective at database snapshot: {row.expired || row.expires <= performance.now() ? 'Refresh required' : money(row.before.effectivePrice)} · Database instant {row.before.pricingAt}</p>
           <p>Catalog revision {row.revision}{row.definitionRevision ? ` · Definition revision ${row.definitionRevision}` : ''}</p>

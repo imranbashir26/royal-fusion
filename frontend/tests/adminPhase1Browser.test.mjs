@@ -211,6 +211,79 @@ test('Products retain their modern API and approved product-media callback with 
   assert.ok(admin.requests.some(request => request.path === `/api/v1/admin/products/${productId}`))
 })
 
+test('product occasion and note chips preserve legacy values and submit the existing arrays', { timeout: 90000 }, async t => {
+  const admin = adminFixture()
+  const legacy = 'Long saved occasion beyond thirty characters'
+  admin.products[0].occasion = [legacy]
+  admin.products[0].notes = { top: [legacy], middle: ['Jasmine'], base: ['Amber'] }
+  const page = await setup(t, admin, '/admin/products')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor()
+  const occasion = page.getByRole('group', { name: 'Occasion' })
+  assert.equal(await occasion.getByRole('button', { name: `Remove ${legacy} from Occasion` }).count(), 1)
+  assert.match(await occasion.innerText(), /saved value exceeds 30 characters/)
+  await occasion.getByRole('button', { name: '+ Date Night' }).click()
+  assert.equal(await occasion.getByRole('button', { name: '✓ Date Night' }).getAttribute('aria-pressed'), 'true')
+  const custom = occasion.getByRole('textbox', { name: 'Custom occasion' })
+  await occasion.getByRole('button', { name: 'Add Custom' }).click()
+  assert.match(await occasion.getByRole('alert').innerText(), /enter one/i)
+  await custom.fill('date night')
+  await occasion.getByRole('button', { name: 'Add Custom' }).click()
+  assert.match(await occasion.getByRole('alert').innerText(), /already selected/i)
+  await custom.fill('Rose, Jasmine')
+  await occasion.getByRole('button', { name: 'Add Custom' }).click()
+  assert.match(await occasion.getByRole('alert').innerText(), /one value at a time/i)
+  await custom.fill('🌹'.repeat(31))
+  assert.match(await occasion.innerText(), /31\/30 characters/)
+  await occasion.getByRole('button', { name: 'Add Custom' }).click()
+  assert.match(await occasion.getByRole('alert').innerText(), /30 characters or fewer/i)
+  await custom.fill(`  ${'🌹'.repeat(30)}  `)
+  await custom.press('Enter')
+  assert.equal(await occasion.getByRole('button', { name: `Remove ${'🌹'.repeat(30)} from Occasion` }).count(), 1)
+  assert.equal(await custom.inputValue(), '')
+  for (const [name, note] of [['Top notes', 'Bergamot'], ['Middle notes', 'Iris'], ['Base notes', 'Vetiver']]) {
+    const group = page.getByRole('group', { name })
+    await group.getByRole('button', { name: `+ ${note}` }).click()
+    const input = group.getByRole('textbox', { name: `Custom ${name.toLowerCase()}` })
+    await input.fill(`  Custom ${note}  `)
+    await input.press('Enter')
+    assert.equal(await group.getByRole('button', { name: `Remove Custom ${note} from ${name}` }).count(), 1)
+  }
+  await occasion.getByRole('button', { name: 'Remove Date Night from Occasion' }).click()
+  assert.equal(await occasion.getByRole('button', { name: '+ Date Night' }).getAttribute('aria-pressed'), 'false')
+  for (const [width, height] of [[1440, 900], [1280, 720], [768, 900], [375, 812]]) {
+    await page.setViewportSize({ width, height })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `No document overflow at ${width}px`)
+    assert.equal(await occasion.evaluate(element => element.getBoundingClientRect().right <= window.innerWidth + 1), true, `Occasion field fits at ${width}px`)
+  }
+  await page.getByLabel('Product name *').fill('Baraan Updated')
+  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByRole('heading', { name: 'Edit Product', exact: true }).waitFor({ state: 'hidden' })
+  const saved = admin.requests.find(request => request.method === 'PUT' && request.path.endsWith(productId))
+  assert.deepEqual(saved.body.occasion, [legacy, '🌹'.repeat(30)])
+  assert.deepEqual(saved.body.notes, {
+    top: [legacy, 'Bergamot', 'Custom Bergamot'],
+    middle: ['Jasmine', 'Iris', 'Custom Iris'],
+    base: ['Amber', 'Vetiver', 'Custom Vetiver'],
+  })
+  await page.getByRole('button', { name: 'Add Product', exact: true }).click()
+  await page.getByRole('heading', { name: 'Add Product', exact: true }).waitFor()
+  await page.getByLabel('Product name *').fill('New Fragrance')
+  await page.getByLabel('Slug *').fill('new-fragrance')
+  await page.getByLabel('SKU *').fill('RF-NEW-1')
+  await page.getByLabel('Regular price *').fill('3500')
+  await page.getByLabel('Stock quantity *').fill('2')
+  await page.getByLabel('Fragrance family *').fill('Floral')
+  await page.getByLabel('Primary image URL').fill('/fixture.webp')
+  await page.getByRole('group', { name: 'Occasion' }).getByRole('textbox', { name: 'Custom occasion' }).fill('Spring Wedding')
+  await page.getByRole('group', { name: 'Occasion' }).getByRole('button', { name: 'Add Custom' }).click()
+  await page.getByRole('button', { name: 'Save Record', exact: true }).click()
+  await page.getByRole('heading', { name: 'Add Product', exact: true }).waitFor({ state: 'hidden' })
+  const created = admin.requests.find(request => request.method === 'POST' && request.path === '/api/v1/admin/products')
+  assert.deepEqual(created.body.occasion, ['Spring Wedding'])
+  assert.deepEqual(created.body.notes, { top: [], middle: [], base: [] })
+})
+
 test('Categories retain their modern create contract and CSRF while unsupported file uploads stay hidden', async t => {
   const admin = adminFixture(), page = await setup(t, admin, '/admin/categories')
   await page.getByRole('button', { name: 'Add Category', exact: true }).click()

@@ -1,4 +1,7 @@
 import { toProductColumns, toProductDto } from '../mappers/productAdminMapper.js'
+import {productMetadataIssues} from '../schemas/productAdmin.js'
+import {fiveImageCollectionError,imageFieldsChanged} from '../utils/fiveImageCollection.js'
+import { productImageLimitError } from '../utils/productMediaLimits.js'
 import { toCatalogVariants } from '../schemas/catalogVariants.js'
 import {scheduledWriteRequested,toSaleTimestamp} from '../schemas/saleSchedule.js'
 import {batchSalePrices} from './catalogPricingService.js'
@@ -24,10 +27,18 @@ export class ProductAdminService {
     return this.client
   }
 
-  async list({ page, pageSize, search, status }) {
+  async list({ page, pageSize, search, status, categoryId, productType, stock, sortBy='updated', sortDirection='desc', includeSummary }) {
     const client = this.requireClient()
     let query = client.from('products').select('*', { count: 'exact' }).in('commerce_kind', ['standard','tester'])
     if (status) query = query.eq('status', status)
+    if (categoryId) query = query.eq('category_id', categoryId)
+    if (productType === 'tester') query = query.eq('commerce_kind', 'tester')
+    if (['perfume','attar','fragrance'].includes(productType)) query = query.eq('commerce_kind', 'standard')
+    if (productType === 'attar') query = query.eq('is_attar', true)
+    if (productType === 'perfume') query = query.not('is_attar', 'is', true)
+    if (stock === 'in_stock') query = query.gt('stock_quantity', 0)
+    if (stock === 'low_stock') query = query.gt('stock_quantity', 0).lte('stock_quantity', 5)
+    if (stock === 'out_of_stock') query = query.eq('stock_quantity', 0)
     if (search) {
       if (!/^[\p{L}\p{N} _-]+$/u.test(search)) {
         throw new ProductApiError(400, 'INVALID_REQUEST', 'Search contains unsupported characters.')
@@ -35,12 +46,29 @@ export class ProductAdminService {
       query = query.or(`name.ilike.%${search}%,slug.ilike.%${search}%,sku.ilike.%${search}%`)
     }
     const { data, count, error } = await query
-      .order('updated_at', { ascending: false })
+      .order(({name:'name',price:'price',stock:'stock_quantity',created:'created_at',updated:'updated_at'})[sortBy] ?? 'updated_at', { ascending: sortDirection === 'asc' })
       .order('id', { ascending: true })
       .range((page - 1) * pageSize, page * pageSize - 1)
     if (error) throw databaseError(error)
     const total = count ?? 0
-    return { items: (data ?? []).map(toProductDto), page, pageSize, total, totalPages: Math.ceil(total / pageSize) }
+    let summary
+    if (includeSummary === 'true') {
+      const countProducts = async (refine = query => query) => {
+        const result = await refine(client.from('products').select('id', { count:'exact', head:true }))
+        if (result.error) throw databaseError(result.error)
+        if (result.count == null) throw new ProductApiError(503,'PRODUCT_SERVICE_UNAVAILABLE','Catalogue counts are unavailable.')
+        return result.count
+      }
+      const [total,perfumes,attars,testers,discoveryPacks] = await Promise.all([
+        countProducts(),
+        countProducts(q => q.eq('commerce_kind','standard').not('is_attar','is',true)),
+        countProducts(q => q.eq('commerce_kind','standard').eq('is_attar',true)),
+        countProducts(q => q.eq('commerce_kind','tester')),
+        countProducts(q => q.eq('commerce_kind','tester_pack')),
+      ])
+      summary = {total,perfumes,attars,testers,discoveryPacks}
+    }
+    return { items: (data ?? []).map(toProductDto), page, pageSize, total, totalPages: Math.ceil(total / pageSize), ...(summary ? {summary} : {}) }
   }
 
   async get(id) {
@@ -87,6 +115,10 @@ export class ProductAdminService {
 
   async create(input, actor) {
     await this.saleScheduling.assertAllowed(input)
+    const metadataIssue = productMetadataIssues(input)[0]
+    if (metadataIssue) throw new ProductApiError(400, 'INVALID_PRODUCT_METADATA', metadataIssue.message)
+    const imageLimitError = productImageLimitError(input.commerceKind, input)
+    if (imageLimitError) throw new ProductApiError(400, 'PRODUCT_MEDIA_LIMIT', imageLimitError)
     const client = this.requireClient()
     if (input.commerceKind === 'tester') return this.saveTester(null, input, actor)
     let operation = 'product.map'
@@ -126,8 +158,14 @@ export class ProductAdminService {
     const client = this.requireClient()
     const existing = await this.get(id)
     assertReadRevision(input.expectedRevision, existing.catalogRevision)
+    const metadataIssue = productMetadataIssues(input, existing)[0]
+    if (metadataIssue) throw new ProductApiError(400, 'INVALID_PRODUCT_METADATA', metadataIssue.message)
     if (!scheduledWriteRequested(input)) await this.saleScheduling.assertAllowed(input,existing)
     if (input.commerceKind && input.commerceKind !== existing.commerceKind) throw new ProductApiError(400, 'INVALID_REQUEST', 'Product kind is immutable.')
+    if (imageFieldsChanged(input, existing) || ['cardImage', 'cardHoverImage'].some((key) => Object.hasOwn(input, key) && input[key] !== existing[key])) {
+      const imageLimitError = productImageLimitError(existing.commerceKind, { ...existing, ...input })
+      if (imageLimitError) throw new ProductApiError(400, 'PRODUCT_MEDIA_LIMIT', imageLimitError)
+    }
     if (existing.commerceKind === 'tester') return this.saveTester(id, input, actor, existing)
     const columns = toProductColumns(input)
     if (Object.hasOwn(input, 'categoryId')) {
@@ -177,6 +215,19 @@ export class ProductAdminService {
       existing ??= await this.get(id)
       assertReadRevision(input.expectedRevision,existing.catalogRevision)
       if (!scheduledWriteRequested(input)) await this.saleScheduling.assertAllowed(input,existing)
+    }
+    const mediaChanged = imageFieldsChanged(input, existing) ||
+      ['cardImage', 'cardHoverImage'].some(key => Object.hasOwn(input, key) && input[key] !== existing?.[key])
+    if (mediaChanged) {
+      const main = input.image ?? existing?.image
+      const gallery = input.gallery ?? existing?.gallery ?? []
+      const imageError=fiveImageCollectionError(main,gallery)
+      if (imageError) throw new ProductApiError(400,'INVALID_TESTER_IMAGES',imageError)
+      const allowed = new Set([main, ...gallery])
+      for (const key of ['cardImage', 'cardHoverImage']) {
+        const url = input[key] ?? existing?.[key]
+        if (url && !allowed.has(url)) throw new ProductApiError(400,'INVALID_TESTER_IMAGES','Tester card images must use the main image or one of the four gallery images.')
+      }
     }
     if (input.variants?.some(variant => Object.hasOwn(variant, 'standardManualAvailable'))) {
       throw new ProductApiError(400, 'INVALID_REQUEST', 'Standard availability does not apply to testers.')

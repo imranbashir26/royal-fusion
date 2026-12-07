@@ -12,7 +12,9 @@ import { getPublicReviews } from './publicReviewsService'
 import { withApprovedReviewRatings } from './reviewAggregation'
 import { sanityContentService } from './sanityContentService'
 import { supabaseStorefrontService } from './supabaseStorefrontService'
-import { isSupabaseConfigured } from './supabaseClient'
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient'
+import { loadShippingDisplay, unavailableShipping } from './shippingDisplay'
+import { homepageDefaults } from '../../../shared/storeSettings.js'
 import type { CatalogLoad, StorefrontLoad } from './catalogRefresh'
 
 export const fallbackStorefrontData: StorefrontData = {
@@ -40,28 +42,14 @@ export const fallbackStorefrontData: StorefrontData = {
     footerDescription:
       'Premium fragrance impressions, attars, and gift-ready perfume experiences made for elegance, confidence, and lasting presence.',
     copyrightText: 'Royal Fusion. All rights reserved.',
-    announcementEnabled: true,
-    announcementText: 'Free nationwide shipping on orders above PKR 7,000',
-    announcementCtaLabel: 'Shop Now',
-    announcementCtaUrl: '/shop',
+    announcementEnabled: false,
+    announcementText: '',
+    announcementCtaLabel: '',
+    announcementCtaUrl: '',
     googleMapsUrl: '',
   },
-  homepage: {
-    heroEyebrow: 'THE ROYAL COLLECTION',
-    heroHeading: 'Leave a Lasting\nImpression.',
-    heroSubtitle:
-      'Distinctive fragrances crafted for confidence, character, and moments worth remembering.',
-    heroImage: '',
-    heroImageAlt: 'Royal Fusion luxury perfume bottle campaign presentation',
-    primaryCtaText: 'Shop Collection',
-    primaryCtaLink: '/collections',
-    secondaryCtaText: 'Explore Best Sellers',
-    secondaryCtaLink: '/shop?best=true',
-  },
-  shipping: {
-    defaultShippingFee: 250,
-    freeShippingAbove: 7000,
-  },
+  homepage: { ...homepageDefaults },
+  shipping: unavailableShipping,
   payments: [
     { id: 'pay-cod', name: 'Cash on Delivery', active: true },
     { id: 'pay-bank', name: 'Bank Transfer', active: true },
@@ -73,6 +61,7 @@ export const fallbackStorefrontData: StorefrontData = {
 export const storefrontService = {
   async getStorefrontData({ legacyBlogs = true }: { legacyBlogs?: boolean } = {}): Promise<StorefrontLoad> {
     const productionConfigured = isSupabaseConfigured()
+    const shippingPromise = loadShippingDisplay(getSupabaseClient())
     let catalogLoad: CatalogLoad = { status: 'failed', error: 'Canonical catalog is not configured.' }
     const canonicalPromise = supabaseStorefrontService.getStorefrontData().then((data) => {
       if (data) catalogLoad = { status: 'success' }
@@ -95,18 +84,18 @@ export const storefrontService = {
     const finderPreferencesPromise = getPublicFinderPreferences().catch(() => [])
     const reviewsPromise = getPublicReviews().catch(() => [])
     const publicSeo = await supabaseStorefrontService.getSeo().catch(() => [])
+    const shipping = await shippingPromise
 
     try {
-      const [supabaseData, sanityHomepage, sanityBlogs, sanityBanners, finderPreferences, publicReviews] = await Promise.all([
+      const [supabaseData, sanityHomepage, sanityBlogs, finderPreferences, publicReviews] = await Promise.all([
         canonicalPromise,
         sanityContentService.getHomepage().catch(() => null),
         sanityBlogsPromise,
-        sanityContentService.getBanners().catch(() => null),
         finderPreferencesPromise,
         reviewsPromise,
       ])
 
-      if (supabaseData || sanityHomepage || sanityBlogs || sanityBanners) {
+      if (supabaseData || sanityHomepage || sanityBlogs) {
         const merged = mergeStorefrontData(fallbackStorefrontData, {
           ...(supabaseData ?? {}),
           finderPreferences,
@@ -114,9 +103,9 @@ export const storefrontService = {
           seo: publicSeo,
           testimonials: [],
           ...(productionSettings ?? {}),
+          shipping,
           homepage: { ...(sanityHomepage ?? {}), ...(productionSettings?.homepage ?? {}) },
           blogs: sanityBlogs ?? [],
-          ...(sanityBanners ? { banners: sanityBanners } : {}),
         })
         return { ...merged, catalogLoad, products: withApprovedReviewRatings(merged.products, publicReviews) }
       }
@@ -130,8 +119,9 @@ export const storefrontService = {
     try {
       const prototype = await apiClient.request<StorefrontData>('/public/storefront')
       const fallbackSettings = mapPublicSettingsRows([
-        { key: 'settings', value: prototype.settings },
-        { key: 'shipping', value: prototype.shipping },
+        // Prototype seed announcements are not authoritative saved campaigns.
+        { key: 'settings', value: { ...prototype.settings, announcementEnabled: false,
+          announcementText: '', announcementCtaLabel: '', announcementCtaUrl: '' } },
         { key: 'payments', value: prototype.payments },
       ])
       const merged = mergeStorefrontData(fallbackStorefrontData, {
@@ -144,6 +134,7 @@ export const storefrontService = {
         seo: publicSeo,
         testimonials: [],
         ...(productionSettings ?? fallbackSettings),
+        shipping,
         homepage: { ...prototype.homepage, ...(productionSettings?.homepage ?? {}) },
         blogs: sanityBlogs ?? [],
       })
@@ -152,6 +143,7 @@ export const storefrontService = {
       console.warn('Prototype storefront unavailable; using bundled storefront data.')
       const merged = mergeStorefrontData(fallbackStorefrontData, {
         ...(productionSettings ?? {}),
+        shipping,
         homepage: { ...fallbackStorefrontData.homepage, ...(productionSettings?.homepage ?? {}) },
         finderPreferences,
         reviews: publicReviews,

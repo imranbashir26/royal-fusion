@@ -44,6 +44,17 @@ export const SANITY_BLOG_DETAIL_QUERY = defineQuery(/* groq */ `
   }
 `)
 
+// Body-free complete snapshot for site-wide discovery. Preserve the same native
+// publication/reference/slug rules and count the entire population before slicing.
+export const SANITY_BLOG_SUMMARY_SNAPSHOT_QUERY = defineQuery(/* groq */ `{
+  "total": count(*[${articles}]),
+  "documents": select(count(*[${articles}]) <= ${BLOG_SITEMAP_MAX_ARTICLES} =>
+    *[${articles}] | order(dateTime(publishedAt) desc, _id asc) [0...${BLOG_SITEMAP_MAX_ARTICLES + 1}] {
+      ${summary},
+      "_slugMatchCount": count(*[${articles} && slug.current == ^.slug.current])
+    }, [])
+}`)
+
 // One query evaluates count and documents over the same published population.
 // Do not filter noIndex/invalid records here: exclusions cannot hide count drift.
 // Oversized collections do not fetch full bodies. Excessive body work yields an

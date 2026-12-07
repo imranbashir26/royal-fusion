@@ -234,7 +234,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                             <MenuLink to="/shop">Shop All</MenuLink>
                           </li>
                           <li>
-                            <MenuLink to="/shop?sort=New+Arrivals">New Arrivals</MenuLink>
+                            <MenuLink to="/shop?new=true&sort=New+Arrivals">New Arrivals</MenuLink>
                           </li>
                           <li>
                             <MenuLink to="/shop?best=true">Best Sellers</MenuLink>
@@ -266,10 +266,13 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                             <MenuLink to="/discovery-packs">Discovery Packs</MenuLink>
                           </li>
                           <li>
-                            <MenuLink to="/attars">Attars</MenuLink>
+                            <MenuLink to="/shop?category=attars">Attars</MenuLink>
                           </li>
                           <li>
-                            <MenuLink to="/shop?category=Gift+Sets">Gift Sets</MenuLink>
+                            <MenuLink to="/shop?category=testers">Testers</MenuLink>
+                          </li>
+                          <li>
+                            <MenuLink to="/shop?category=gift-sets">Gift Sets</MenuLink>
                           </li>
                           <li>
                             <MenuLink to="/shop">Shop by Scent</MenuLink>
@@ -555,7 +558,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                       >
                         <p className="eyebrow-label text-[10px] pt-1">Collections & Edits</p>
                         <MobileLink to="/shop">Shop All</MobileLink>
-                        <MobileLink to="/shop?sort=New+Arrivals">New Arrivals</MobileLink>
+                        <MobileLink to="/shop?new=true&sort=New+Arrivals">New Arrivals</MobileLink>
                         <MobileLink to="/shop?best=true">Best Sellers</MobileLink>
                         <p className="eyebrow-label text-[10px] pt-2">By Recipient</p>
                         <MobileLink to="/shop?gender=Men">Men</MobileLink>
@@ -563,8 +566,9 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                         <MobileLink to="/shop?gender=Unisex">Unisex</MobileLink>
                         <p className="eyebrow-label text-[10px] pt-2">Fragrance Formats</p>
                         <MobileLink to="/discovery-packs">Discovery Packs</MobileLink>
-                        <MobileLink to="/attars">Attars</MobileLink>
-                        <MobileLink to="/shop?category=Gift+Sets">Gift Sets</MobileLink>
+                        <MobileLink to="/shop?category=attars">Attars</MobileLink>
+                        <MobileLink to="/shop?category=testers">Testers</MobileLink>
+                        <MobileLink to="/shop?category=gift-sets">Gift Sets</MobileLink>
                         <MobileLink to="/shop">Shop by Scent</MobileLink>
                       </motion.div>
                     )}

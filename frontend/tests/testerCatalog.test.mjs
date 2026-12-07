@@ -39,14 +39,30 @@ test('tester Admin contract preserves structured 5 ml, independent price/stock a
 })
 test('Admin pack foundation has revision-aware API and no normal add-to-cart, quote or order action',()=>{
  const api=readFileSync(new URL('../src/services/testerPacksApi.ts',import.meta.url),'utf8'),ui=readFileSync(new URL('../src/admin/AdminTesterPacksPage.tsx',import.meta.url),'utf8')
- assert.match(api,/expectedDefinitionRevision/);assert.match(api,/\/v2\/admin\/tester-packs/);assert.match(ui,/members.length>=100/)
- assert.doesNotMatch(api+ui,/create_order_transaction|cartStore|addItem\(|\/public\/orders|\/checkout\/quote/)
+ const editor=readFileSync(new URL('../src/admin/AdminTesterPackEditor.tsx',import.meta.url),'utf8')
+ assert.match(api,/expectedDefinitionRevision/);assert.match(api,/\/v2\/admin\/tester-packs/)
+ assert.match(ui,/<AdminTesterPackEditor/);assert.match(editor,/draft\.members\.length\s*>=\s*100/)
+ assert.doesNotMatch(api+ui+editor,/create_order_transaction|cartStore|addItem\(|\/public\/orders|\/checkout\/quote/)
 })
 test('pack editor preserves untouched membership order and revisions; configurable maximum remains nullable',()=>{
- const draft={id:'pack',name:'Pack',slug:'pack',sku:'pack',image:'/pack.webp',gallery:'',description:'',shortDescription:'',scentFamily:'Woody',categoryId:'',status:'Draft',mode:'fixed',regular:'500',sale:'',maximum:'',manualAvailable:true,members:[{testerVariantId:'variant',quantityPerPack:2,displayOrder:10}],catalogRevision:'3',definitionRevision:'2'}
- const p=toPackPayload(draft);assert.equal(p.definition.components[0].displayOrder,10);assert.equal(p.expectedRevision,'3');assert.equal(p.expectedDefinitionRevision,'2');assert.equal(p.product.price,undefined)
+ const draft={id:'pack',name:'Pack',slug:'pack',sku:'pack',image:'/pack.webp',gallery:'',description:'',shortDescription:'',scentFamily:'Woody',categoryId:'',status:'Draft',mode:'fixed',regular:'500',sale:'',minimum:'2',maximum:'',manualAvailable:true,members:[{testerVariantId:'variant',quantityPerPack:2,displayOrder:10}],catalogRevision:'3',definitionRevision:'2'}
+ const p=toPackPayload(draft);assert.equal(p.definition.components[0].displayOrder,10);assert.equal(p.expectedRevision,'3');assert.equal(p.expectedDefinitionRevision,'2');assert.equal(p.product.price,undefined);assert.equal(p.definition.minimumUnits,undefined)
  const configurable=toPackPayload({...draft,mode:'configurable',members:[{testerVariantId:'variant',active:false,displayOrder:20}]})
  assert.equal(configurable.definition.minimumUnits,2);assert.equal(configurable.definition.maximumUnits,null);assert.equal(configurable.definition.fixedRegularPrice,undefined);assert.equal(configurable.definition.allowedVariants[0].active,false)
  assert.throws(()=>toPackPayload({...draft,members:Array(101).fill(draft.members[0])}),/at most 100/)
  assert.throws(()=>toPackPayload({...draft,description:'x'.repeat(33000)}),/32 KiB/)
+})
+
+test('configurable pack payload sends the selected minimum and rejects invalid admin values',()=>{
+ const draft={id:'pack',name:'Pack',slug:'pack',sku:'pack',image:'/pack.webp',gallery:'',description:'',shortDescription:'',scentFamily:'Woody',categoryId:'',status:'Draft',mode:'configurable',regular:'',sale:'',minimum:'2',maximum:'',manualAvailable:true,members:[],catalogRevision:'3',definitionRevision:'2'}
+ for(const minimum of ['2','3','5']) {
+  const payload=toPackPayload({...draft,minimum})
+  assert.equal(payload.definition.minimumUnits,Number(minimum))
+  assert.equal(payload.definition.maximumUnits,null)
+  assert.equal(payload.expectedDefinitionRevision,'2')
+ }
+ assert.equal(toPackPayload({...draft,minimum:undefined}).definition.minimumUnits,2,'legacy drafts retain the default')
+ for(const minimum of ['',' ','1','0','-3','2.5','abc','Infinity','2147483648'])
+  assert.throws(()=>toPackPayload({...draft,minimum}),/whole number of 2 or more/,minimum)
+ assert.throws(()=>toPackPayload({...draft,minimum:'5',maximum:'4'}),/Maximum tester units/)
 })

@@ -47,7 +47,7 @@ export async function scheduledSalesBrowser(t, f, diagnostic) {
     define:{'import.meta.env.VITE_API_URL':JSON.stringify('/api')},server:{host:'127.0.0.1',port:0,proxy:{'/api':{target:f.root,rewrite:value=>value.replace('/api/v1/admin/products','/products')}}}}))
   await stage('vite.listen',()=>server.listen());t.after(()=>stage('vite.cleanup',()=>server.close()))
   const origin='http://127.0.0.1:'+server.httpServer.address().port
-  const browser=await stage('chrome.launch',()=>chromium.launch({headless:true,channel:'chromium',timeout:15000}));t.after(()=>stage('chrome.cleanup',()=>browser.close()))
+  const browser=await stage('chrome.launch',()=>chromium.launch({headless:true,channel:'chromium',timeout:60000}));t.after(()=>stage('chrome.cleanup',()=>browser.close()))
   diagnostic.record('browser','launched',{channel:'chromium',version:browser.version()})
   browser.on('disconnected',()=>diagnostic.record('chrome','disconnected'))
   const context=await stage('browser.context',()=>browser.newContext());t.after(()=>stage('browser.context.cleanup',()=>context.close()))

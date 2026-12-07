@@ -7,7 +7,7 @@ import path from 'node:path'
 import os from 'node:os'
 import {runOwnedNativeCommand,OwnedCommandError} from '../scripts/owned-native-command.mjs'
 test('required selection is exhaustive and unique; retirement and checked API are mandatory',()=>{
- assert.equal(verifySelection().length,52)
+ assert.equal(verifySelection().length,56)
  for(const file of ['checkout-retirement-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])assert.ok(nativeGroups.acceptance.includes(file))
 })
 test('a skipped, cancelled, empty or failed summary cannot report PASS',()=>{

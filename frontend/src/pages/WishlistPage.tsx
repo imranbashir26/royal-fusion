@@ -1,95 +1,68 @@
-import { Heart, ShoppingBag, Trash2 } from 'lucide-react'
+import { ShoppingBag, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/common/Button'
 import { EmptyState } from '../components/common/EmptyState'
 import { PageHeader } from '../components/common/PageHeader'
-import { RatingStars } from '../components/common/RatingStars'
-import { ProductBottle } from '../components/products/ProductBottle'
+import { ProductCard } from '../components/products/ProductCard'
+import { TesterPackCard } from '../components/testerPacks/TesterPackCard'
 import { useCartStore } from '../store/cartStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { useStorefront } from '../storefront/StorefrontProvider'
 import { defaultVariant } from '../services/productVariants'
-import {ProductPrice} from '../components/products/ProductPrice'
+import { publicTesterPacksApi, type PublicTesterPack } from '../services/publicTesterPacksApi'
 import { buttonClasses } from '../utils/buttonClasses'
 
 export function WishlistPage() {
-  const { products } = useStorefront()
-  const productIds = useWishlistStore((state) => state.productIds)
-  const remove = useWishlistStore((state) => state.remove)
-  const addItem = useCartStore((state) => state.addItem)
-  const cartItems = useCartStore((state) => state.items)
-  const wishlistProducts = products.filter((product) => productIds.includes(product.id))
-
-  if (wishlistProducts.length === 0) {
-    return (
-      <>
-        <PageHeader
-          description="Save your favorite perfumes and move them to cart whenever the moment feels right."
-          eyebrow="Wishlist"
-          title="Saved Fragrances"
-        />
-        <section className="container-lux py-12">
-          <EmptyState
-            actionLabel="Browse Perfumes"
-            actionTo="/shop"
-            description="Tap the heart on any product to build your Royal Fusion wishlist."
-            title="No saved fragrances"
-          />
-        </section>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <PageHeader
-        description="Your saved Royal Fusion perfumes, attars, and gift ideas."
-        eyebrow="Wishlist"
-        title="Saved Fragrances"
-      />
-      <section className="container-lux grid gap-5 py-12 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {wishlistProducts.map((product) => {
+  const { products, isLoading } = useStorefront()
+  const productIds = useWishlistStore(state => state.productIds)
+  const remove = useWishlistStore(state => state.remove)
+  const { addItem, addFixedPack, items: cartItems } = useCartStore()
+  const [packs, setPacks] = useState<PublicTesterPack[]>([])
+  const [packsLoading, setPacksLoading] = useState(false)
+  const [packsError, setPacksError] = useState(false)
+  const needsPacks = productIds.some(id => !products.some(product => product.id === id))
+  useEffect(() => {
+    if (!needsPacks) { setPacksLoading(false); setPacksError(false); return }
+    let active = true
+    setPacksLoading(true); setPacksError(false)
+    publicTesterPacksApi.listAll().then(rows => { if (active) setPacks(rows) })
+      .catch(() => { if (active) setPacksError(true) })
+      .finally(() => { if (active) setPacksLoading(false) })
+    return () => { active = false }
+  }, [needsPacks])
+  const wishlistProducts = products.filter(product => productIds.includes(product.id))
+  const wishlistPacks = packs.filter(pack => productIds.includes(pack.id))
+  const removeButton = (id: string, name: string) => <button type="button"
+    aria-label={`Remove ${name} from saved fragrances`} className={buttonClasses({ variant: 'ghost', className: 'w-full' })}
+    onClick={() => remove(id)}><Trash2 className="h-4 w-4" aria-hidden="true" />Remove</button>
+  return <>
+    <PageHeader description="Your saved Royal Fusion perfumes, attars, and gift ideas." eyebrow="Wishlist" title="Saved Fragrances" />
+    <section className="container-lux py-12">
+      {(isLoading || packsLoading) && <p role="status">Loading saved fragrances...</p>}
+      {packsError && <p role="status">Some saved discovery packs could not be loaded. Your saved items are unchanged.</p>}
+      {!isLoading && !packsLoading && !packsError && !wishlistProducts.length && !wishlistPacks.length &&
+        <EmptyState actionLabel="Browse Perfumes" actionTo="/shop" description="Tap the heart on any product to build your Royal Fusion wishlist." title="No saved fragrances" />}
+      <div className="grid auto-rows-fr gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {wishlistProducts.map(product => {
           const variant = defaultVariant(product)
-          const inCart = cartItems.filter((item) => item.variantId === variant?.id).reduce((total, item) => total + item.quantity, 0)
+          const inCart = cartItems.filter(item => item.variantId === variant?.id).reduce((total, item) => total + item.quantity, 0)
           const canAdd = Boolean(variant && inCart < Math.min(99, variant.stockQuantity))
-          return (
-          <article className="rounded-lg border border-champagne/25 bg-ivory/88 shadow-sm" key={product.id}>
-            <Link className="block bg-gradient-to-br from-cream to-marble p-5" to={`/product/${product.slug}`}>
-              <ProductBottle compact name={product.name} tone={product.image} />
-            </Link>
-            <div className="p-5">
-              <h2 className="font-serif text-3xl font-semibold text-burgundy">{product.name}</h2>
-              <p className="mt-1 line-clamp-2 text-sm leading-6 text-brownroyal/68">
-                {product.shortDescription}
-              </p>
-              <div className="mt-3">
-                <RatingStars count={product.reviewCount} rating={product.rating} />
-              </div>
-              <p className="mt-3 text-lg font-extrabold text-brownroyal"><ProductPrice product={product} variant={variant} /></p>
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <Button disabled={!canAdd} onClick={() => {
-                  if (variant && canAdd) addItem(product, variant.id)
-                }} variant="outline">
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  Move
-                </Button>
-                <button
-                  className={buttonClasses({ variant: 'ghost' })}
-                  onClick={() => remove(product.id)}
-                  type="button"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Remove
-                </button>
-              </div>
-            </div>
-          </article>
-          )
+          return <ProductCard key={product.id} product={product} actions={<div className="space-y-1">
+            <Button className="w-full" disabled={!canAdd} onClick={() => {
+              if (variant && canAdd && addItem(product, variant.id)) remove(product.id)
+            }}><ShoppingBag className="h-4 w-4" aria-hidden="true" />Move to Cart</Button>
+            {removeButton(product.id, product.name)}
+          </div>} />
         })}
-      </section>
-      <div className="sr-only">
-        <Heart aria-hidden="true" />
+        {wishlistPacks.map(pack => <div key={pack.id} className="flex h-full flex-col">
+          <TesterPackCard pack={pack} className="flex-1" savedView />
+          {pack.mode === 'fixed' ? <Button disabled={!pack.available || cartItems.filter(item => item.kind === 'fixed_tester_pack' && item.packId === pack.id).reduce((sum, item) => sum + item.quantity, 0) >= (pack.availablePackCount ?? 0)} onClick={() => {
+            if (addFixedPack(pack)) remove(pack.id)
+          }}>Move to Cart</Button> : <Link className={buttonClasses({})} to={`/discovery-packs/${pack.slug || pack.id}`}>Choose Testers</Link>}
+          {removeButton(pack.id, pack.name)}
+        </div>)}
       </div>
-    </>
-  )
+    </section>
+  </>
 }

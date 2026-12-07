@@ -1,13 +1,14 @@
 import { makeSanityBlogDocuments, createSanityBlogClientFixture } from '../../../backend/server/tests/support/sanityBlogFixtures.js'
 import { createSanityBlogV1Service } from '../../../backend/server/services/sanityBlogSource.js'
 
-export const canonicalOrigin = 'https://shop.example.invalid'
+export const canonicalOrigin = 'https://royalfusion.vercel.app'
 export const configuration = Object.freeze({ canonicalOrigin, projectId: '6n1y88j4', dataset: 'production' })
 export const legacyBlog = { id: 'legacy-fixture', slug: 'legacy-story', title: 'Legacy journal', excerpt: 'Historical storefront article.',
   content: ['Legacy paragraph.'], category: 'Legacy', readTime: '7 min read', publishedAt: '2026-10-08T12:00:00Z', image: 'ruby-amber' }
 export function blogDocuments() {
   const records = makeSanityBlogDocuments()
   for (const row of records) {
+    if(typeof row.canonicalUrl==='string')row.canonicalUrl=row.canonicalUrl.replace('https://shop.example.invalid',canonicalOrigin)
     if (row._type === 'sanity.imageAsset') row.url = row.url.replace('/images/fixture/', '/images/6n1y88j4/')
     if (row._id === 'post-c') row.title = 'Latest fragrance story'
     if (row._id === 'post-b') row.title = 'Second fragrance story'

@@ -26,10 +26,17 @@ class Query {
     if (!tables.has(table)) throw new Error('Unexpected fixture table')
     this.db = db; this.table = table; this.mode = 'select'; this.filters = []; this.orders = []
   }
-  select(columns, options) { this.columns = columns; this.count = options?.count; return this }
+  select(columns, options) { this.columns = columns; this.count = options?.count; this.head = options?.head; return this }
   insert(values) { this.mode = 'insert'; this.values = values; return this }
   update(values) { this.mode = 'update'; this.values = values; return this }
-  eq(column, value) { this.filters.push([column, value]); return this }
+  eq(column, value) { this.filters.push([column, value, '=']); return this }
+  gte(column, value) { this.filters.push([column, value, '>=']); return this }
+  lt(column, value) { this.filters.push([column, value, '<']); return this }
+  or(value) {
+    const parts = [...value.matchAll(/([a-z_]+)\.ilike\.("(?:\\.|[^"\\])*")/g)]
+    if (parts.map(part => part[0]).join(',') !== value) throw new Error('Invalid fixture OR expression')
+    this.orParts = parts.map(part => [part[1], JSON.parse(part[2])]); return this
+  }
   order(column, { ascending }) { this.orders.push(`${identifier(column)} ${ascending ? 'asc' : 'desc'}`); return this }
   range(start, end) { this.start = start; this.limit = end - start + 1; return this }
   maybeSingle() { return this.execute(true) }
@@ -38,7 +45,11 @@ class Query {
     const params = []
     const bind = value => { params.push(value); return `$${params.length}` }
     const columns = this.columns?.split(',').map(identifier).join(',')
-    const where = () => this.filters.length ? ' where ' + this.filters.map(([column, value]) => `${identifier(column)}=${bind(value)}`).join(' and ') : ''
+    const where = () => {
+      const conditions = this.filters.map(([column, value, operator]) => `${identifier(column)}${operator}${bind(value)}`)
+      if (this.orParts) conditions.push('(' + this.orParts.map(([column, value]) => `${identifier(column)} ilike ${bind(value)}`).join(' or ') + ')')
+      return conditions.length ? ' where ' + conditions.join(' and ') : ''
+    }
     try {
       let sql, count = null
       if (this.mode === 'insert') {
@@ -48,6 +59,7 @@ class Query {
       } else {
         const condition = where()
         if (this.count) count = Number((await this.db.query(`select count(*) from ${identifier(this.table)}${condition}`, params)).rows[0].count)
+        if (this.head) return { data: null, count, error: null }
         sql = `select ${columns} from ${identifier(this.table)}${condition}`
         if (this.orders.length) sql += ` order by ${this.orders.join(',')}`
         if (this.limit !== undefined) sql += ` limit ${bind(this.limit)} offset ${bind(this.start)}`

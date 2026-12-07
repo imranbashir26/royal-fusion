@@ -13,7 +13,7 @@
     "test:bulk-sales:browser": "node --test tests/bulkSalesBrowser.test.mjs",
     "test:bulk-sales": "node --test tests/bulkSales.test.mjs",
     "test:settings": "node --test tests/settingsIntegration.test.mjs",
-    "test:newsletter": "node --test tests/newsletterIntegration.test.mjs",
+    "test:newsletter-removal": "node --test tests/newsletterIntegration.test.mjs",
     "test:contact": "node --test tests/contactIntegration.test.mjs",
     "test:contact:browser": "node --test tests/contactBrowser.test.mjs",
     "test:reviews": "node --test tests/reviewsIntegration.test.mjs",
@@ -48,7 +48,7 @@
     "lucide-react": "^1.22.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.7",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.3.1",
     "zustand": "5.0.14"
@@ -60,6 +60,6 @@
     "@vitejs/plugin-react": "6.0.3",
     "oxlint": "^1.69.0",
     "typescript": "~6.0.2",
-    "vite": "8.1.0"
+    "vite": "8.1.6"
   }
 }

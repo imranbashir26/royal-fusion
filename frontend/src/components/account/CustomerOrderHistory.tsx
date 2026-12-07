@@ -8,6 +8,7 @@ import { cn } from '../../utils/cn'
 import { Button } from '../common/Button'
 import { buttonClasses } from '../../utils/buttonClasses'
 import { CustomerOrderDetailModal } from './CustomerOrderDetailModal'
+import {GuestOrderClaimForm} from './GuestOrderClaimForm'
 
 interface CustomerOrderHistoryProps {
   onExploreClick?: () => void
@@ -59,6 +60,7 @@ export function CustomerOrderHistory({ onExploreClick }: CustomerOrderHistoryPro
   if (!customerId) return null
   return (
     <div className="space-y-4">
+      <GuestOrderClaimForm onClaimed={()=>void loadOrders(1)} />
       {/* Loading State */}
       {loading && (
         <div className="py-12 text-center" role="status">

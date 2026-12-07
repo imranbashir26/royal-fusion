@@ -132,7 +132,7 @@ const pageFactory = (async () => {
   assert.equal(pages.length, 1)
   const statements = pages[0].body.statements
   const variables = ['selectedLineIdSet', 'selectedCartItems', 'hasPacks', 'enrichedItems', 'usesV2', 'eligible',
-    'requestLines', 'signature', 'currentQuote', 'acceptanceKey', 'confirmed', 'configuredPaymentMethods', 'activePaymentMethods', 'checkoutBlocked']
+    'requestLines', 'signature', 'quoteKey', 'quoteExpired', 'currentQuote', 'acceptanceKey', 'confirmed', 'configuredPaymentMethods', 'activePaymentMethods', 'checkoutBlocked']
   const declarations = variables.map(name => {
     const matches = statements.filter(node => ts.isVariableStatement(node)
       && node.declarationList.declarations.some(d => ts.isIdentifier(d.name) && d.name.text === name))
@@ -149,7 +149,7 @@ const pageFactory = (async () => {
   })
   assert.equal(compiled.diagnostics.length, 0)
   return scope => Function(...Object.keys(scope), compiled.outputText
-    + '\nreturn {selectedCartItems,enrichedItems,eligible,usesV2,requestLines,signature,handleSubmit,submitFrozen};')(...Object.values(scope))
+    + '\nreturn {selectedCartItems,enrichedItems,eligible,usesV2,requestLines,signature,quoteKey,handleSubmit,submitFrozen};')(...Object.values(scope))
 })()
 
 const guestToken = '70000000-0000-4000-8000-000000000001'
@@ -207,10 +207,10 @@ async function checkoutPageFixture(selected, { normalize = false, mutate, respon
     if (!quote && response === 'invalid') data = { ...data, idempotencyKey: '70000000-0000-4000-8000-000000000002' }
     return { ok: true, json: async () => ({ data }) }
   }, '/api', 'auto')
-  const scope = { ...cart.getState(), products: [standard, other, tester], testerPacks: [fixed, configurable], isLoading: false, packsLoading: false, packsError: '',
+  const scope = { ...cart.getState(), products: [standard, other, tester], testerPacks: [fixed, configurable], isLoading: false, packsLoading: false, packsRefreshing: false, packsError: '',
     payments: [{ name: 'Cash on Delivery', active: true }],
     form: { name: 'Fixture Customer', email: 'guest@example.invalid', phone: '00000000000', address: 'Fixture address', city: 'Karachi', province: 'Sindh', notes: '' },
-    paymentMethod: 'Cash on Delivery', couponCode: '', quote: null, acceptedQuote: null, resolveCartItem, quoteAcceptanceKey, isDefinitiveQuoteRejection, CheckoutClientError,
+    paymentMethod: 'Cash on Delivery', couponCode: '', quote: null, quoteClock: 12345, acceptedQuote: null, resolveCartItem, quoteAcceptanceKey, isDefinitiveQuoteRejection, CheckoutClientError,
     completionAvailable: checkoutCompletionAvailable(), checkoutCompletionAvailable, useMemo: fn => fn(), Landmark: null, Wallet: null,
     inFlight: { current: false }, useCheckoutIntentStore: store, orderService: client, Date: { now: () => 12345 },
     capturePurchase: lines => { const captured = cart.getState().capturePurchase(lines); captures.push(structuredClone(captured)); return captured },
@@ -223,8 +223,8 @@ async function checkoutPageFixture(selected, { normalize = false, mutate, respon
   const evaluate = await pageFactory, projection = evaluate(scope)
   if (projection.eligible) {
     const data = await client.quote(JSON.parse(projection.signature))
-    scope.quote = { signature: projection.signature, data, at: 12345 }
-    scope.acceptedQuote = quoteAcceptanceKey(projection.signature, data, scope.paymentMethod)
+    scope.quote = { signature: projection.quoteKey, data, at: 12345 }
+    scope.acceptedQuote = quoteAcceptanceKey(projection.quoteKey, data, scope.paymentMethod)
   }
   return { page: evaluate(scope), cart, store, storage, calls, captures, events, errors, navigation, catalog, completionEntered, releaseCompletion }
 }

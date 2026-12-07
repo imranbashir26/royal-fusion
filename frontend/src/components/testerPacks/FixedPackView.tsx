@@ -2,11 +2,13 @@ import { Package, ShieldCheck, ShoppingBag, Sparkles, Truck, Zap } from 'lucide-
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { PublicTesterPack } from '../../services/publicTesterPacksApi'
+import { testerPackAvailability } from '../../services/testerPackAvailability'
 import { getFixedPackLineId, useCartStore } from '../../store/cartStore'
 import { buttonClasses } from '../../utils/buttonClasses'
 import { formatCheckoutCurrency } from '../../utils/checkoutMoney'
 import { cn } from '../../utils/cn'
 import { QuantityStepper } from '../common/QuantityStepper'
+import { PackImageGallery } from './PackImageGallery'
 
 interface FixedPackViewProps {
   pack: PublicTesterPack
@@ -19,7 +21,6 @@ export function FixedPackView({ pack, onAddToCartSuccess }: FixedPackViewProps) 
   const cartItems = useCartStore((state) => state.items)
 
   const [quantity, setQuantity] = useState(1)
-  const [selectedImage, setSelectedImage] = useState(pack.image || pack.gallery[0] || '')
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const lineId = getFixedPackLineId(pack.id, pack.definitionRevision)
@@ -27,7 +28,8 @@ export function FixedPackView({ pack, onAddToCartSuccess }: FixedPackViewProps) 
   const maxAvailable = typeof pack.availablePackCount === 'number'
     ? Math.max(0, Math.min(99, pack.availablePackCount - alreadyInCart))
     : 99
-  const isAvailable = pack.available === true && maxAvailable > 0
+  const availability = testerPackAvailability(pack)
+  const isAvailable = availability.canPurchase && maxAvailable > 0
   useEffect(() => { setQuantity(current => Math.max(1, Math.min(current, maxAvailable))) }, [maxAvailable])
 
   const handleAddToCart = () => {
@@ -52,56 +54,14 @@ export function FixedPackView({ pack, onAddToCartSuccess }: FixedPackViewProps) 
     }
   }
 
-  const allImages = [pack.image, ...(pack.gallery || [])].filter(Boolean)
-
   return (
     <div className="grid gap-12 lg:grid-cols-2 lg:items-start">
-      {/* Visual Gallery */}
-      <div className="space-y-4">
-        <div className="relative aspect-square overflow-hidden rounded-2xl border border-soft-border/80 bg-warm-ivory/60 shadow-sm">
-          {selectedImage ? (
-            <img
-              alt={pack.name}
-              className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-              src={selectedImage}
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center text-muted-taupe">
-              <Package aria-hidden="true" className="mb-3 h-16 w-16 text-champagne/60" />
-              <span className="font-serif text-lg font-medium text-royal-burgundy">
-                Royal Fusion
-              </span>
-              <span className="text-xs uppercase tracking-widest text-champagne">
-                Discovery Collection
-              </span>
-            </div>
-          )}
-          {pack.saleActive && pack.fixedSalePrice != null && (
-            <span className="absolute left-4 top-4 rounded-full bg-emerald-800 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white shadow-xs">
-              Special Price
-            </span>
-          )}
-        </div>
-
-        {allImages.length > 1 && (
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {allImages.map((img, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setSelectedImage(img)}
-                aria-label={`View set image ${idx + 1}`}
-                className={cn(
-                  'relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition',
-                  selectedImage === img
-                    ? 'border-royal-burgundy ring-2 ring-champagne/40'
-                    : 'border-soft-border hover:border-champagne/60',
-                )}
-              >
-                <img alt="" className="h-full w-full object-cover" src={img} />
-              </button>
-            ))}
-          </div>
+      <div className="relative min-w-0">
+        <PackImageGallery name={pack.name} main={pack.image} gallery={pack.gallery} videos={pack.videos} />
+        {pack.saleActive && pack.fixedSalePrice != null && (
+          <span className="absolute left-4 top-4 rounded-full bg-emerald-800 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white shadow-xs">
+            Special Price
+          </span>
         )}
       </div>
 
@@ -148,9 +108,9 @@ export function FixedPackView({ pack, onAddToCartSuccess }: FixedPackViewProps) 
 
           {/* Stock Availability */}
           <div className="mt-3">
-            {!pack.available ? (
+            {!availability.canPurchase ? (
               <span className="text-sm font-semibold text-rose-800">
-                Currently Out of Stock
+                {availability.label}
               </span>
             ) : pack.availablePackCount != null ? (
               <span className="text-sm font-medium text-emerald-900">
@@ -238,7 +198,7 @@ export function FixedPackView({ pack, onAddToCartSuccess }: FixedPackViewProps) 
               })}
             >
               <ShoppingBag aria-hidden="true" className="h-5 w-5" />
-              <span>{isAvailable ? 'Add Set to Cart' : 'Sold Out'}</span>
+              <span>{isAvailable ? 'Add Set to Cart' : availability.canPurchase ? 'Currently Unavailable' : availability.label}</span>
             </button>
           </div>
 

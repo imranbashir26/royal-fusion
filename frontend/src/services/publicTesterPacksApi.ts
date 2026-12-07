@@ -1,4 +1,5 @@
 import { isVariantId } from './productVariants.ts'
+import type { ProductVideo } from '../types'
 
 const publicBase = `${import.meta.env?.VITE_API_URL || '/api'}/v2/public/tester-packs`
 
@@ -28,8 +29,11 @@ export interface PublicTesterPack {
   sku: string
   image: string
   gallery: string[]
+  videos?: ProductVideo[]
   description: string
   shortDescription: string
+  seoTitle?: string
+  seoDescription?: string
   scentFamily: string
   categoryId: string | null
   status: 'Published'
@@ -48,6 +52,9 @@ export interface PublicTesterPack {
   manualAvailable: boolean
   available: boolean
   availablePackCount: number | null
+  stockAvailable?: boolean | null
+  orderingEnabled?: boolean
+  purchasable?: boolean
   components: PublicTesterOption[]
   allowedVariants: PublicTesterOption[]
 }
@@ -74,9 +81,17 @@ function isPublicPack(value: unknown): value is PublicTesterPack {
   const pack = value as PublicTesterPack
   return isVariantId(pack.id) && pack.status === 'Published' && pack.active === true
     && (pack.mode === 'fixed' || pack.mode === 'configurable') && typeof pack.name === 'string'
+    && typeof pack.image === 'string' && Array.isArray(pack.gallery)
+    && (pack.seoTitle===undefined||typeof pack.seoTitle==='string')
+    && (pack.seoDescription===undefined||typeof pack.seoDescription==='string')
+    && pack.gallery.every(image => typeof image === 'string')
     && typeof pack.definitionRevision === 'string' && /^[1-9][0-9]{0,18}$/.test(pack.definitionRevision)
     && BigInt(pack.definitionRevision) <= 9223372036854775807n
-    && typeof pack.available === 'boolean' && Array.isArray(pack.components) && Array.isArray(pack.allowedVariants)
+    && typeof pack.available === 'boolean' && typeof pack.manualAvailable === 'boolean'
+    && (pack.stockAvailable == null || typeof pack.stockAvailable === 'boolean')
+    && (pack.orderingEnabled === undefined || typeof pack.orderingEnabled === 'boolean')
+    && (pack.purchasable === undefined || typeof pack.purchasable === 'boolean')
+    && Array.isArray(pack.components) && Array.isArray(pack.allowedVariants)
     && [...pack.components, ...pack.allowedVariants].every(option => option && isVariantId(option.testerVariantId)
       && typeof option.name === 'string' && typeof option.sku === 'string'
       && Number.isSafeInteger(option.stockQuantity) && option.stockQuantity >= 0)

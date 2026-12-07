@@ -354,12 +354,15 @@ function deviceMetadata(req) {
 
 function safeRelativeNext(value, type) {
   if (typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') &&
-    !value.includes('\\')) return value
+    !/[\u0000-\u0020\u007f\\]/.test(value)) return value
   return type === 'recovery' ? '/reset-password' : '/account'
 }
 
 function frontendRedirect(config, relativePath) {
-  return new URL(relativePath, config.allowedOrigins[0]).toString()
+  const origin = config.allowedOrigins[0]
+  const destination = new URL(relativePath, origin)
+  if (destination.origin !== origin) throw new TypeError('Authentication redirect is invalid.')
+  return destination.toString()
 }
 
 function assertCustomerProvider(config) {

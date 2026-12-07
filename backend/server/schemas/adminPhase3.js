@@ -14,6 +14,11 @@ export const listSchema = z.strictObject({
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
   search: z.string().trim().max(80).regex(/^[\p{L}\p{N}@._+ '-]*$/u).default(''),
 })
+export const couponListSchema = listSchema.extend({
+  status: z.enum(['All', 'Active', 'Inactive']).default('All'),
+  validity: z.enum(['All', 'Current', 'Upcoming', 'Expired', 'No Expiry']).default('All'),
+  sort: z.enum(['recent', 'discount', 'expiry', 'usage']).default('recent'),
+})
 export const couponConfigSchema = z.strictObject({
   discountValue: money, minimumOrderAmount: money, maxDiscountAmount: money.nullable(),
   startDate: date, endDate: date, usageLimit: limit, perCustomerUsageLimit: limit,
@@ -27,7 +32,6 @@ export const couponUpdateSchema = couponConfigSchema.extend({ expectedUpdatedAt:
 export const seoPages = Object.freeze({ home: '/', shop: '/shop', collections: '/collections', attars: '/attars', about: '/about', contact: '/contact' })
 export const seoKeySchema = z.enum(Object.keys(seoPages))
 export const seoUpdateSchema = z.strictObject({
-  title: plain(70), description: plain(160), canonicalUrl: z.string().trim().max(2048),
-  ogTitle: plain(70), ogDescription: plain(160), ogImage: z.string().trim().max(2048),
-  expectedUpdatedAt: z.iso.datetime({ offset: true }).nullable(),
+  patch:z.record(z.string(),z.unknown()),
+  expectedRevision:z.unknown(),
 })

@@ -34,7 +34,7 @@ publicRouter.get('/storefront', async (req, res) => {
         .sort((a, b) => Number(a.displayOrder || 0) - Number(b.displayOrder || 0)),
       blogs: db.blogs.filter((blog) => blog.status === 'Published'),
       reviews: db.reviews.filter((review) => review.status === 'Approved'),
-      testimonials: db.testimonials.filter((testimonial) => testimonial.status === 'Approved'),
+      testimonials: [],
       banners: db.banners.filter((banner) => banner.enabled),
       settings: publicSettings.settings,
       homepage: db.homepage,

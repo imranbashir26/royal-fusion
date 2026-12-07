@@ -1,4 +1,4 @@
-import { couponConfigSchema, couponCreateSchema, seoPages } from '../schemas/adminPhase3.js'
+import { couponConfigSchema, couponCreateSchema } from '../schemas/adminPhase3.js'
 
 export class Phase3Error extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code }
@@ -8,7 +8,6 @@ const conflict = () => new Phase3Error(409, 'RESOURCE_CONFLICT', 'This record ch
 const invalid = () => new Phase3Error(400, 'INVALID_ADMIN_REQUEST', 'Please check the supplied information.')
 const profileColumns = 'id,full_name,email,phone,status,created_at'
 const couponColumns = 'pricing_policy,id,code,type,discount_value,minimum_order_amount,max_discount_amount,description,start_date,end_date,usage_limit,used_count,per_customer_usage_limit,status,created_at,updated_at,applicable_product_ids,applicable_category_ids'
-const seoColumns = 'id,page_key,route_path,title,description,canonical_url,robots,og_title,og_description,og_image_secure_url,active,updated_at'
 
 class Service {
   constructor(client, logger = console) { this.client = client; this.logger = logger }
@@ -72,11 +71,35 @@ export class CustomersService extends Service {
   }
 }
 export class CouponsService extends Service {
+  async summary() {
+    const exact = async query => {
+      const result = await this.run(query)
+      if (result.count == null) throw fail()
+      return result.count
+    }
+    const [totalCoupons, activeCoupons, inactiveCoupons, totalRedemptions] = await Promise.all([
+      exact(this.source().from('coupons').select('id', { count: 'exact', head: true })),
+      exact(this.source().from('coupons').select('id', { count: 'exact', head: true }).eq('status', 'Active')),
+      exact(this.source().from('coupons').select('id', { count: 'exact', head: true }).eq('status', 'Inactive')),
+      exact(this.source().from('coupon_redemptions').select('id', { count: 'exact', head: true })),
+    ])
+    return { totalCoupons, activeCoupons, inactiveCoupons, totalRedemptions }
+  }
   async list(f) {
     let query = this.source().from('coupons').select(couponColumns, { count: 'exact' })
     if (f.search) query = query.ilike('code', `%${escapeLike(f.search)}%`)
-    return page(await this.run(query.order('created_at', { ascending: false }).order('id', { ascending: false })
+    if (f.status && f.status !== 'All') query = query.eq('status', f.status)
+    // Checkout compares inclusive date-only bounds against the UTC calendar date.
+    const today = new Date().toISOString().slice(0, 10)
+    if (f.validity === 'Current') query = query.or(`start_date.is.null,start_date.lte.${today}`).or(`end_date.is.null,end_date.gte.${today}`)
+    if (f.validity === 'Upcoming') query = query.gt('start_date', today)
+    if (f.validity === 'Expired') query = query.lt('end_date', today)
+    if (f.validity === 'No Expiry') query = query.is('end_date', null)
+    const sorting = { recent: ['created_at', false], discount: ['discount_value', false], expiry: ['end_date', true], usage: ['used_count', false] }
+    const [column, ascending] = sorting[f.sort ?? 'recent'] ?? sorting.recent
+    const result = page(await this.run(query.order(column, { ascending, nullsFirst: false }).order('id', { ascending: false })
       .range((f.page - 1) * f.pageSize, f.page * f.pageSize - 1)), f, coupon)
+    return { ...result, validityAsOf: today }
   }
   async detail(id) {
     const row = await this.getRow('coupons', couponColumns, id)
@@ -93,10 +116,10 @@ export class CouponsService extends Service {
   }
   validate(config, type) {
     if (!couponConfigSchema.safeParse(config).success) throw invalid()
-    if (config.startDate && config.endDate && config.startDate > config.endDate) throw invalid()
-    if (type === 'Percentage' && (config.discountValue <= 0 || config.discountValue > 100)) throw invalid()
-    if (type === 'Fixed Amount' && config.discountValue <= 0) throw invalid()
-    if (type === 'Free Shipping' && (config.discountValue !== 0 || config.maxDiscountAmount !== null)) throw invalid()
+    if (config.startDate && config.endDate && config.startDate > config.endDate) throw new Phase3Error(400, 'INVALID_COUPON_DATES', 'End date must be on or after the start date.')
+    if (type === 'Percentage' && (config.discountValue <= 0 || config.discountValue > 100)) throw new Phase3Error(400, 'INVALID_COUPON_DISCOUNT', 'Percentage discount must be greater than zero and no more than 100.')
+    if (type === 'Fixed Amount' && config.discountValue <= 0) throw new Phase3Error(400, 'INVALID_COUPON_DISCOUNT', 'Fixed discount must be greater than zero.')
+    if (type === 'Free Shipping' && (config.discountValue !== 0 || config.maxDiscountAmount !== null)) throw new Phase3Error(400, 'INVALID_COUPON_DISCOUNT', 'Free-shipping coupons require a zero discount value and no cap.')
   }
   async create(input, actor) {
     const parsed=couponCreateSchema.safeParse(input);if(!parsed.success)throw invalid()
@@ -111,7 +134,7 @@ export class CouponsService extends Service {
     const row = await this.getRow('coupons', couponColumns, id)
     const { expectedUpdatedAt, ...config } = input
     this.validate(config, row.type)
-    if (config.usageLimit > 0 && config.usageLimit < row.used_count) throw invalid()
+    if (config.usageLimit > 0 && config.usageLimit < row.used_count) throw new Phase3Error(400, 'INVALID_COUPON_USAGE_LIMIT', 'Total usage limit cannot be lower than existing usage.')
     const { data } = await this.run(this.source().from('coupons').update(couponPatch(config)).eq('id', id)
       .eq('updated_at', expectedUpdatedAt).eq('used_count', row.used_count).select(couponColumns).maybeSingle())
     if (!data) throw conflict()
@@ -119,46 +142,11 @@ export class CouponsService extends Service {
     return coupon(data)
   }
 }
-export class SeoService extends Service {
-  async list() {
-    const { data } = await this.run(this.source().from('seo_settings').select(seoColumns).in('route_path', Object.values(seoPages)).order('route_path', { ascending: true }).range(0, 19))
-    return (data ?? []).map(seo)
-  }
-  async save(key, input, config, actor) {
-    const path = seoPages[key]
-    for (const value of [input.canonicalUrl, input.ogImage]) {
-      if (!value) continue
-      let url
-      try { url = new URL(value) } catch { throw invalid() }
-      if (url.protocol !== 'https:' || url.username || url.password || /[<>\s]/.test(value)) throw invalid()
-      if (value === input.canonicalUrl && (!config.allowedOrigins.includes(url.origin) || url.pathname !== path || url.search || url.hash)) throw invalid()
-    }
-    const { data: rows } = await this.run(this.source().from('seo_settings').select(seoColumns).eq('route_path', path).range(0, 1))
-    if (rows?.length > 1) throw fail()
-    const current = rows?.[0]
-    const patch = { title: input.title, description: input.description, canonical_url: input.canonicalUrl,
-      og_title: input.ogTitle, og_description: input.ogDescription, og_image_secure_url: input.ogImage }
-    let query
-    if (current) {
-      if (!input.expectedUpdatedAt) throw conflict()
-      query = this.source().from('seo_settings').update(patch).eq('id', current.id).eq('updated_at', input.expectedUpdatedAt)
-    } else {
-      if (input.expectedUpdatedAt) throw conflict()
-      query = this.source().from('seo_settings').insert({ ...patch, page_key: key, route_path: path })
-    }
-    const { data } = await this.run(query.select(seoColumns).maybeSingle())
-    if (!data) throw conflict()
-    await this.audit('seo_settings', data.id, 'seo.manage', 'seo.update', actor)
-    return seo(data)
-  }
-}
 function profile(r) { return { id: r.id, name: r.full_name, email: r.email ?? '', phone: r.phone ?? '', status: r.status, createdAt: r.created_at } }
 function coupon(r) { if(!['LEGACY','GLOBAL_PERCENTAGE_V1'].includes(r.pricing_policy))throw fail();return { pricingPolicy:r.pricing_policy, id: r.id, code: r.code, type: r.type, discountValue: Number(r.discount_value), minimumOrderAmount: Number(r.minimum_order_amount),
   maxDiscountAmount: r.max_discount_amount == null ? null : Number(r.max_discount_amount), description: r.description, startDate: r.start_date, endDate: r.end_date,
-  usageLimit: r.usage_limit, usedCount: r.used_count, perCustomerUsageLimit: r.per_customer_usage_limit, status: r.status, updatedAt: r.updated_at } }
+  usageLimit: r.usage_limit, usedCount: r.used_count, perCustomerUsageLimit: r.per_customer_usage_limit, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at } }
 function couponPatch(c) { return { discount_value: c.discountValue, minimum_order_amount: c.minimumOrderAmount, max_discount_amount: c.maxDiscountAmount,
   description: c.description, start_date: c.startDate, end_date: c.endDate, usage_limit: c.usageLimit, per_customer_usage_limit: c.perCustomerUsageLimit, status: c.status } }
-function seo(r) { return { id: r.id, pageKey: r.page_key, routePath: r.route_path, title: r.title, description: r.description, canonicalUrl: r.canonical_url,
-  robots: r.robots, ogTitle: r.og_title, ogDescription: r.og_description, ogImage: r.og_image_secure_url, active: r.active, updatedAt: r.updated_at } }
 function page(result, f, map) { return { items: (result.data ?? []).map(map), total: result.count ?? 0, page: f.page, pageSize: f.pageSize } }
 function escapeLike(value) { return value.replace(/[\\%_]/g, '\\$&') }

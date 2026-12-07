@@ -17,10 +17,6 @@ export const contactSchema = z.object({
   message: z.string().min(5).max(5000)
 })
 
-export const newsletterSchema = z.object({
-  email: z.string().email()
-})
-
 export const couponValidationSchema = z.object({
   code: z.string().min(2).max(40),
   subtotal: z.number().nonnegative(),
@@ -196,10 +192,6 @@ const reviewLikeSchema = z.object({
 
 export const testimonialSchema = reviewLikeSchema.omit({ productId: true })
 export const reviewSchema = reviewLikeSchema
-
-export const subscriberSchema = z.object({
-  email: z.string().email()
-})
 
 export const contactMessageAdminSchema = z.object({
   name: z.string().min(2).max(120),

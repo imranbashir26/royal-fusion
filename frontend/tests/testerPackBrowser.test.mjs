@@ -144,6 +144,32 @@ async function setupTesterPackMock(page) {
   })
 }
 
+test('fixed and configurable details show distinct pack images while tester images remain independent', async t => {
+  const { page } = await pageFixture(t)
+  page.setDefaultTimeout(15000)
+  const main = '/assets/brand/logo.png', extra = '/favicon.svg'
+  const fixed = {...fixedPack,image:main,gallery:[main,extra]}
+  const configurable = {...configurablePack,image:main,gallery:[extra],allowedVariants:sampleTesters.map((tester,index) => ({...tester,image:index === 0 ? extra : ''}))}
+  await page.route('**/api/v2/public/tester-packs**', route => {
+    const path = new URL(route.request().url()).pathname
+    return route.fulfill({json:{data:path.includes(fixed.id) ? fixed : path.includes(configurable.id) ? configurable : {items:[fixed,configurable],total:2,totalPages:1}}})
+  })
+  await page.goto(`${origin}/discovery-packs/${fixed.slug}`)
+  await page.getByRole('heading', {name:fixed.name,level:1}).waitFor()
+  assert.equal(await page.getByRole('button', {name:/View Signature Trio Discovery Set image/}).count(),2)
+  await page.getByRole('button', {name:`View ${fixed.name} image 2`}).click()
+  assert.equal(await page.getByRole('button', {name:`View ${fixed.name} image 2`}).getAttribute('aria-pressed'),'true')
+  await page.goto(`${origin}/discovery-packs/${configurable.slug}`)
+  await page.getByRole('heading', {name:configurable.name,level:1}).waitFor()
+  assert.equal(await page.getByRole('button', {name:/View Bespoke Discovery Set image/}).count(),2)
+  assert.equal(await page.getByAltText(sampleTesters[0].name).getAttribute('src'),extra)
+  for (const width of [1440, 768, 375]) {
+    await page.setViewportSize({width,height:900})
+    const dimensions = await page.evaluate(() => ({page:document.documentElement.scrollWidth,viewport:window.innerWidth}))
+    assert(dimensions.page <= dimensions.viewport, `pack detail overflows at ${width}px: ${JSON.stringify(dimensions)}`)
+  }
+})
+
 test('Customer can explore discovery packs, filter by mode, and view details', async (t) => {
   const { page } = await pageFixture(t)
   page.setDefaultTimeout(15000)
@@ -369,8 +395,26 @@ test('builder supports two repeated units with no maximum, pack stock limits, an
   custom.allowedVariants = []; custom.available = false
   await page.reload()
   await page.getByText('No testers are currently available for this pack.').waitFor()
-  await page.getByText('This discovery pack is currently unavailable.', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Select at least 2 testers' }).isDisabled(), true)
+  await page.getByRole('status').filter({ hasText: /^Currently Unavailable$/ }).waitFor()
+  const unavailableActions = page.getByRole('button', { name: 'Currently Unavailable', exact: true })
+  assert.ok(await unavailableActions.count() > 0)
+  for (const action of await unavailableActions.all()) assert.equal(await action.isDisabled(), true)
+})
+
+test('builder honors a saved five-unit minimum with repeated testers and no business maximum', async t => {
+  const { page } = await pageFixture(t)
+  const custom = { ...configurablePack, minimumUnits: 5, maximumUnits: null,
+    allowedVariants: [{ ...sampleTesters[0], stockQuantity: 7 }] }
+  await page.route('**/api/v2/public/tester-packs**', route => route.fulfill({ json: { data: custom } }))
+  await page.goto(`${origin}/discovery-packs/${custom.id}`)
+  for (let selected = 0; selected < 5; selected++) {
+    assert.equal(await page.getByRole('button', { name: 'Select at least 5 testers' }).isDisabled(), true)
+    await page.getByRole('button', { name: `Increase Royal Oud 5 ml quantity in pack, currently ${selected}` }).click()
+  }
+  await page.getByText('Pack Ready (minimum reached)').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Add Custom Pack to Cart' }).isDisabled(), false)
+  await page.getByRole('button', { name: 'Increase Royal Oud 5 ml quantity in pack, currently 5' }).click()
+  assert.equal(await page.getByRole('button', { name: 'Add Custom Pack to Cart' }).isDisabled(), false)
 })
 
 test('public catalog and details show retryable failures instead of stale purchasable packs', async t => {

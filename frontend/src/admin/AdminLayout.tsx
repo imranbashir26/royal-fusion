@@ -1,117 +1,85 @@
-import { LogOut, Menu, ShieldCheck, X } from 'lucide-react'
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { LogOut, Menu, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../assets/brand/logo.png'
-import { Button } from '../components/common/Button'
 import { adminNav, adminNavGroups } from './adminConfig'
 import { useAdminAuth } from './AdminAuthProvider'
 import { cn } from '../utils/cn'
+import './admin-ui.css'
 
 export function AdminLayout() {
   const [isOpen, setIsOpen] = useState(false)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, logout, can } = useAdminAuth()
+  const allowedNav = adminNav.filter(item => can(item.permission))
+  const current = allowedNav.find(item => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
 
-  const allowedNav = adminNav.filter((item) => can(item.permission))
+  useEffect(() => {
+    const header=headerRef.current
+    const shell=header?.closest<HTMLElement>('.rf-admin')
+    if(!header||!shell)return
+    const update=()=>shell.style.setProperty('--admin-header-height',`${header.getBoundingClientRect().height}px`)
+    update()
+    const observer=new ResizeObserver(update)
+    observer.observe(header)
+    return()=>{observer.disconnect();shell.style.removeProperty('--admin-header-height')}
+  },[])
+
+  useEffect(() => { setIsOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!isOpen) return
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsOpen(false) }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen])
 
   const handleLogout = async () => {
-    try {
-      await logout()
-      navigate('/admin/login', { replace: true })
-    } catch {
-      // Keep the authenticated UI until server-side revocation succeeds.
-    }
+    try { await logout(); navigate('/admin/login', { replace: true }) }
+    catch { /* Keep the session visible until server-side revocation succeeds. */ }
   }
 
-  return (
-    <div className="min-h-screen bg-[#f7f1e7] text-brownroyal">
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-50 w-72 border-r border-champagne/30 bg-burgundy text-ivory shadow-2xl transition-transform lg:translate-x-0',
-          isOpen ? 'translate-x-0' : '-translate-x-full',
-        )}
-      >
-        <div className="flex h-20 items-center justify-between border-b border-ivory/10 px-5">
-          <Link className="flex items-center gap-3" to="/admin/dashboard">
-            <img className="h-11 w-11 rounded-full bg-ivory object-contain" src={logo} alt="Royal Fusion logo" />
-            <span>
-              <span className="block font-serif text-2xl font-bold leading-none">Royal Admin</span>
-              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-champagne">
-                Management
-              </span>
-            </span>
-          </Link>
-          <button className="lg:hidden" onClick={() => setIsOpen(false)} type="button" aria-label="Close admin menu">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <nav className="h-[calc(100svh-5rem)] overflow-y-auto p-4 space-y-5" aria-label="Admin navigation">
-          {adminNavGroups.map((groupName) => {
-            const groupItems = allowedNav.filter((item) => item.group === groupName)
-            if (groupItems.length === 0) return null
-            return (
-              <div key={groupName} className="space-y-1">
-                <p className="px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-champagne/60">
-                  {groupName}
-                </p>
-                {groupItems.map((item) => (
-                  <NavLink
-                    className={({ isActive }) =>
-                      cn(
-                        'flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-bold text-ivory/80 transition hover:bg-ivory/10 hover:text-ivory',
-                        isActive && 'bg-champagne text-brownroyal hover:bg-champagne hover:text-brownroyal',
-                      )
-                    }
-                    key={item.to}
-                    onClick={() => setIsOpen(false)}
-                    to={item.to}
-                  >
-                    <item.icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                  </NavLink>
-                ))}
-              </div>
-            )
-          })}
-        </nav>
-      </aside>
-
-      <div className="lg:pl-72">
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-champagne/25 bg-ivory/90 px-4 shadow-sm backdrop-blur md:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              className="grid h-10 w-10 place-items-center rounded-full bg-champagne/15 text-brownroyal lg:hidden"
-              onClick={() => setIsOpen(true)}
-              type="button"
-              aria-label="Open admin menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div>
-              <p className="font-serif text-2xl font-semibold text-burgundy">Royal Fusion Admin</p>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-oldgold">
-                Secure dashboard
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-bold text-burgundy">{user?.name}</p>
-              <p className="text-xs text-brownroyal/60">{user?.role}</p>
-            </div>
-            <div className="hidden h-10 w-10 place-items-center rounded-full bg-champagne/18 text-oldgold sm:grid">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <Button onClick={() => void handleLogout()} size="sm" variant="outline">
-              <LogOut className="h-4 w-4" />
-              Logout
-            </Button>
-          </div>
-        </header>
-        <main className="p-4 md:p-6">
-          <Outlet />
-        </main>
+  return <div className={cn('rf-admin bg-[#F7F3EC] font-sans text-[#292524]', location.pathname === '/admin/dashboard' && 'rf-admin--dashboard')}>
+    {isOpen && <button className="fixed inset-0 z-40 bg-[#292524]/55 lg:hidden" onClick={() => setIsOpen(false)} type="button" aria-label="Close admin navigation overlay" />}
+    <aside className={cn('fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[264px] flex-col border-r border-white/10 bg-[#570F25] text-[#F7F3EC] transition-transform duration-200 lg:translate-x-0', isOpen ? 'translate-x-0' : '-translate-x-full')} aria-label="Admin sidebar">
+      <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 px-5">
+        <Link className="flex min-w-0 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C39B4B]" to="/admin/dashboard">
+          <img className="h-9 w-9 rounded-full bg-white object-contain" src={logo} alt="Royal Fusion logo" />
+          <span className="min-w-0"><span className="block truncate font-serif text-[23px] font-semibold leading-none">Royal Fusion</span><span className="mt-1 block text-[9px] font-bold uppercase tracking-[0.25em] text-[#d7b776]">Administration</span></span>
+        </Link>
+        <button ref={closeRef} className="rounded p-2 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#C39B4B] lg:hidden" onClick={() => setIsOpen(false)} type="button" aria-label="Close admin menu"><X size={19} /></button>
       </div>
+      <nav className="rf-admin__sidebar-scroll min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4" aria-label="Admin navigation">
+        {adminNavGroups.map(group => {
+          const items = allowedNav.filter(item => item.group === group)
+          if (!items.length) return null
+          return <div key={group}>
+            <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#d0aa67]">{group}</p>
+            <div className="space-y-0.5">{items.map(item => <NavLink key={item.to} to={item.to} onClick={() => setIsOpen(false)} className={({ isActive }) => cn('relative flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-[13px] font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#C39B4B]', isActive && 'bg-[#751631] text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-[#C39B4B]')}>
+              <item.icon size={16} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span className="truncate">{item.label}</span>
+            </NavLink>)}</div>
+          </div>
+        })}
+      </nav>
+      <div className="shrink-0 border-t border-white/10 px-5 py-3 text-[11px] text-white/55">Secure management console</div>
+    </aside>
+
+    <div className="rf-admin__content min-w-0 lg:pl-[264px]">
+      <header ref={headerRef} className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 border-b border-[#e7dfd4] bg-[#fffdfa]/95 px-4 backdrop-blur md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#e4d8c9] text-[#751631] hover:bg-[#F7F3EC] focus-visible:outline-2 focus-visible:outline-[#751631] lg:hidden" onClick={() => setIsOpen(true)} type="button" aria-label="Open admin menu" aria-expanded={isOpen}><Menu size={19} /></button>
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9d7937]">Administration / {current?.group ?? 'Overview'}</p><p className="truncate text-sm font-semibold text-[#751631]" title={current?.label ?? 'Dashboard Overview'}>{current?.label ?? 'Dashboard Overview'}</p></div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 md:gap-4">
+          <div className="hidden max-w-44 text-right sm:block"><p className="truncate text-xs font-bold text-[#292524]" title={user?.name}>{user?.name}</p><p className="truncate text-[11px] text-[#746b64]" title={user?.email}>{user?.email}</p></div>
+          <span className="grid h-9 w-9 place-items-center rounded-full border border-[#eadcc3] bg-[#F7F3EC] text-sm font-bold text-[#751631]" aria-label={`Signed in as ${user?.name ?? 'administrator'}, ${user?.email ?? ''}`}>{user?.name?.charAt(0).toUpperCase() ?? 'A'}</span>
+          <button className="inline-flex items-center gap-2 rounded-md border border-[#d9c9b7] px-2.5 py-2 text-xs font-semibold text-[#751631] hover:bg-[#F7F3EC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#751631]" onClick={() => void handleLogout()} type="button"><LogOut size={15} /><span className="hidden sm:inline">Logout</span><span className="sr-only sm:hidden">Logout</span></button>
+        </div>
+      </header>
+      <main className="min-w-0 p-4 md:p-6"><Outlet /></main>
     </div>
-  )
+  </div>
 }

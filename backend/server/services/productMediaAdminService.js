@@ -91,29 +91,33 @@ export class ProductMediaAdminService {
     // 1. Verify product exists
     const { data: product, error: productError } = await client
       .from('products')
-      .select('id, name, main_image_url, gallery_urls, card_image_url, card_hover_image_url')
+      .select('id, name, commerce_kind, main_image_url, gallery_urls, card_image_url, card_hover_image_url')
       .eq('id', productId)
       .maybeSingle()
 
     if (productError) throw databaseError(productError)
     if (!product) throw new MediaApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found.')
+    if (['tester', 'tester_pack'].includes(product.commerce_kind)) {
+      throw new MediaApiError(409, 'STAGED_MEDIA_REQUIRED', 'Use a staged upload and the versioned tester catalog save.')
+    }
 
     // 2. Identify superseded asset if slot is a single-asset slot (main, card, cardHover)
     let previousPublicId = null
+    let previousUrl = null
     if (mediaType === 'main' || mediaType === 'card' || mediaType === 'cardHover') {
-      const priorUrl =
+      previousUrl =
         mediaType === 'main'
           ? product.main_image_url
           : mediaType === 'card'
             ? product.card_image_url
             : product.card_hover_image_url
 
-      if (priorUrl) {
+      if (previousUrl) {
         const { data: priorMedia } = await client
           .from('product_media')
           .select('cloudinary_public_id')
           .eq('product_id', productId)
-          .eq('secure_url', priorUrl)
+          .eq('secure_url', previousUrl)
           .maybeSingle()
 
         if (priorMedia?.cloudinary_public_id) {
@@ -237,18 +241,10 @@ export class ProductMediaAdminService {
       throw databaseError(dbErr)
     }
 
-    // 5. Lifecycle replacement: clean up superseded asset only after successful database commit
+    // 5. Reference-only campaigns may attach after this transaction. Defer provider cleanup.
     if (previousPublicId && previousPublicId !== publicId) {
       try {
-        // Check if previous asset is still referenced in product_media
-        const { data: refs } = await client
-          .from('product_media')
-          .select('id')
-          .eq('cloudinary_public_id', previousPublicId)
-
-        if (!refs || refs.length === 0) {
-          await this.cloudinaryService.deleteImage(previousPublicId)
-        }
+        await this.deferLegacyProviderCleanup(client, previousPublicId, previousUrl, 'product_replaced')
       } catch (cleanupErr) {
         this.logger.warn?.({
           event: 'media.replacement_cleanup_failed',
@@ -350,11 +346,24 @@ export class ProductMediaAdminService {
           : Array.isArray(product.gallery_urls) && product.gallery_urls.includes(staged.secureUrl)
     if (!referenced) throw new MediaApiError(400, 'MEDIA_NOT_REFERENCED', 'Product does not reference this upload.')
     const { data: existing, error: lookupError } = await client.from('product_media')
-      .select('id, product_id').eq('cloudinary_public_id', staged.publicId).maybeSingle()
+      .select('id, product_id, is_primary').eq('cloudinary_public_id', staged.publicId).maybeSingle()
     if (lookupError) throw databaseError(lookupError)
     if (existing) {
       if (existing.product_id !== productId) throw new MediaApiError(409, 'MEDIA_ALREADY_CLAIMED', 'Media is already attached.')
+      if (product.main_image_url === staged.secureUrl && !existing.is_primary) await this.makePrimary(client, productId, existing.id)
       return { success: true, productId, secureUrl: staged.secureUrl }
+    }
+    let priorPrimary = null
+    if (product.main_image_url === staged.secureUrl) {
+      // A pack save can replace its main URL before claiming the staged asset.
+      // Keep the previous asset for possible shared references; only retire its primary flag.
+      const { data: prior, error: priorError } = await client.from('product_media')
+        .select('id').eq('product_id', productId).eq('is_primary', true).maybeSingle()
+      if (priorError) throw databaseError(priorError)
+      priorPrimary = prior?.id ?? null
+      const { error: retireError } = await client.from('product_media')
+        .update({ is_primary: false }).eq('product_id', productId).eq('is_primary', true)
+      if (retireError) throw databaseError(retireError)
     }
     const { error: insertError } = await client.from('product_media').insert({
       product_id: productId,
@@ -367,24 +376,100 @@ export class ProductMediaAdminService {
     })
     if (insertError?.code === '23505') {
       const { data: claimed, error: retryLookupError } = await client.from('product_media')
-        .select('product_id').eq('cloudinary_public_id', staged.publicId).maybeSingle()
+        .select('id, product_id, is_primary').eq('cloudinary_public_id', staged.publicId).maybeSingle()
       if (retryLookupError) throw databaseError(retryLookupError)
-      if (claimed?.product_id === productId) return { success: true, productId, secureUrl: staged.secureUrl }
+      if (claimed?.product_id === productId) {
+        if (product.main_image_url === staged.secureUrl && !claimed.is_primary) await this.makePrimary(client, productId, claimed.id)
+        return { success: true, productId, secureUrl: staged.secureUrl }
+      }
       if (claimed) throw new MediaApiError(409, 'MEDIA_ALREADY_CLAIMED', 'Media is already attached.')
     }
-    if (insertError) throw databaseError(insertError)
+    if (insertError) {
+      if (priorPrimary) {
+        const { error: restoreError } = await client.from('product_media').update({ is_primary: true }).eq('id', priorPrimary)
+        if (restoreError) this.logger.error?.({event:'media.primary_restore_failed',productId,requestId:actor.requestId})
+      }
+      throw databaseError(insertError)
+    }
     await this.audit('product_media.claim', { productId, publicId: staged.publicId, secureUrl: staged.secureUrl }, actor)
     return { success: true, productId, secureUrl: staged.secureUrl }
   }
 
+  async makePrimary(client, productId, mediaId) {
+    const { data: prior, error: priorError } = await client.from('product_media')
+      .select('id').eq('product_id', productId).eq('is_primary', true).maybeSingle()
+    if (priorError) throw databaseError(priorError)
+    const { error: retireError } = await client.from('product_media')
+      .update({ is_primary: false }).eq('product_id', productId).eq('is_primary', true)
+    if (retireError) throw databaseError(retireError)
+    const { error: promoteError } = await client.from('product_media')
+      .update({ is_primary: true }).eq('id', mediaId)
+    if (promoteError) {
+      if (prior?.id) {
+        const { error: restoreError } = await client.from('product_media').update({ is_primary: true }).eq('id', prior.id)
+        if (restoreError) this.logger.error?.({event:'media.primary_restore_failed',productId})
+      }
+      throw databaseError(promoteError)
+    }
+  }
+
   async deleteStagedMedia({ uploadToken, actor }) {
     const staged = this.verifyStagedMedia(uploadToken, actor)
-    const { data: existing, error } = await this.requireClient().from('product_media')
-      .select('id').eq('cloudinary_public_id', staged.publicId)
-    if (error) throw databaseError(error)
-    if (existing?.length) throw new MediaApiError(409, 'MEDIA_ALREADY_CLAIMED', 'Media is already attached.')
-    await this.cloudinaryService.deleteImage(staged.publicId)
+    const client = this.requireClient()
+    if (await this.hasSavedReference(client, staged.publicId, staged.secureUrl)) {
+      throw new MediaApiError(409, 'MEDIA_ALREADY_REFERENCED', 'Media is referenced by a product.')
+    }
+    await this.deferLegacyProviderCleanup(client, staged.publicId, staged.secureUrl, 'staged_cancelled')
     return { success: true, removedUrl: staged.secureUrl }
+  }
+
+  async deferLegacyProviderCleanup(client, publicId, secureUrl, reason) {
+    let referenceState = 'unknown'
+    try { referenceState = await this.hasSavedReference(client, publicId, secureUrl) ? 'referenced' : 'not_found' }
+    catch { /* An unavailable or incomplete reference state must preserve the asset. */ }
+    // A negative read cannot rule out a delayed/concurrent campaign attachment.
+    // Metadata detach remains supported; no Cloudinary deletion happens here.
+    this.logger.warn?.({ event: 'media.provider_cleanup_deferred', publicId, secureUrl, resourceType: 'image', reason, referenceState })
+  }
+
+  async hasSavedReference(client, publicId, secureUrl) {
+    if (!publicId || !secureUrl) throw new MediaApiError(409, 'MEDIA_REFERENCE_UNKNOWN', 'Media identity is incomplete; preserve the asset.')
+    // Query promotions before product ownership: cover both identity and legacy URL reuse.
+    for (const [column, value] of [['cloudinary_public_id', publicId], ['secure_image_url', secureUrl]]) {
+      const { data, error } = await client.from('promotions').select('id').eq(column, value).limit(1)
+      if (error) throw databaseError(error)
+      if (data?.length) return true
+    }
+    const { data: media, error: mediaError } = await client.from('product_media')
+      .select('id').eq('cloudinary_public_id', publicId).limit(1)
+    if (mediaError) throw databaseError(mediaError)
+    if (media?.length) return true
+    const { data: urlMedia, error: urlError } = await client.from('product_media')
+      .select('id').eq('secure_url', secureUrl).limit(1)
+    if (urlError) throw databaseError(urlError)
+    if (urlMedia?.length) return true
+    for (const column of ['main_image_url', 'card_image_url', 'card_hover_image_url']) {
+      const { data, error: referenceError } = await client.from('products').select('id').eq(column, secureUrl).limit(1)
+      if (referenceError) throw databaseError(referenceError)
+      if (data?.length) return true
+    }
+    const { data: galleryReferences, error: galleryError } = await client.from('products')
+      .select('id').contains('gallery_urls', [secureUrl]).limit(1)
+    if (galleryError) throw databaseError(galleryError)
+    if (galleryReferences?.length) return true
+    // Collection banners reuse product photography without taking its ownership.
+    // Keep shared assets when a product later replaces or removes its reference.
+    const { data: collectionOwners, error: ownerError } = await client.from('collections')
+      .select('id').eq('banner_cloudinary_public_id', publicId).limit(1)
+    if (ownerError) throw databaseError(ownerError)
+    if (collectionOwners?.length) return true
+    const { data: collectionUrls, error: collectionError } = await client.from('collections')
+      .select('id').eq('banner_secure_url', secureUrl).limit(1)
+    if (collectionError) throw databaseError(collectionError)
+    if(collectionUrls?.length)return true
+    const {data:categoryUrls,error:categoryError}=await client.from('categories').select('id').eq('image_url',secureUrl).limit(1)
+    if(categoryError)throw databaseError(categoryError)
+    return Boolean(categoryUrls?.length)
   }
 
   async deleteProductMedia({ productId, mediaId, secureUrl, actor }) {
@@ -401,12 +486,15 @@ export class ProductMediaAdminService {
     // 1. Verify product exists
     const { data: product, error: productError } = await client
       .from('products')
-      .select('id, main_image_url, gallery_urls, card_image_url, card_hover_image_url')
+      .select('id, commerce_kind, main_image_url, gallery_urls, card_image_url, card_hover_image_url')
       .eq('id', productId)
       .maybeSingle()
 
     if (productError) throw databaseError(productError)
     if (!product) throw new MediaApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found.')
+    if (['tester', 'tester_pack'].includes(product.commerce_kind)) {
+      throw new MediaApiError(409, 'STAGED_MEDIA_REQUIRED', 'Use a staged upload and the versioned tester catalog save.')
+    }
 
     // 2. Find target media record
     let query = client.from('product_media').select('*').eq('product_id', productId)
@@ -455,17 +543,10 @@ export class ProductMediaAdminService {
       if (prodUpdateError) throw databaseError(prodUpdateError)
     }
 
-    // 5. Cloudinary deletion with reference and namespace safety check
+    // 5. Keep provider assets until reconciliation can exclude delayed attachments.
     if (targetPublicId) {
       try {
-        const { data: otherRefs } = await client
-          .from('product_media')
-          .select('id')
-          .eq('cloudinary_public_id', targetPublicId)
-
-        if (!otherRefs || otherRefs.length === 0) {
-          await this.cloudinaryService.deleteImage(targetPublicId)
-        }
+        await this.deferLegacyProviderCleanup(client, targetPublicId, targetUrl, 'product_detached')
       } catch (err) {
         this.logger.warn?.({
           event: 'media.delete_cloudinary_failed',

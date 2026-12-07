@@ -13,5 +13,12 @@ export const contactListSchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
   status: z.enum(['Read', 'Unread']).optional(),
+  search: z.string().trim().max(120).refine(value => !/[\u0000-\u001f\u007f]/.test(value)).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['newest', 'oldest', 'sender_asc', 'sender_desc']).default('newest'),
+}).refine(value => !value.from || !value.to || value.from <= value.to, 'Start date must precede end date.')
+export const contactStatusSchema = z.strictObject({
+  status: z.enum(['Read', 'Unread']),
+  expectedStatus: z.enum(['Read', 'Unread']).optional(),
 })
-export const contactStatusSchema = z.strictObject({ status: z.enum(['Read', 'Unread']) })
