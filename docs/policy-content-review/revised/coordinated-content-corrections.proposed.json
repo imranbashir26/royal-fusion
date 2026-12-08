@@ -1,0 +1,73 @@
+{
+  "status": "prepared-not-applied",
+  "activationGate": "Apply only in the coordinated authorized policy cutover; keep current public wording unchanged during preparation.",
+  "corrections": [
+    {
+      "source": "frontend/src/data/faqs.ts",
+      "selector": "faqs[id=faq-returns].answer",
+      "expectedCurrentText": "Yes. Royal Fusion offers a 15-day return and exchange policy for eligible fragrances with 97–98% perfume remaining in original packaging.",
+      "proposedText": "Eligible perfumes and attars can be returned or exchanged within 15 days with at least 98% of the original fragrance volume remaining and original packaging. See our Returns, Refunds & Exchanges Policy for full conditions."
+    },
+    {
+      "source": "shared/metadataPolicy.js",
+      "selector": "policyMetadata[/shipping-policy].description",
+      "expectedCurrentText": "Nationwide delivery across Pakistan, flat PKR 200 standard shipping, and free delivery on orders strictly over PKR 5,000.",
+      "proposedText": "PKR 200 standard delivery across Pakistan. Free shipping on merchandise subtotals of PKR 5,000 or more after discounts, excluding delivery charges."
+    },
+    {
+      "source": "shared/metadataPolicy.js",
+      "selector": "policyMetadata[/returns-refunds].description",
+      "expectedCurrentText": "Royal Fusion 15-day return and exchange policy for eligible fragrances with 97–98% perfume remaining.",
+      "proposedText": "15-day returns and exchanges for eligible perfumes and attars with at least 98% fragrance volume remaining and original packaging. Conditions apply."
+    },
+    {
+      "source": "frontend/src/pages/ProductDetailsPage.tsx",
+      "selector": "InfoCard[title=Returns].text",
+      "expectedCurrentText": "7-day return policy on eligible items.",
+      "proposedText": "See our Returns, Refunds & Exchanges Policy for eligibility and conditions."
+    }
+  ],
+  "legacyRetirement": {
+    "archiveSource": "backend/server/data/db.json",
+    "expectedCurrentText": "7-day return policy on eligible unused products.",
+    "locations": [
+      "shipping.returnPolicyText",
+      "editablePages[slug=return-policy].content"
+    ],
+    "proposedAction": "At the authorized CMS cutover, suppress the retired return-policy record and conflicting returnPolicyText from the legacy public storefront projection. Preserve historical JSON records and source snapshots; do not delete shared records or use legacy text as fallback.",
+    "implementationTarget": "backend/server/routes/public.js and its existing publicPrototypeSettings projection as required; do not implement before coordinated authorization.",
+    "projectionRules": [
+      {
+        "source": "backend/server/utils/publicStorefrontSettings.js",
+        "target": "shipping.returnPolicyText",
+        "action": "omit-from-public-projection"
+      },
+      {
+        "source": "backend/server/routes/public.js",
+        "target": "editablePages",
+        "action": "exclude-slug",
+        "slug": "return-policy"
+      },
+      {
+        "source": "frontend/src/services/publicSettingsMapper.ts",
+        "target": "shipping.returnPolicyText",
+        "action": "omit-from-public-projection",
+        "representation": "Use the existing empty-string representation in the typed storefront DTO; do not mutate persisted rows."
+      }
+    ],
+    "activationGate": "Apply projection rules only in the coordinated CMS cutover; preserve source records and existing static behavior until then.",
+    "scope": "Suppress obsolete application projections and product-card copy at cutover. Historical records, including any directly readable public settings rows, are not deleted or made private by these presentation corrections."
+  },
+  "preparationSourceHashes": {
+    "frontend/src/data/faqs.ts": "bd95b0075b8c736f199cc8f1bd0ec720c130dacc549e9bc53a29076fbe7b5271",
+    "shared/metadataPolicy.js": "512a301f654a58102bc403d82624608d28af22f6d3363700933c19d1ff6f7b1a",
+    "backend/server/routes/public.js": "c372055164430e34555265d8a47cfbe4391070dd4527a5f39a359f0ffaf366f9",
+    "backend/server/utils/publicStorefrontSettings.js": "0a211d7ebc2cdd2a76801b4777d06447e8fabef0639a10e7e2fb1ec715f7fcb1",
+    "frontend/src/pages/ProductDetailsPage.tsx": "7b1af3b10d5272f66b63ffb6ada5f7d7cb769a64347f12ab91d15d6de8c1c4ae",
+    "frontend/src/services/publicSettingsMapper.ts": "3187fef8c0d73fb9a785485899f1a6ee99bc0d7e5c993a3bcc0f34825e5cfb40"
+  },
+  "refreshedAgainstCurrentSources": true,
+  "privateRecoverySourceHashes": {
+    "backend/server/data/db.json": "61664cd58cb95e73239db3e2e1446460910f396481ec494c14f03bd370f522b1"
+  }
+}

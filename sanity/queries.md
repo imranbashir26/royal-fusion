@@ -59,8 +59,6 @@ Use these GROQ queries when wiring the frontend to Sanity.
   collectionCopy,
   giftTitle,
   giftCopy,
-  newsletterTitle,
-  newsletterCopy,
   featuredProductSlugs,
   featuredCategorySlugs
 }

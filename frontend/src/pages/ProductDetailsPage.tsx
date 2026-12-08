@@ -1,4 +1,4 @@
-import { Heart, RotateCcw, ShieldCheck, ShoppingBag, Truck, Zap } from 'lucide-react'
+import { Heart, RotateCcw, ShieldCheck, ShoppingBag, Star, Truck, Zap } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -7,20 +7,23 @@ import { EmptyState } from '../components/common/EmptyState'
 import { QuantityStepper } from '../components/common/QuantityStepper'
 import { RatingStars } from '../components/common/RatingStars'
 import { SectionHeading } from '../components/common/SectionHeading'
-import { ProductBottle } from '../components/products/ProductBottle'
+import { ProductMediaGallery } from '../components/products/ProductMediaGallery'
 import { ProductGrid } from '../components/products/ProductGrid'
 import { ProductReviewForm } from '../components/products/ProductReviewForm'
 import { collectionNamesForProduct } from '../services/productionMappers'
-import { defaultVariant, isVariantEligible, selectedProductVariant, variantPrice } from '../services/productVariants'
+import { defaultVariant, isVariantEligible, selectedProductVariant } from '../services/productVariants'
+import {ProductPrice} from '../components/products/ProductPrice'
+import { primaryProductBadge } from '../services/productBadges'
+import { relatedProductsFor } from '../services/relatedProducts'
+import { shippingDisplayMessage } from '../services/shippingDisplay'
 import { useCartStore } from '../store/cartStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { useStorefront } from '../storefront/StorefrontProvider'
 import { buttonClasses } from '../utils/buttonClasses'
 import { cn } from '../utils/cn'
-import { formatCurrency } from '../utils/format'
 
 export function ProductDetailsPage() {
-  const { products, reviews, collections = [], isLoading, catalogError } = useStorefront()
+  const { products, reviews, collections = [], shipping, isLoading, catalogError } = useStorefront()
   const { slug } = useParams()
   const navigate = useNavigate()
   const product = products.find((item) => item.slug === slug)
@@ -28,7 +31,6 @@ export function ProductDetailsPage() {
   const toggleWishlist = useWishlistStore((state) => state.toggle)
   const isWishlisted = useWishlistStore((state) => (product ? state.has(product.id) : false))
 
-  const [selectedTone, setSelectedTone] = useState(product?.gallery[0] ?? product?.image ?? '')
   const [selectedVariantId, setSelectedVariantId] = useState('')
   const [quantity, setQuantity] = useState(1)
   const [cartMessage, setCartMessage] = useState('')
@@ -36,7 +38,6 @@ export function ProductDetailsPage() {
   const cartItems = useCartStore((state) => state.items)
 
   const selectedVariant = selectedProductVariant(product, selectedVariantId)
-  const price = selectedVariant ? variantPrice(selectedVariant) : product?.price ?? 0
   const alreadyInCart = cartItems.filter((item) => item.variantId === selectedVariant?.id)
     .reduce((total, item) => total + item.quantity, 0)
   const maxQuantity = Math.max(0, Math.min(99, (selectedVariant?.stockQuantity ?? 0) - alreadyInCart))
@@ -49,8 +50,6 @@ export function ProductDetailsPage() {
     setSelectedVariantId((current) => changed
       ? product ? defaultVariant(product)?.id ?? '' : ''
       : selectedProductVariant(product, current)?.id ?? '')
-    setSelectedTone((current) => !changed && product && [product.image, ...product.gallery].includes(current)
-      ? current : product?.gallery[0] ?? product?.image ?? '')
     if (changed) {
       setQuantity(1)
       setCartMessage('')
@@ -65,9 +64,7 @@ export function ProductDetailsPage() {
 
   const relatedProducts = useMemo(() => {
     if (!product) return []
-    return products
-      .filter((item) => item.id !== product.id && item.scentFamily === product.scentFamily)
-      .slice(0, 4)
+    return relatedProductsFor(product, products)
   }, [product, products])
 
   if (isLoading && !product) {
@@ -96,35 +93,30 @@ export function ProductDetailsPage() {
   const handleBuyNow = () => {
     if (handleAddToCart()) navigate('/checkout')
   }
+  const badge = primaryProductBadge(product)
+  const occasion = product.occasion.join(', ')
+  const hasSpecifications = Boolean(product.longevity || product.sillage || occasion)
 
   return (
     <>
-      <section className="container-lux grid gap-10 py-10 md:py-14 lg:grid-cols-[1fr_0.95fr]">
-        <div>
-          <div className="sticky top-24">
-            <div className="rounded-lg border border-champagne/30 bg-gradient-to-br from-cream via-ivory to-[#ecd4af] p-8 shadow-xl shadow-brownroyal/10">
-              <ProductBottle floating name={product.name} tone={selectedTone} />
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              {product.gallery.map((tone, index) => (
-                <button
-                  aria-label={`View ${product.name} gallery ${index + 1}`}
-                  className={cn(
-                    'rounded-lg border bg-ivory p-2 transition',
-                    selectedTone === tone ? 'border-burgundy' : 'border-champagne/25 hover:border-oldgold',
-                  )}
-                  key={tone}
-                  onClick={() => setSelectedTone(tone)}
-                  type="button"
-                >
-                  <ProductBottle compact className="h-28 w-full" name={product.name} tone={tone} />
-                </button>
-              ))}
+      <section className="container-lux grid min-w-0 gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)] lg:items-stretch">
+        <div className="min-w-0">
+          <div className="mx-auto flex w-full max-w-[590px] flex-col lg:h-full">
+            <ProductMediaGallery identityKey={product.id} name={product.name} main={product.image} gallery={product.gallery} videos={product.videos} />
+            <div className="pt-8 lg:mt-auto">
+              <div className="rounded-lg border border-champagne/25 bg-ivory/88 p-5 sm:p-6">
+                <h2 className="font-serif text-2xl font-semibold text-burgundy sm:text-3xl">Fragrance Notes</h2>
+                <div className="mt-5 grid grid-cols-3 gap-3 sm:gap-5">
+                  <NoteList title="Top" notes={product.notes.top} />
+                  <NoteList title="Middle" notes={product.notes.middle} />
+                  <NoteList title="Base" notes={product.notes.base} />
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div>
+        <div className="flex min-w-0 flex-col">
           {collectionNames.length > 0 && (
             <p className="text-xs font-bold uppercase tracking-[0.24em] text-oldgold">{collectionNames.join(' · ')}</p>
           )}
@@ -135,21 +127,14 @@ export function ProductDetailsPage() {
 
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <RatingStars count={product.reviewCount} rating={product.rating} />
-            <span className="rounded-full bg-champagne/18 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-oldgold">
-              {product.badge}
-            </span>
+            {badge && <span className="rounded-full bg-champagne/18 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-oldgold">{badge}</span>}
             <span className="rounded-full bg-burgundy/8 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-burgundy">
               {selectedVariant?.stockQuantity ?? 0} in stock
             </span>
           </div>
 
           <div className="mt-7 flex items-end gap-3">
-            <p className="text-3xl font-extrabold text-brownroyal">{formatCurrency(price)}</p>
-            {selectedVariant && selectedVariant.regularPrice > price && (
-              <p className="pb-1 text-base text-brownroyal/45 line-through">
-                {formatCurrency(selectedVariant.regularPrice)}
-              </p>
-            )}
+            <div className="text-3xl font-extrabold text-brownroyal"><ProductPrice product={product} variant={selectedVariant ?? product.variants?.find(v => v.id === selectedVariantId)} /></div>
           </div>
 
           <div className="mt-8">
@@ -198,48 +183,60 @@ export function ProductDetailsPage() {
           {cartMessage && <p className="mt-3 text-sm text-burgundy" role="alert">{cartMessage}</p>}
 
           <div className="mt-10 grid gap-4 md:grid-cols-3">
-            <InfoCard icon={<Truck />} title="Shipping" text="Bulk orders qualify for free shipping." />
+            <InfoCard icon={<Truck />} title="Shipping" text={shippingDisplayMessage(shipping)} />
             <InfoCard icon={<RotateCcw />} title="Returns" text="7-day return policy on eligible items." />
             <InfoCard icon={<ShieldCheck />} title="Payments" text="Cash on Delivery and bank transfer." />
           </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            <Spec title="Longevity" value={product.longevity} />
-            <Spec title="Sillage" value={product.sillage} />
-            <Spec title="Occasion" value={product.occasion.join(', ')} />
-          </div>
-
-          <div className="mt-10 rounded-lg border border-champagne/25 bg-ivory/88 p-6">
-            <h2 className="font-serif text-3xl font-semibold text-burgundy">Fragrance Notes</h2>
-            <div className="mt-5 grid gap-5 md:grid-cols-3">
-              <NoteList title="Top" notes={product.notes.top} />
-              <NoteList title="Middle" notes={product.notes.middle} />
-              <NoteList title="Base" notes={product.notes.base} />
-            </div>
-          </div>
+          {hasSpecifications && <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:mt-auto lg:pt-10 xl:grid-cols-3">
+            {product.longevity && <Spec title="Longevity" value={product.longevity} />}
+            {product.sillage && <Spec title="Sillage" value={product.sillage} />}
+            {occasion && <Spec title="Occasion" value={occasion} />}
+          </div>}
         </div>
       </section>
 
-      <section className="bg-marble/75 py-14">
+      <section className="border-y border-champagne/20 bg-gradient-to-b from-marble/75 to-cream/70 py-16 md:py-20">
         <div className="container-lux">
-          <SectionHeading
-            description="Customer feedback for this fragrance."
-            eyebrow="Reviews"
-            title="Customer Impressions"
-          />
-          {productReviews.length === 0 ? <p className="mt-6 text-brownroyal/65">No reviews yet for this fragrance.</p> : (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {productReviews.map((review) => (
-              <article className="rounded-lg border border-champagne/25 bg-ivory p-5 shadow-sm" key={review.id}>
-                <RatingStars rating={review.rating} />
-                <p className="mt-4 text-sm leading-7 text-brownroyal/72">"{review.text}"</p>
-                <p className="mt-4 font-serif text-xl font-semibold text-burgundy">{review.name}</p>
-                <p className="text-sm text-brownroyal/55">{review.city}</p>
-              </article>
-            ))}
+          <div className="mb-9 max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-oldgold">Reviews</p>
+            <h2 className="mt-3 font-serif text-4xl font-semibold text-burgundy md:text-5xl">Customer Impressions</h2>
+            <p className="mt-3 text-base leading-7 text-brownroyal/70">Thoughts shared by customers about this fragrance.</p>
           </div>
-          )}
-          <ProductReviewForm key={product.id} productId={product.id} />
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.88fr)] lg:gap-10">
+            <div className="min-w-0 space-y-5">
+              {productReviews.length > 0 ? (
+                <>
+                  {product.rating !== null && <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-champagne/30 bg-ivory p-6 shadow-sm">
+                    <span className="font-serif text-5xl font-semibold leading-none text-burgundy">{product.rating.toFixed(1)}</span>
+                    <div>
+                      <RatingStars rating={product.rating} count={product.reviewCount} />
+                      <p className="mt-1 text-sm text-brownroyal/65">From {productReviews.length} approved {productReviews.length === 1 ? 'review' : 'reviews'}</p>
+                    </div>
+                  </div>}
+                  <div className="space-y-4">
+                    {productReviews.map((review) => (
+                      <article className="rounded-2xl border border-champagne/30 bg-ivory p-6 shadow-sm sm:p-7" key={review.id}>
+                        <RatingStars rating={review.rating} />
+                        <blockquote className="mt-4 text-base leading-8 text-brownroyal/80">“{review.text}”</blockquote>
+                        <div className="mt-5 border-t border-champagne/25 pt-4">
+                          <p className="font-serif text-xl font-semibold text-burgundy">{review.name}</p>
+                          {review.city && <p className="mt-0.5 text-sm text-brownroyal/55">{review.city}</p>}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-2xl border border-champagne/30 bg-ivory px-6 py-12 text-center shadow-sm sm:px-10">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-champagne/15 text-oldgold"><Star aria-hidden="true" className="h-7 w-7" /></div>
+                  <h3 className="mt-5 font-serif text-2xl font-semibold text-burgundy">No impressions yet</h3>
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-brownroyal/65">Be the first to share your experience with this fragrance. Reviews appear after moderation.</p>
+                </div>
+              )}
+            </div>
+            <ProductReviewForm key={product.id} productId={product.id} />
+          </div>
         </div>
       </section>
 

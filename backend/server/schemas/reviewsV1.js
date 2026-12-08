@@ -19,8 +19,14 @@ export const adminReviewListSchema = z.strictObject({
   productId: uuid.optional(),
   rating: z.coerce.number().int().min(1).max(5).optional(),
   search: z.string().trim().max(80).regex(/^[\p{L}\p{N} '-]*$/u).optional(),
+  sort: z.enum(['newest', 'oldest', 'rating_high', 'rating_low']).default('newest'),
+})
+export const reviewProductSearchSchema = z.strictObject({
+  search: z.string().trim().max(120).regex(/^[\p{L}\p{N} '-]*$/u).default(''),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10),
 })
 export const adminReviewUpdateSchema = z.strictObject({
   status: z.enum(['Pending', 'Approved', 'Rejected']),
-  featured: z.boolean(),
+  expectedUpdatedAt: z.string().datetime({ offset: true }),
 })

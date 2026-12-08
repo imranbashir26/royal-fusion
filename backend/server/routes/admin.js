@@ -56,8 +56,7 @@ adminRouter.get('/dashboard', requirePermission('dashboard:read'), async (_req, 
       pendingOrders,
       lowStockProducts: lowStockProducts.length,
       totalProducts: db.products.length,
-      totalCustomers: db.customers.length,
-      newsletterSubscribers: db.newsletterSubscribers.length
+      totalCustomers: db.customers.length
     },
     recentOrders: db.orders.slice(0, 6),
     lowStockProducts: lowStockProducts.slice(0, 8),
@@ -237,9 +236,8 @@ adminRouter.post('/orders/:id/tracking', requirePermission('orders:manage'), asy
 
 function authorizeResource(mode) {
   return (req, res, next) => {
-    if (req.params.resource === 'newsletter' || req.params.resource === 'newsletterSubscribers') {
-      return res.status(404).json({ message: 'Unknown admin resource.' })
-    }
+    if (mode === 'write' && normalizeResource(req.params.resource) === 'seo') return res.status(410).json({message:'Use the guarded SEO administration endpoint.'})
+    if (mode === 'write' && req.params.resource === 'coupons') return res.status(410).json({message:'Use the canonical coupon administration endpoint.'})
     if (['settings', 'homepage', 'shipping', 'payments'].includes(req.params.resource)) {
       return res.status(404).json({ message: 'Unknown admin resource.' })
     }

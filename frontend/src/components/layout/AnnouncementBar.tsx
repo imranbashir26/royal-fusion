@@ -57,7 +57,7 @@ export function AnnouncementBar({ announcements: customAnnouncements, className 
           message,
           ctaLabel: banner.ctaText?.trim() || undefined,
           ctaUrl: banner.ctaLink?.trim() || undefined,
-          displayOrder: 1,
+          displayOrder: banner.displayOrder ?? 1,
         })
       }
     }

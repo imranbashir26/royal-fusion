@@ -36,6 +36,7 @@ function sampleCollection(overrides = {}) {
     featured: true,
     active: true,
     bannerSecureUrl: 'https://res.cloudinary.com/royal-fusion/image/upload/v1/banner.webp',
+    bannerCloudinaryPublicId: 'royal-fusion/products/fixture/banner',
     bannerAltText: 'Royal Fusion Originals banner',
     seoTitle: 'Royal Fusion Originals',
     seoDescription: 'Explore our originals.',
@@ -47,9 +48,13 @@ async function start() {
   const db = {
     collections: [],
     product_collections: [],
-    products: [],
+    products: [{ id: randomUUID(), name: 'Banner source', status: 'Published', active: true,
+      commerce_kind: 'standard', main_image_url: sampleCollection().bannerSecureUrl }],
+    product_media: [{ id: randomUUID(), cloudinary_public_id: sampleCollection().bannerCloudinaryPublicId,
+      secure_url: sampleCollection().bannerSecureUrl, media_type: 'image' }],
     audits: [],
   }
+  db.product_media[0].product_id = db.products[0].id
   const client = mockClient(db)
   const runtime = {
     config,
@@ -344,8 +349,8 @@ test('product membership: list products and assign products to collection', asyn
   const p1Id = randomUUID()
   const p2Id = randomUUID()
   api.db.products.push(
-    { id: p1Id, name: 'Perfume 1', slug: 'perfume-1', price: 3990, main_image_url: 'img1.webp', active: true, status: 'Published' },
-    { id: p2Id, name: 'Perfume 2', slug: 'perfume-2', price: 4990, main_image_url: 'img2.webp', active: true, status: 'Published' },
+    { commerce_kind:'standard', id: p1Id, name: 'Perfume 1', slug: 'perfume-1', price: 3990, main_image_url: 'img1.webp', active: true, status: 'Published' },
+    { commerce_kind:'standard', id: p2Id, name: 'Perfume 2', slug: 'perfume-2', price: 4990, main_image_url: 'img2.webp', active: true, status: 'Published' },
   )
 
   // Assign products
@@ -373,7 +378,7 @@ test('one product can belong to multiple collections without a legacy text assig
   const first = await request(api, '', { method: 'POST', actor: 'manager', body: sampleCollection({ name: 'First Edit', slug: 'first-edit' }) })
   const second = await request(api, '', { method: 'POST', actor: 'manager', body: sampleCollection({ name: 'Second Edit', slug: 'second-edit' }) })
   const productId = randomUUID()
-  api.db.products.push({ id: productId, name: 'Shared Scent', slug: 'shared-scent', price: 3990, main_image_url: 'image.webp', active: true, status: 'Published', collection: 'Legacy Label' })
+  api.db.products.push({ commerce_kind:'standard', id: productId, name: 'Shared Scent', slug: 'shared-scent', price: 3990, main_image_url: 'image.webp', active: true, status: 'Published', collection: 'Legacy Label' })
 
   for (const collectionId of [first.body.data.id, second.body.data.id]) {
     const response = await request(api, `/${collectionId}/products`, { method: 'PUT', actor: 'manager', body: { productIds: [productId] } })
@@ -383,6 +388,21 @@ test('one product can belong to multiple collections without a legacy text assig
   }
   assert.equal(api.db.product_collections.filter((link) => link.product_id === productId).length, 2)
   assert.equal(api.db.products.find((product) => product.id === productId).collection, 'Legacy Label')
+})
+
+test('banner reuse rejects missing identities, unknown media and withdrawn product references without writes', async () => {
+  for (const invalid of ['missing identity', 'unknown media', 'withdrawn product']) {
+    const api = await start()
+    const input = sampleCollection()
+    if (invalid === 'missing identity') delete input.bannerCloudinaryPublicId
+    if (invalid === 'unknown media') input.bannerCloudinaryPublicId = 'fixture/not-recorded'
+    if (invalid === 'withdrawn product') api.db.products[0].active = false
+    const before = structuredClone(api.db)
+    const response = await request(api, '', { method: 'POST', actor: 'owner', body: input })
+    assert.equal(response.status, 400, invalid)
+    assert.equal(response.body.error.code, 'INVALID_BANNER_REFERENCE', invalid)
+    assert.deepEqual(api.db, before, 'Rejected banner selection must not mutate records or audits')
+  }
 })
 
 test('collection architecture maintains isolation from prototype files', () => {
@@ -398,6 +418,14 @@ test('collection architecture maintains isolation from prototype files', () => {
 function mockClient(db) {
   return {
     from: (table) => new MockQuery(db, table),
+    async rpc(name,args) {
+      assert.equal(name,'save_normal_collection_products')
+      if(args.p_product_ids.some(id=>!db.products.some(p=>p.id===id&&['standard','tester'].includes(p.commerce_kind))))return {error:{code:'23514'}}
+      db.product_collections=db.product_collections.filter(pc=>pc.collection_id!==args.p_collection_id||!db.products.some(p=>p.id===pc.product_id&&['standard','tester'].includes(p.commerce_kind)))
+      db.product_collections.push(...args.p_product_ids.map((product_id,i)=>({product_id,collection_id:args.p_collection_id,display_order:i+1})))
+      db.audits.push({action:'collection.assign_products',resource_id:args.p_collection_id})
+      return {data:{success:true,count:args.p_product_ids.length},error:null}
+    },
   }
 }
 
@@ -415,6 +443,7 @@ class MockQuery {
     if (opts.count) this.count = opts.count
     return this
   }
+  in(key, values) { this.filters.push(row => key==='products.commerce_kind' ? values.includes(this.db.products.find(p=>p.id===row.product_id)?.commerce_kind) : values.includes(row[key])); return this }
   eq(key, value) {
     this.filters.push((row) => row[key] === value)
     return this
@@ -445,6 +474,8 @@ class MockQuery {
     this.slice = [from, to]
     return this
   }
+  contains(key, values) { this.filters.push(row => Array.isArray(row[key]) && values.every(value => row[key].includes(value))); return this }
+  limit(count) { this.slice = [0, count - 1]; return this }
   insert(value) {
     this.mode = 'insert'
     this.value = value

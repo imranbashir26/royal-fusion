@@ -108,4 +108,28 @@ export const adminAuthClient = {
     }
     return (await response.json() as { data: T }).data
   },
+  async protectedUpload<T>(path: string, body: FormData, onProgress: (percent: number) => void): Promise<T> {
+    if (!csrfCookie() && !csrfToken) await request('/session')
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', `${API_BASE_URL}${path}`)
+      xhr.withCredentials = true
+      xhr.setRequestHeader('X-RF-CSRF', csrfCookie() || csrfToken)
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) onProgress(Math.min(100, Math.round(event.loaded / event.total * 100)))
+      }
+      xhr.onerror = () => reject(new AdminAuthError('Unable to connect to the media service.', 'MEDIA_NETWORK_ERROR'))
+      xhr.onload = () => {
+        let response: { data?: T; error?: { code?: string; message?: string } } | null = null
+        try { response = JSON.parse(xhr.responseText) } catch { /* handled below */ }
+        if (xhr.status < 200 || xhr.status >= 300 || !response?.data) {
+          reject(new AdminAuthError(response?.error?.message || 'Media upload failed.',
+            response?.error?.code || 'MEDIA_UPLOAD_FAILED', xhr.status))
+          return
+        }
+        resolve(response.data)
+      }
+      xhr.send(body)
+    })
+  },
 }

@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '../components/common/Button'
@@ -8,8 +7,9 @@ import { EmptyState } from '../components/common/EmptyState'
 import { PageHeader } from '../components/common/PageHeader'
 import { ProductGrid } from '../components/products/ProductGrid'
 import { scentNotes } from '../data/scentNotes'
-import { catalogRouteCategory, compareNewArrivals, matchesCatalogFacets } from '../services/catalogFacets'
+import { catalogRouteCategory, compareNewArrivals, highlightFilterFromParams, matchesCatalogFacets, type HighlightFilter } from '../services/catalogFacets'
 import { collectionProductIdsForSlug } from '../services/productionMappers'
+import {productDisplayPrice} from '../services/productVariants'
 import { useStorefront } from '../storefront/StorefrontProvider'
 import { cn } from '../utils/cn'
 import { formatCurrency } from '../utils/format'
@@ -23,45 +23,69 @@ const sortOptions = [
 ]
 
 const genders = ['Men', 'Women', 'Unisex']
-const scentFamilies = ['All', ...scentNotes.map((note) => note.name), 'Oud', 'Fresh', 'Spicy', 'Sweet']
+const scentFamilies = [...new Set(['All', ...scentNotes.map((note) => note.name), 'Oud', 'Fresh', 'Spicy', 'Sweet'])]
 
 export function ShopPage() {
   const { products, categories, collections = [] } = useStorefront()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const collectionSlug = searchParams.get('collection')
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState(catalogRouteCategory(searchParams.get('category')))
-  const [gender, setGender] = useState(searchParams.get('gender') ?? 'All')
-  const [scent, setScent] = useState(searchParams.get('scent') ?? 'All')
-  const [maxPrice, setMaxPrice] = useState(7000)
-  const [minRating, setMinRating] = useState(false)
-  const [bestOnly, setBestOnly] = useState(searchParams.get('best') === 'true')
-  const [newOnly, setNewOnly] = useState(searchParams.get('new') === 'true')
-  const [attarsOnly, setAttarsOnly] = useState(searchParams.get('category') === 'Attars')
-  const [sort, setSort] = useState(() => {
-    if (searchParams.get('best') === 'true') return 'Best Selling'
-    const s = searchParams.get('sort')
-    if (s && sortOptions.includes(s)) return s
-    return 'Featured'
-  })
+  const query = searchParams.get('q') ?? ''
+  const category = catalogRouteCategory(searchParams.get('category'))
+  const gender = searchParams.get('gender') ?? 'All'
+  const scent = searchParams.get('scent') ?? 'All'
+  const requestedPrice = searchParams.get('maxPrice')
+  const maxPrice = requestedPrice !== null && Number.isFinite(Number(requestedPrice))
+    ? Math.max(0, Math.min(7000, Number(requestedPrice)))
+    : 7000
+  const highlight = highlightFilterFromParams(searchParams)
+  const requestedSort = searchParams.get('sort')
+  const sort = requestedSort && sortOptions.includes(requestedSort)
+    ? requestedSort
+    : highlight === 'best'
+      ? 'Best Selling'
+      : highlight === 'new'
+        ? 'New Arrivals'
+        : 'Featured'
   const [isFilterOpen, setIsFilterOpen] = useState(false)
 
   useEffect(() => {
-    setCategory(catalogRouteCategory(searchParams.get('category')))
-    setGender(searchParams.get('gender') ?? 'All')
-    setScent(searchParams.get('scent') ?? 'All')
-    setBestOnly(searchParams.get('best') === 'true')
-    setNewOnly(searchParams.get('new') === 'true')
-    setAttarsOnly(searchParams.get('category') === 'Attars')
-    if (searchParams.get('best') === 'true') {
-      setSort('Best Selling')
-    } else {
-      const s = searchParams.get('sort')
-      if (s && sortOptions.includes(s)) {
-        setSort(s)
-      }
-    }
-  }, [searchParams])
+    if (!isFilterOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsFilterOpen(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [isFilterOpen])
+
+  const updateFilter = (key: string, value: string | null, replace = true) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === null) next.delete(key)
+    else next.set(key, value)
+    setSearchParams(next, { replace })
+  }
+
+  const updateHighlight = (value: HighlightFilter) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('best')
+    next.delete('new')
+    next.delete('rating')
+    if (value === 'best') next.set('best', 'true')
+    if (value === 'new') next.set('new', 'true')
+    if (value === 'rating') next.set('rating', '4.8')
+    setSearchParams(next, { replace: true })
+  }
+
+  const categoryOptions = useMemo(() => {
+    const seen = new Set<string>()
+    return categories.flatMap((item) => {
+      const slug = catalogRouteCategory(item.slug || item.name)
+      if (seen.has(slug)) return []
+      seen.add(slug)
+      return [{ slug, name: slug === 'perfumes' ? 'Perfumes' : item.name }]
+    })
+  }, [categories])
+
+  const categoryCounts = useMemo(() => Object.fromEntries(categoryOptions.map(({ slug }) => [
+    slug, products.filter((product) => matchesCatalogFacets(product, { category: slug, gender: 'All', highlight: 'none', attarsOnly: false })).length,
+  ])), [categoryOptions, products])
 
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase()
@@ -77,54 +101,43 @@ export function ShopPage() {
       return (
         (!assignedIds || assignedIds.has(product.id)) &&
         matchesSearch &&
-        matchesCatalogFacets(product, { category, gender, bestOnly, newOnly, attarsOnly }) &&
+        matchesCatalogFacets(product, { category, gender, highlight, attarsOnly: false }) &&
         (scent === 'All' || product.scentFamily === scent) &&
-        product.price <= maxPrice &&
-        (!minRating || (product.rating !== null && product.rating >= 4.8))
+        (productDisplayPrice(product) === null || productDisplayPrice(product)! <= maxPrice)
       )
     })
 
     return result.sort((a, b) => {
       if (sort === 'Best Selling') return Number(b.isBestSeller) - Number(a.isBestSeller)
-      if (sort === 'Price Low to High') return a.price - b.price
-      if (sort === 'Price High to Low') return b.price - a.price
+      if (sort === 'Price Low to High' || sort === 'Price High to Low') {
+        const first = productDisplayPrice(a), second = productDisplayPrice(b)
+        if (first === null) return second === null ? 0 : 1
+        if (second === null) return -1
+        return sort === 'Price Low to High' ? first - second : second - first
+      }
       if (sort === 'New Arrivals') return compareNewArrivals(a, b)
       return Number(b.isFeatured) - Number(a.isFeatured)
     })
-  }, [attarsOnly, bestOnly, category, collectionSlug, collections, gender, maxPrice, minRating, newOnly, products, query, scent, sort])
+  }, [category, collectionSlug, collections, gender, highlight, maxPrice, products, query, scent, sort])
 
   const resetFilters = () => {
-    setCategory('All')
-    setGender('All')
-    setScent('All')
-    setMaxPrice(7000)
-    setMinRating(false)
-    setBestOnly(false)
-    setNewOnly(false)
-    setAttarsOnly(false)
-    setQuery('')
-    setSort('Featured')
+    setSearchParams(new URLSearchParams(), { replace: true })
   }
 
   const filterPanel = (
     <FilterPanel
-      attarsOnly={attarsOnly}
-      bestOnly={bestOnly}
-      newOnly={newOnly}
-      categories={categories}
+      highlight={highlight}
+      categories={categoryOptions}
+      categoryCounts={categoryCounts}
       category={category}
       gender={gender}
       maxPrice={maxPrice}
-      minRating={minRating}
-      onAttarsOnlyChange={setAttarsOnly}
-      onBestOnlyChange={setBestOnly}
-      onNewOnlyChange={setNewOnly}
-      onCategoryChange={setCategory}
-      onGenderChange={setGender}
-      onMaxPriceChange={setMaxPrice}
-      onMinRatingChange={setMinRating}
+      onHighlightChange={updateHighlight}
+      onCategoryChange={(value) => updateFilter('category', value === 'perfumes' ? null : value, false)}
+      onGenderChange={(value) => updateFilter('gender', value === 'All' ? null : value)}
+      onMaxPriceChange={(value) => updateFilter('maxPrice', value === 7000 ? null : String(value))}
       onReset={resetFilters}
-      onScentChange={setScent}
+      onScentChange={(value) => updateFilter('scent', value === 'All' ? null : value)}
       scent={scent}
     />
   )
@@ -143,7 +156,7 @@ export function ShopPage() {
             <Search className="h-5 w-5 text-oldgold" aria-hidden="true" />
             <input
               className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-brownroyal outline-none placeholder:text-brownroyal/45"
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => updateFilter('q', event.target.value || null)}
               placeholder="Search perfumes, attars, oud, floral..."
               value={query}
             />
@@ -151,6 +164,8 @@ export function ShopPage() {
 
           <button
             className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-champagne/35 bg-ivory px-5 text-sm font-bold text-brownroyal shadow-sm lg:hidden"
+            aria-controls="shop-mobile-filters"
+            aria-expanded={isFilterOpen}
             onClick={() => setIsFilterOpen(true)}
             type="button"
           >
@@ -161,7 +176,8 @@ export function ShopPage() {
           <label className="relative">
             <select
               className="h-12 w-full appearance-none rounded-full border border-champagne/35 bg-ivory px-5 pr-11 text-sm font-bold text-brownroyal shadow-sm outline-none lg:w-56"
-              onChange={(event) => setSort(event.target.value)}
+              aria-label="Sort products"
+              onChange={(event) => updateFilter('sort', event.target.value === 'Featured' ? null : event.target.value)}
               value={sort}
             >
               {sortOptions.map((option) => (
@@ -172,9 +188,9 @@ export function ShopPage() {
           </label>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(250px,290px)_minmax(0,1fr)]">
           <aside className="hidden lg:block">{filterPanel}</aside>
-          <div>
+          <div className="min-w-0">
             <div className="mb-5 flex items-center justify-between gap-4">
               <p className="text-sm font-semibold text-brownroyal/65">
                 Showing {filteredProducts.length} luxury fragrance
@@ -209,6 +225,10 @@ export function ShopPage() {
             onClick={() => setIsFilterOpen(false)}
           >
             <motion.aside
+              aria-label="Filters"
+              aria-modal="true"
+              id="shop-mobile-filters"
+              role="dialog"
               className="ml-auto h-full w-full max-w-sm overflow-y-auto bg-ivory p-5 shadow-2xl"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
@@ -240,135 +260,102 @@ export function ShopPage() {
 
 function FilterPanel({
   categories,
+  categoryCounts,
   category,
   gender,
   scent,
   maxPrice,
-  minRating,
-  bestOnly,
-  newOnly,
-  attarsOnly,
+  highlight,
   onCategoryChange,
   onGenderChange,
   onScentChange,
   onMaxPriceChange,
-  onMinRatingChange,
-  onBestOnlyChange,
-  onNewOnlyChange,
-  onAttarsOnlyChange,
+  onHighlightChange,
   onReset,
 }: {
   category: string
   gender: string
   scent: string
   maxPrice: number
-  minRating: boolean
-  bestOnly: boolean
-  newOnly: boolean
-  attarsOnly: boolean
-  categories: Array<{ name: string }>
+  highlight: HighlightFilter
+  categories: Array<{ name: string; slug: string }>
+  categoryCounts: Record<string, number>
   onCategoryChange: (value: string) => void
   onGenderChange: (value: string) => void
   onScentChange: (value: string) => void
   onMaxPriceChange: (value: number) => void
-  onMinRatingChange: (value: boolean) => void
-  onBestOnlyChange: (value: boolean) => void
-  onNewOnlyChange: (value: boolean) => void
-  onAttarsOnlyChange: (value: boolean) => void
+  onHighlightChange: (value: HighlightFilter) => void
   onReset: () => void
 }) {
   return (
-    <div className="rounded-lg border border-champagne/25 bg-ivory/88 p-5 shadow-sm">
-      <div className="mb-5 flex items-center justify-between">
-        <h2 className="font-serif text-2xl font-semibold text-burgundy">Refine</h2>
-        <button className="text-sm font-bold text-oldgold" onClick={onReset} type="button">
+    <div className="rounded-xl border border-champagne/30 bg-ivory/95 p-5 shadow-[0_8px_30px_rgba(48,35,30,0.05)]">
+      <div className="flex items-center justify-between gap-3 border-b border-champagne/25 pb-5">
+        <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold text-burgundy">
+          <SlidersHorizontal className="h-5 w-5 text-oldgold" aria-hidden="true" /> Filters
+        </h2>
+        <button className="rounded px-2 py-1 text-xs font-bold uppercase tracking-wider text-oldgold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy" onClick={onReset} type="button">
           Reset
         </button>
       </div>
-      <FilterGroup title="Category">
-        {['All', ...categories.map((item) => item.name)].map((item) => (
-          <FilterChip active={category === item} key={item} onClick={() => onCategoryChange(item)}>
-            {item}
-          </FilterChip>
-        ))}
-      </FilterGroup>
-      <FilterGroup title="Gender">
-        {['All', ...genders].map((item) => (
-          <FilterChip active={gender === item} key={item} onClick={() => onGenderChange(item)}>
-            {item}
-          </FilterChip>
-        ))}
-      </FilterGroup>
-      <FilterGroup title="Scent Family">
-        {scentFamilies.map((item) => (
-          <FilterChip active={scent === item} key={item} onClick={() => onScentChange(item)}>
-            {item}
-          </FilterChip>
-        ))}
-      </FilterGroup>
-      <FilterGroup title={`Price Range ${formatCurrency(maxPrice)}`}>
-        <input
-          className="w-full accent-burgundy"
-          max={7000}
-          min={1500}
-          onChange={(event) => onMaxPriceChange(Number(event.target.value))}
-          step={250}
-          type="range"
-          value={maxPrice}
-        />
-      </FilterGroup>
-      <div className="space-y-3">
-        <ToggleRow checked={minRating} label="Rating 4.8+" onChange={onMinRatingChange} />
-        <ToggleRow checked={bestOnly} label="Best sellers only" onChange={onBestOnlyChange} />
-        <ToggleRow checked={newOnly} label="New arrivals only" onChange={onNewOnlyChange} />
-        <ToggleRow checked={attarsOnly} label="Attars only" onChange={onAttarsOnlyChange} />
+      <div className="divide-y divide-champagne/25">
+        <section className="py-5" aria-label="Category">
+          <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-oldgold">Category</h3>
+          <fieldset className="space-y-1.5">
+            <legend className="sr-only">Category</legend>
+            {categories.map((item) => (
+              <label className={cn(
+                'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-burgundy',
+                category === item.slug ? 'border-burgundy bg-burgundy/8 font-bold text-burgundy' : 'border-transparent text-brownroyal hover:border-champagne/35 hover:bg-marble',
+              )} key={item.slug}>
+                <input className="sr-only" type="radio" name="shop-category" value={item.slug} checked={category === item.slug} onChange={() => onCategoryChange(item.slug)} />
+                <span>{item.name}</span><span className="tabular-nums text-xs text-brownroyal/55">{categoryCounts[item.slug] ?? 0}</span>
+              </label>
+            ))}
+          </fieldset>
+        </section>
+        <section className="space-y-4 py-5" aria-label="Fragrance profile">
+          <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-oldgold">Fragrance profile</h3>
+          <label className="block text-sm font-semibold text-brownroyal">Gender
+            <select className="mt-2 min-h-11 w-full rounded-lg border border-champagne/35 bg-white px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-burgundy" value={gender} onChange={(event) => onGenderChange(event.target.value)}>
+              {['All', ...genders].map((item) => <option key={item} value={item}>{item === 'All' ? 'Any gender' : item}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-semibold text-brownroyal">Scent family
+            <select className="mt-2 min-h-11 w-full rounded-lg border border-champagne/35 bg-white px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-burgundy" value={scent} onChange={(event) => onScentChange(event.target.value)}>
+              {scentFamilies.map((item) => <option key={item} value={item}>{item === 'All' ? 'All scent families' : item}</option>)}
+            </select>
+          </label>
+        </section>
+        <section className="py-5" aria-label="Maximum price">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-oldgold">Maximum price</h3>
+            <output className="text-sm font-bold tabular-nums text-burgundy">{formatCurrency(maxPrice)}</output>
+          </div>
+          <input aria-label="Maximum price" className="mt-4 w-full accent-burgundy" max={7000} min={0} onChange={(event) => onMaxPriceChange(Number(event.target.value))} step={100} type="range" value={maxPrice} />
+          <div className="mt-1 flex justify-between text-xs tabular-nums text-brownroyal/55"><span>{formatCurrency(0)}</span><span>{formatCurrency(7000)}</span></div>
+        </section>
+        <fieldset className="space-y-2 pt-5" aria-label="Highlights and rating">
+          <legend className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-oldgold">Highlights & rating</legend>
+          <HighlightRow checked={highlight === 'none'} label="No preference" value="none" onChange={onHighlightChange} />
+          <HighlightRow checked={highlight === 'best'} label="Best sellers only" value="best" onChange={onHighlightChange} />
+          <HighlightRow checked={highlight === 'new'} label="New arrivals only" value="new" onChange={onHighlightChange} />
+          <HighlightRow checked={highlight === 'rating'} label="Rating 4.8+" value="rating" onChange={onHighlightChange} />
+        </fieldset>
       </div>
     </div>
   )
 }
 
-function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="mb-6">
-      <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-oldgold">{title}</h3>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
-  )
-}
-
-function FilterChip({
-  active,
-  children,
-  onClick,
-}: {
-  active: boolean
-  children: ReactNode
-  onClick: () => void
-}) {
-  return (
-    <button
-      className={cn(
-        'rounded-full border px-3 py-2 text-xs font-bold transition',
-        active
-          ? 'border-burgundy bg-burgundy text-ivory'
-          : 'border-champagne/35 bg-marble text-brownroyal hover:border-oldgold',
-      )}
-      onClick={onClick}
-      type="button"
-    >
-      {children}
-    </button>
-  )
-}
-
-function ToggleRow({
+function HighlightRow({
   checked,
   label,
+  value,
   onChange,
 }: {
   checked: boolean
   label: string
-  onChange: (value: boolean) => void
+  value: HighlightFilter
+  onChange: (value: HighlightFilter) => void
 }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-champagne/25 bg-marble/70 px-4 py-3 text-sm font-semibold text-brownroyal">
@@ -376,8 +363,10 @@ function ToggleRow({
       <input
         checked={checked}
         className="h-4 w-4 accent-burgundy"
-        onChange={(event) => onChange(event.target.checked)}
-        type="checkbox"
+        name="shop-highlight"
+        onChange={() => onChange(value)}
+        type="radio"
+        value={value}
       />
     </label>
   )

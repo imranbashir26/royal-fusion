@@ -10,19 +10,20 @@ import { useStorefront } from '../../storefront/StorefrontProvider'
 
 const HERO_INTRO_REVEAL_DELAY_SECONDS = 1.62
 
-function CampaignMedia() {
+function CampaignMedia({ preview = false }: { preview?: boolean }) {
   const reducedMotion = useReducedMotion()
   const videoRef = useRef<HTMLVideoElement>(null)
   const [canPlay, setCanPlay] = useState(false)
   const [videoReady, setVideoReady] = useState(false)
 
   useEffect(() => {
+    if (preview) return
     const media = window.matchMedia('(min-width: 640px) and (prefers-reduced-motion: no-preference)')
     const update = () => setCanPlay(media.matches)
     update()
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
-  }, [])
+  }, [preview])
 
   useEffect(() => {
     const video = videoRef.current
@@ -91,9 +92,10 @@ function CampaignMedia() {
   )
 }
 
-export function HeroSection() {
+export function HeroSection({ preview = false }: { preview?: boolean } = {}) {
   const { homepage, banners } = useStorefront()
-  const shouldReduceMotion = useReducedMotion()
+  const prefersReducedMotion = useReducedMotion()
+  const shouldReduceMotion = preview || prefersReducedMotion
 
   // 1. Check for active promotional banner positioned at 'Homepage hero'
   const activeHeroBanner = banners?.find(
@@ -132,9 +134,9 @@ export function HeroSection() {
       : rawSubtitle
 
   const rawPrimaryCta = String(
-    activeHeroBanner?.ctaText ??
-      homepage.heroPrimaryCtaLabel ??
-      homepage.primaryCtaText ??
+    activeHeroBanner?.ctaText ||
+      homepage.heroPrimaryCtaLabel ||
+      homepage.primaryCtaText ||
       '',
   )
   const primaryCtaText =
@@ -143,9 +145,9 @@ export function HeroSection() {
       : rawPrimaryCta
 
   const primaryCtaLink = String(
-    activeHeroBanner?.ctaLink ??
-      homepage.heroPrimaryCtaUrl ??
-      homepage.primaryCtaLink ??
+    activeHeroBanner?.ctaLink ||
+      homepage.heroPrimaryCtaUrl ||
+      homepage.primaryCtaLink ||
       '/collections',
   )
 
@@ -178,12 +180,12 @@ export function HeroSection() {
   const useLocalCampaign = !hasCustomHeroImage
 
   const heroImageAlt = String(
-    homepage.heroImageAlt ??
+    activeHeroBanner?.imageAlt || homepage.heroImageAlt ||
       'Royal Fusion signature perfume bottle presented in a luxury palace interior',
   )
 
   const shouldSyncWithIntro =
-    typeof window !== 'undefined' &&
+    !preview && typeof window !== 'undefined' &&
     !window.sessionStorage.getItem('royal-fusion-intro-played')
 
   if (!heroEnabled) {
@@ -191,7 +193,7 @@ export function HeroSection() {
   }
 
   // Animation delay calculation
-  const baseDelay = shouldSyncWithIntro ? HERO_INTRO_REVEAL_DELAY_SECONDS : 0.05
+  const baseDelay = preview ? 0 : shouldSyncWithIntro ? HERO_INTRO_REVEAL_DELAY_SECONDS : 0.05
   const animDuration = shouldReduceMotion ? 0 : 0.65
 
   // Parse multiline headline if newline is present
@@ -205,7 +207,7 @@ export function HeroSection() {
       className={`relative overflow-hidden bg-warm-ivory hero-viewport-height flex items-center${useLocalCampaign ? ' hero-animated-campaign' : ''}`}
     >
       {/* Edge-to-Edge Campaign Artwork & Atmospheric Overlay */}
-      {useLocalCampaign ? <CampaignMedia /> : <motion.div
+      {useLocalCampaign ? <CampaignMedia preview={preview} /> : <motion.div
         animate={{ opacity: 1 }}
         className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none"
         initial={shouldReduceMotion ? false : { opacity: 0.9 }}

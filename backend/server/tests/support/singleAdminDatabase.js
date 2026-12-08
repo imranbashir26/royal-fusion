@@ -77,7 +77,7 @@ export async function productionShapedAdminDatabase() {
 }
 export async function applyRelease(db, name, admin) {
   await db.query("select set_config('royal_fusion.approved_admin_uuid',$1,false)", [admin])
-  try { await db.exec(await readFile(new URL(`../../../supabase/release-migrations/${name}`,import.meta.url),'utf8')) }
+  try { await db.exec((await readFile(new URL(`../../../supabase/release-migrations/${name}`,import.meta.url),'utf8')).replaceAll('\r\n','\n')) }
   catch (error) { await db.exec('rollback'); throw new Error(error.message + (error.position ? " near: " + error.query?.slice(Number(error.position)-80,Number(error.position)+100) : ""), {cause:{code:error.code}}) }
 }
 // Disposable, bound-parameter SQL adapter for the actual session/profile services.

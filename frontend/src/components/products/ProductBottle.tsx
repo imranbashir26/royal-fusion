@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { Crown } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { cn } from '../../utils/cn'
 
 const palettes: Record<
@@ -84,6 +84,8 @@ export function ProductBottle({
   className,
 }: ProductBottleProps) {
   const isImageSource = tone.startsWith('/') || tone.startsWith('http')
+  const [broken, setBroken] = useState(false)
+  useEffect(() => setBroken(false), [tone])
   const palette = palettes[tone] ?? palettes['ruby-amber']
 
   const Bottle = floating ? motion.div : 'div'
@@ -102,13 +104,14 @@ export function ProductBottle({
         }
         : {})}
     >
-      {isImageSource ? (
+      {isImageSource && !broken ? (
         <img
           alt={`${name} product image`}
           className="h-full w-full rounded-lg object-contain drop-shadow-2xl"
           decoding="async"
           loading="lazy"
           src={tone}
+          onError={() => setBroken(true)}
         />
       ) : (
         <>

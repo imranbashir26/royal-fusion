@@ -1,27 +1,28 @@
-import { Heart, ShoppingBag } from 'lucide-react'
-import type { MouseEvent } from 'react'
+import { Heart, ShoppingBag, Package } from 'lucide-react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { RatingStars } from '../common/RatingStars'
 import { useCartStore } from '../../store/cartStore'
 import { useWishlistStore } from '../../store/wishlistStore'
 import type { Product } from '../../types'
 import { cn } from '../../utils/cn'
-import { formatCurrency } from '../../utils/format'
-import { defaultVariant, variantPrice } from '../../services/productVariants'
+import { defaultVariant } from '../../services/productVariants'
+import {ProductPrice} from './ProductPrice'
+import { primaryProductBadge } from '../../services/productBadges'
 
 interface ProductCardProps {
   product: Product
   compact?: boolean
   className?: string
+  actions?: ReactNode
 }
 
-export function ProductCard({ product, className }: ProductCardProps) {
+export function ProductCard({ product, className, actions }: ProductCardProps) {
   const addItem = useCartStore((state) => state.addItem)
   const variant = defaultVariant(product)
   const inCart = useCartStore((state) => state.items.filter((item) => item.variantId === variant?.id)
     .reduce((total, item) => total + item.quantity, 0))
   const canAdd = Boolean(variant && inCart < Math.min(99, variant.stockQuantity))
-  const price = variant ? variantPrice(variant) : product.price
   const toggleWishlist = useWishlistStore((state) => state.toggle)
   const isWishlisted = useWishlistStore((state) => state.productIds.includes(product.id))
 
@@ -39,9 +40,12 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
   const defaultImage = product.cardImage || product.image
   const hoverImage = product.cardHoverImage
-  const hasHoverImage = Boolean(hoverImage && hoverImage.trim() !== '' && hoverImage !== defaultImage)
+  const [displayImage, setDisplayImage] = useState(defaultImage)
+  const [hoverBroken, setHoverBroken] = useState(false)
+  useEffect(() => { setDisplayImage(defaultImage); setHoverBroken(false) }, [defaultImage, hoverImage])
+  const hasHoverImage = Boolean(!hoverBroken && hoverImage && hoverImage.trim() !== '' && hoverImage !== displayImage)
   const backgroundColor = product.cardBackgroundColor || '#E7C78F'
-  const hasDiscount = Boolean(product.oldPrice && product.oldPrice > price)
+  const badge = primaryProductBadge(product)
 
   return (
     <article
@@ -56,9 +60,9 @@ export function ProductCard({ product, className }: ProductCardProps) {
         style={{ backgroundColor }}
       >
         {/* Product Badge */}
-        {product.badge && (
+        {badge && (
           <div className="absolute left-3 top-3 z-10 rounded-full border border-champagne/30 bg-royal-burgundy px-2.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-white shadow-xs sm:text-[11px]">
-            {product.badge}
+            {badge}
           </div>
         )}
 
@@ -82,7 +86,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
           to={`/product/${product.slug}`}
         >
           {/* Default Product Card PNG */}
-          <img
+          {displayImage ? <img
             alt={product.name}
             className={cn(
               'relative z-0 h-[82%] w-auto max-w-[82%] object-contain transition-opacity duration-400 ease-out will-change-opacity motion-reduce:transition-none',
@@ -90,8 +94,9 @@ export function ProductCard({ product, className }: ProductCardProps) {
             )}
             decoding="async"
             loading="lazy"
-            src={defaultImage}
-          />
+            src={displayImage}
+            onError={() => setDisplayImage(current => current !== product.image ? product.image : '')}
+          /> : <span className="flex flex-col items-center gap-2 text-royal-burgundy"><Package aria-hidden="true" className="h-10 w-10" />{product.name}</span>}
 
           {/* Hover Photoshoot/Lifestyle Image */}
           {hasHoverImage && (
@@ -101,6 +106,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
               decoding="async"
               loading="lazy"
               src={hoverImage}
+              onError={() => setHoverBroken(true)}
             />
           )}
         </Link>
@@ -128,13 +134,8 @@ export function ProductCard({ product, className }: ProductCardProps) {
           <div className="flex flex-wrap items-baseline justify-between gap-1.5 pt-1">
             <div className="flex items-baseline gap-1.5 sm:gap-2">
               <span className="font-sans text-sm font-bold text-espresso sm:text-base lg:text-[19px]">
-                {formatCurrency(price)}
+                <ProductPrice product={product} variant={variant} />
               </span>
-              {hasDiscount && (
-                <span className="font-sans text-[11px] text-muted-taupe line-through sm:text-xs">
-                  {formatCurrency(product.oldPrice!)}
-                </span>
-              )}
             </div>
             {product.scentFamily && (
               <span className="rounded-full border border-soft-border/70 bg-soft-cream/80 px-2 py-0.5 font-sans text-[9px] font-medium text-espresso/80 sm:text-[11px]">
@@ -146,6 +147,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
         {/* Primary CTA: Add to Cart */}
         <div className="pt-3 sm:pt-4">
+          {actions ?? (
           <button
             aria-label={`Add ${product.name} to cart`}
             className="flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-royal-burgundy font-sans text-xs font-semibold text-white shadow-xs transition hover:bg-deep-wine active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-burgundy focus-visible:ring-offset-2 sm:h-11 sm:gap-2 sm:text-sm lg:h-12"
@@ -156,6 +158,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
             <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             <span>Add to Cart</span>
           </button>
+          )}
         </div>
       </div>
     </article>

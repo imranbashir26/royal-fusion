@@ -6,7 +6,7 @@ import {
   requireAuthenticatedCsrf,
   sendCode,
 } from '../middleware/authSecurity.js'
-import { finderPreferenceKeySchema, updateFinderPreferenceSchema } from '../schemas/fragranceFinderAdmin.js'
+import { finderPreferenceKeySchema, updateFinderPreferenceSchema, finderProductSearchSchema } from '../schemas/fragranceFinderAdmin.js'
 import { FinderApiError, FragranceFinderService } from '../services/fragranceFinderService.js'
 
 export function createAdminFragranceFinderV1Router(runtime, { client = runtime.repository.client, logger = console } = {}) {
@@ -25,8 +25,8 @@ export function createAdminFragranceFinderV1Router(runtime, { client = runtime.r
   router.get('/', route(async (_req, res) => {
     res.json({ data: await service.listAdmin() })
   }))
-  router.get('/products', route(async (_req, res) => {
-    res.json({ data: await service.eligibleProducts() })
+  router.get('/products', route(async (req, res) => {
+    res.json({ data: await service.eligibleProducts(Object.keys(req.query).length ? parse(finderProductSearchSchema, req.query) : undefined) })
   }))
   router.put('/:key', createOriginGuard(runtime.config), requireAuthenticatedCsrf(runtime.config), route(async (req, res) => {
     const key = parse(finderPreferenceKeySchema, req.params.key)

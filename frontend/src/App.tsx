@@ -1,13 +1,17 @@
 import { AnimatePresence } from 'framer-motion'
 import type { ElementType, ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useState } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AdminAuthProvider, useAdminAuth } from './admin/AdminAuthProvider'
 import { PageTransition } from './components/animations/PageTransition'
 import { Preloader } from './components/animations/Preloader'
 import { Layout } from './components/layout/Layout'
 import { SeoManager } from './components/layout/SeoManager'
+import { PolicyDelivery } from './components/policies/PolicyDelivery'
+import { RouteScrollManager } from './components/layout/RouteScrollManager'
 import { StorefrontProvider } from './storefront/StorefrontProvider'
+import { PublicBlogProvider, type BlogIntegration } from './blog/PublicBlogProvider'
+import {RouteMetadataProvider} from './services/RouteMetadataProvider'
 
 const AdminLoginPage = lazy(() => import('./admin/AdminLoginPage').then((module) => ({ default: module.AdminLoginPage })))
 const AdminRoutes = lazy(() => import('./admin/AdminRoutes').then((module) => ({ default: module.AdminRoutes })))
@@ -20,16 +24,24 @@ const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((module) => 
 const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage').then((module) => ({ default: module.CheckoutSuccessPage })))
 const CollectionsPage = lazy(() => import('./pages/CollectionsPage').then((module) => ({ default: module.CollectionsPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage').then((module) => ({ default: module.ContactPage })))
+const DiscoveryPacksPage = lazy(() => import('./pages/DiscoveryPacksPage').then((module) => ({ default: module.DiscoveryPacksPage })))
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })))
 const ProductDetailsPage = lazy(() => import('./pages/ProductDetailsPage').then((module) => ({ default: module.ProductDetailsPage })))
 const ShopPage = lazy(() => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage })))
+const TesterPackDetailsPage = lazy(() => import('./pages/TesterPackDetailsPage').then((module) => ({ default: module.TesterPackDetailsPage })))
 const WishlistPage = lazy(() => import('./pages/WishlistPage').then((module) => ({ default: module.WishlistPage })))
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then((module) => ({ default: module.PrivacyPolicyPage })))
+const TermsPage = lazy(() => import('./pages/TermsPage').then((module) => ({ default: module.TermsPage })))
+const ShippingPolicyPage = lazy(() => import('./pages/ShippingPolicyPage').then((module) => ({ default: module.ShippingPolicyPage })))
+const ReturnsRefundsPage = lazy(() => import('./pages/ReturnsRefundsPage').then((module) => ({ default: module.ReturnsRefundsPage })))
 
-function App() {
+function App({ blogIntegration }: { blogIntegration?: BlogIntegration } = {}) {
   return (
-    <StorefrontProvider>
+    <StorefrontProvider legacyBlogs={blogIntegration?.enabled !== true}>
       <AdminAuthProvider>
+        <PublicBlogProvider integration={blogIntegration}><RouteMetadataProvider>
+        <SeoManager />
         <Routes>
           <Route
             path="/admin/login"
@@ -51,6 +63,8 @@ function App() {
           />
           <Route path="/*" element={<PublicApp />} />
         </Routes>
+        <RouteScrollManager />
+        </RouteMetadataProvider></PublicBlogProvider>
       </AdminAuthProvider>
     </StorefrontProvider>
   )
@@ -68,7 +82,6 @@ function PublicApp() {
 
   return (
     <Layout>
-      <SeoManager />
       <AnimatedRoutes />
       <AnimatePresence>
         {isIntroVisible && <Preloader onComplete={handleIntroComplete} />}
@@ -101,12 +114,17 @@ function FullscreenLoader({ label }: { label: string }) {
 
 function publicPage(Page: ElementType) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<main className="min-h-[100svh]" aria-busy="true" />}>
       <PageTransition>
         <Page />
       </PageTransition>
     </Suspense>
   )
+}
+
+function TesterPackRedirect() {
+  const { slugOrId } = useParams()
+  return <Navigate replace to={slugOrId ? `/discovery-packs/${slugOrId}` : '/discovery-packs'} />
 }
 
 function AnimatedRoutes() {
@@ -119,6 +137,10 @@ function AnimatedRoutes() {
         <Route path="/shop" element={publicPage(ShopPage)} />
         <Route path="/product/:slug" element={publicPage(ProductDetailsPage)} />
         <Route path="/collections" element={publicPage(CollectionsPage)} />
+        <Route path="/discovery-packs" element={publicPage(DiscoveryPacksPage)} />
+        <Route path="/discovery-packs/:slugOrId" element={publicPage(TesterPackDetailsPage)} />
+        <Route path="/tester-packs" element={<Navigate replace to="/discovery-packs" />} />
+        <Route path="/tester-packs/:slugOrId" element={<TesterPackRedirect />} />
         <Route path="/attars" element={publicPage(AttarsPage)} />
         <Route path="/blogs" element={publicPage(BlogsPage)} />
         <Route path="/blogs/:slug" element={publicPage(BlogDetailsPage)} />
@@ -128,6 +150,13 @@ function AnimatedRoutes() {
         <Route path="/checkout" element={publicPage(CheckoutPage)} />
         <Route path="/checkout/success" element={publicPage(CheckoutSuccessPage)} />
         <Route path="/wishlist" element={publicPage(WishlistPage)} />
+        <Route path="/privacy-policy" element={<PolicyDelivery policyKey="privacy-policy">{publicPage(PrivacyPolicyPage)}</PolicyDelivery>} />
+        <Route path="/terms-and-conditions" element={<PolicyDelivery policyKey="terms-and-conditions">{publicPage(TermsPage)}</PolicyDelivery>} />
+        <Route path="/terms" element={<Navigate replace to="/terms-and-conditions" />} />
+        <Route path="/terms-of-service" element={<Navigate replace to="/terms-and-conditions" />} />
+        <Route path="/shipping-policy" element={<PolicyDelivery policyKey="shipping-policy">{publicPage(ShippingPolicyPage)}</PolicyDelivery>} />
+        <Route path="/returns-refunds" element={<PolicyDelivery policyKey="returns-refunds">{publicPage(ReturnsRefundsPage)}</PolicyDelivery>} />
+        <Route path="/return-policy" element={<Navigate replace to="/returns-refunds" />} />
         <Route path="*" element={publicPage(NotFoundPage)} />
       </Routes>
     </AnimatePresence>

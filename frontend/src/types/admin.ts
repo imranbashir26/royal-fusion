@@ -27,7 +27,6 @@ export interface AdminDashboardData {
     lowStockProducts: number
     totalProducts: number
     totalCustomers: number
-    newsletterSubscribers: number
   }
   recentOrders: AdminOrder[]
   lowStockProducts: Product[]
@@ -98,6 +97,8 @@ export interface Banner {
   enabled: boolean
   startDate: string
   endDate: string
+  imageAlt?: string
+  displayOrder?: number
 }
 
 export interface Testimonial {
@@ -121,12 +122,6 @@ export interface Customer {
   totalOrders: number
   totalSpending: number
   lastOrderDate: string
-}
-
-export interface NewsletterSubscriber {
-  id: string
-  email: string
-  subscribedAt: string
 }
 
 export interface ContactMessage {

@@ -71,11 +71,18 @@ export const updateCollectionSchema = z.object({
 
 export const collectionIdSchema = z.string().uuid('Invalid collection ID.')
 
+// Banner discovery is a product lookup, not a collection create/update request.
+// No collection ID or saved metadata is required.
+export const collectionBannerOptionsQuerySchema = z.object({
+  productId: z.string().uuid('Choose an existing product to browse its saved photography.'),
+}).strict()
+
 export const listCollectionsSchema = z.object({
   search: z.string().trim().max(100).optional(),
   active: z.enum(['true', 'false', 'all']).optional(),
   featured: z.enum(['true', 'false', 'all']).optional(),
   status: z.string().trim().optional(),
+  includeSummary: z.literal('true').optional(),
 })
 
 export const assignProductsSchema = z.object({

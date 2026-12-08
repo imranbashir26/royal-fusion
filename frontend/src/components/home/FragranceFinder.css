@@ -1,0 +1,17 @@
+/* Recommendation sizing is local to the Finder; Shop and Wishlist cards stay unchanged. */
+#fragrance-finder .finder-product-card > div:first-child {
+  aspect-ratio: 4 / 5;
+  flex-shrink: 0;
+}
+
+#fragrance-finder .finder-product-card > div:last-child {
+  flex: 0 0 13rem;
+  height: 13rem;
+}
+
+@media (min-width: 1024px) {
+  #fragrance-finder .finder-product-card > div:last-child {
+    flex-basis: 15rem;
+    height: 15rem;
+  }
+}

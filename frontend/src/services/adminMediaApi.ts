@@ -13,15 +13,35 @@ export const adminMediaApi = {
     if (typeof options.displayOrder === 'number') {
       formData.append('displayOrder', String(options.displayOrder))
     }
+    if (options.replaceId) formData.append('replaceId', options.replaceId)
+    if (options.replaceUrl) formData.append('replaceUrl', options.replaceUrl)
+    if (options.expectedRevision) formData.append('expectedRevision', options.expectedRevision)
 
+    if (options.onProgress) return adminAuthClient.protectedUpload<UploadMediaResult>('/v1/admin/media', formData, options.onProgress)
     return adminAuthClient.protectedRequest<UploadMediaResult>('/v1/admin/media', {
       method: 'POST',
       body: formData,
     })
   },
 
-  async claim(productId: string, uploadToken: string): Promise<{ success: boolean }> {
-    return adminAuthClient.protectedRequest<{ success: boolean }>('/v1/admin/media/staged/claim', {
+  capabilities(): Promise<{ mediaV2: boolean; imageLimits: Record<string, number>; videoLimits: Record<string, number> }> {
+    return adminAuthClient.protectedRequest('/v1/admin/media/capabilities')
+  },
+
+  list(productId: string): Promise<{ images: number; videos: number; limits: { images: number; videos: number }; catalogRevision: string; items: Array<{
+    id: string; url: string; publicId: string; mediaType: 'image' | 'video'; altText: string; displayOrder: number; isPrimary: boolean; posterUrl?: string
+  }> }> {
+    return adminAuthClient.protectedRequest(`/v1/admin/media/product/${encodeURIComponent(productId)}`)
+  },
+
+  reorderVideos(productId: string, mediaIds: string[]): Promise<{ catalogRevision: string }> {
+    return adminAuthClient.protectedRequest('/v1/admin/media/video-order', {
+      method: 'PATCH', body: JSON.stringify({ productId, mediaIds }),
+    })
+  },
+
+  async claim(productId: string, uploadToken: string): Promise<{ success: boolean; catalogRevision?: string }> {
+    return adminAuthClient.protectedRequest<{ success: boolean; catalogRevision?: string }>('/v1/admin/media/staged/claim', {
       method: 'POST',
       body: JSON.stringify({ productId, uploadToken }),
     })
@@ -36,8 +56,8 @@ export const adminMediaApi = {
 
   async delete(
     options: DeleteMediaOptions
-  ): Promise<{ success: boolean; productId: string; removedUrl?: string }> {
-    return adminAuthClient.protectedRequest<{ success: boolean; productId: string; removedUrl?: string }>(
+  ): Promise<{ success: boolean; productId: string; removedUrl?: string; catalogRevision?: string }> {
+    return adminAuthClient.protectedRequest<{ success: boolean; productId: string; removedUrl?: string; catalogRevision?: string }>(
       '/v1/admin/media',
       {
         method: 'DELETE',

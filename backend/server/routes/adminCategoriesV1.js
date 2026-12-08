@@ -9,6 +9,7 @@ import {
 import { CategoryAdminService, CategoryApiError } from '../services/categoryAdminService.js'
 import {
   categoryIdSchema,
+  categoryImageOptionsQuerySchema,
   createCategorySchema,
   listCategoriesSchema,
   updateCategorySchema,
@@ -40,6 +41,11 @@ export function createAdminCategoriesV1Router(runtime, { client = runtime.reposi
   router.get('/', permit(['categories.manage', 'catalog.read', 'products.read']), route(async (req, res) => {
     const filters = parse(listCategoriesSchema, req.query)
     res.json({ data: await service.list(filters), meta: { requestId: req.requestId } })
+  }))
+
+  router.get('/image-options', permit('categories.manage'), permit('products.read'), route(async(req,res)=>{
+    const {productId}=parse(categoryImageOptionsQuerySchema,req.query)
+    res.json({data:await service.imageOptions(productId),meta:{requestId:req.requestId}})
   }))
 
   router.get('/:id', permit(['categories.manage', 'catalog.read', 'products.read']), route(async (req, res) => {

@@ -25,7 +25,7 @@ export const sanityContentService = {
     const client = getSanityClient()
     if (!client) return null
     const data = await client.fetch<Array<Record<string, unknown>>>(
-      `*[_type == "blogPost" && status == "Published"] | order(publishedAt desc) ${blogFields}`,
+      `*[_type == "blogPost" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))] | order(publishedAt desc, _id asc) ${blogFields}`,
     )
     return data.map(mapSanityBlog)
   },
@@ -34,7 +34,7 @@ export const sanityContentService = {
     const client = getSanityClient()
     if (!client) return null
     const data = await client.fetch<Record<string, unknown> | null>(
-      `*[_type == "blogPost" && status == "Published" && slug.current == $slug][0] ${blogFields}`,
+      `*[_type == "blogPost" && !(_id in path("drafts.**")) && !(_id in path("versions.**")) && slug.current == $slug][0] ${blogFields}`,
       { slug },
     )
     return data ? mapSanityBlog(data) : null
@@ -55,8 +55,6 @@ export const sanityContentService = {
       collectionCopy,
       giftTitle,
       giftCopy,
-      newsletterTitle,
-      newsletterCopy,
       featuredProductSlugs,
       featuredCategorySlugs
     }`)

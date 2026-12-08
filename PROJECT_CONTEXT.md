@@ -1,5 +1,65 @@
 # Royal Fusion Project Context
 
+## Controlled pre-launch source release — 7 December 2026
+
+The Owner authorizes an explicit-file commit and push on
+`codex/prelaunch-release-20261207`, preserving the excluded checkout test and unstaged
+root vercel.json deletion. See `docs/PRELAUNCH_RELEASE_20261207.md` for scope,
+verification evidence, CI/routing limitations and remaining deployment steps.
+Policy content publication/public delivery are approved for the coordinated window;
+no further content review is required. Do not publish or activate as an incidental
+Git action. Ordering/confirmation dispatch remain disabled; Resend/encryption-key
+provisioning and the official-domain connection are deferred. No main-branch push,
+hosting change or production promotion is authorized by the Git operation itself.
+
+## Latest security handoff — 7 December 2026
+
+**Final local security: PASS WITH ACCEPTED EXCEPTIONS.** The Owner temporarily
+accepts the documented Sanity/CLI residual risks, conditional on local-only Studio,
+trusted inputs and isolation from production website/API artifacts. See the latest
+runtime checkpoint in `docs/SECURITY_FINAL_ACCEPTANCE.md`. This is local acceptance,
+not production security approval, ordering enablement or release activation.
+
+Backend/frontend production audits are clean. Whole-installation findings remain
+21 entries (10 High/11 Moderate; 40 advisory IDs), confined to Studio/CLI dependency
+paths. No dependency changes or additional audits/suites were repeated in this phase.
+
+Narrow updates: backend Zod4.6.7/Multer2.5.0, frontend Router7.18.7/Vite8.1.6,
+compatible transitive body-parser2.4.0, IP/query parsers, DOMPurify, HTTP/WebSocket
+copies and tar7.5.24. No new package names, overrides or force fixes. The prior
+callback/error/privacy fixes remain intact. Verification: 184 backend/security,
+32 frontend contract, five browser and one Studio control checks passed (222 distinct
+checks); frontend/Studio TypeScript and frontend production build passed. The first
+account browser case timed out during a concurrent cold run, then passed alone with
+unchanged timeout/assertions; retained evidence records both attempts.
+
+The authorized runtime reload now loads these fixes/packages: backend11344→14396,
+frontend22208→3084, Studio12436→13748. Each has one listener; Studio binds127.0.0.1
+and frontend::1. Backend retains its existing:: binding. Three spaced backend health
+checks returned200 with healthy Supabase connectivity. Recorded assertions:37 against
+the actual listeners and22 against an ephemeral loopback auth runtime using current
+modules, actual nonsecret development policies and synthetic in-memory identities.
+No connected authenticated session was created or refreshed; no business writer ran.
+
+Preserved actual development overrides: MFA=false, guest linking=true,
+secureCookies=false, trustProxy=false, development-loopback allowance=true.
+Confirmation worker/dispatch, ordering, mediaV2, sale scheduling, public policy CMS,
+sitemap and robots publication remain disabled; Studio policy editing remains enabled.
+These development settings are not presented as production security configuration.
+Only this handoff and the security report changed during runtime acceptance. Environment,
+dependency files, application/security code, migrations and intentional exclusions
+remain unchanged. Production hosting/artifact packaging and hardened runtime controls,
+and separately authorized email/ordering activation remain future release gates.
+
+Current functional checkout/guest-claim acceptance remains PASS, documented in
+`docs/CHECKOUT_FINAL_ACCEPTANCE.md` and `docs/GUEST_ORDER_CLAIM_APPLICATION.md`.
+Releases 016/017 are installed and independently POST-verified per the Owner.
+Reuse these checkpoints; do not repeat the 590-check or migration suites, restore
+deleted root `vercel.json`, modify the excluded checkout test, enable ordering,
+send real email or activate other release controls without authorization.
+The prototype inventory below is historical and does not override dated release
+documentation or current implementation.
+
 ## Project Purpose
 
 Royal Fusion is a luxury perfume eCommerce website for a premium fragrance brand. The goal is to deliver a polished storefront and a secure, client-manageable admin system where non-technical staff can manage products, categories, orders, coupons, banners, blogs, testimonials, reviews, newsletter subscribers, contact messages, SEO, shipping, payments, and website settings without editing code.

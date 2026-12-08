@@ -4,12 +4,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { catalogFallback, normalizePrototypeProducts, prototypeCatalogFallback } from '../src/services/catalogFallback.ts'
-import { catalogRouteCategory, compareNewArrivals, matchesCatalogFacets } from '../src/services/catalogFacets.ts'
+import { catalogRouteCategory, compareNewArrivals, highlightFilterFromParams, matchesCatalogFacets } from '../src/services/catalogFacets.ts'
 import { mapProduct, normalizeProductType } from '../src/services/productionMappers.ts'
+import { primaryProductBadge } from '../src/services/productBadges.ts'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const row = {
-  id: 'p1', slug: 'known', name: 'Known', price: 3990, main_image_url: '/known.webp',
+  commerce_kind: 'standard', id: 'p1', slug: 'known', name: 'Known', price: 3990, main_image_url: '/known.webp',
   gender: 'Women', scent_family: 'Floral', category_name: 'For Her', concentration: 'Eau de Parfum',
   is_best_seller: false, is_new_arrival: true, is_featured: true, is_premium: false,
   collection: 'Wrong legacy collection',
@@ -44,14 +45,45 @@ test('Attar sync and Gift Set classification use type, not product name or gende
 
 test('storefront facets use explicit gender and flags; empty Gift Set stays empty', () => {
   const product = mapProduct(row)
-  const options = { category: 'Eau de Parfum', gender: 'Women', bestOnly: false, newOnly: true, attarsOnly: false }
+  const options = { category: 'Eau de Parfum', gender: 'Women', highlight: 'new', attarsOnly: false }
   assert.equal(matchesCatalogFacets(product, options), true)
   assert.equal(matchesCatalogFacets(product, { ...options, gender: 'Men' }), false)
-  assert.equal(matchesCatalogFacets(product, { ...options, bestOnly: true }), false)
+  assert.equal(matchesCatalogFacets(product, { ...options, highlight: 'best' }), false)
   assert.equal(matchesCatalogFacets(product, { ...options, category: 'Gift Set' }), false)
-  assert.equal(catalogRouteCategory('Gift Sets'), 'Gift Set')
-  assert.equal(catalogRouteCategory('Attars'), 'Attar')
+  assert.equal(catalogRouteCategory('Gift Sets'), 'gift-sets')
+  assert.equal(catalogRouteCategory('Attars'), 'attars')
+  assert.equal(catalogRouteCategory(null), 'perfumes')
   assert.deepEqual([mapProduct({ ...row, id: 'older', is_new_arrival: false }), product].sort(compareNewArrivals).map((item) => item.id), ['p1', 'older'])
+})
+
+test('published perfume, attar and tester categories use stable slugs and commerce kind', () => {
+  const perfume = mapProduct({ ...row, id: 'perfume', category_name: 'Perfumes', concentration: '' })
+  const attar = mapProduct({ ...row, id: 'attar', category_name: 'Attars', concentration: '' })
+  const tester = mapProduct({ ...row, id: 'tester', commerce_kind: 'tester', category_name: 'Testers', concentration: '' })
+  const options = { gender: 'All', highlight: 'none', attarsOnly: false }
+  assert.equal(perfume.category, 'Perfumes')
+  assert.equal(tester.category, 'Testers')
+  assert.deepEqual(['perfumes', 'attars', 'testers'].map(category => [perfume, attar, tester].filter(product => matchesCatalogFacets(product, { ...options, category })).map(product => product.id)), [['perfume'], ['attar'], ['tester']])
+  assert.equal(matchesCatalogFacets(mapProduct({ ...row, commerce_kind: 'standard', category_name: 'Testers', concentration: '' }), { ...options, category: 'testers' }), false)
+})
+
+test('highlight query parameters resolve to one deterministic legacy-compatible selection', () => {
+  assert.equal(highlightFilterFromParams(new URLSearchParams()), 'none')
+  assert.equal(highlightFilterFromParams(new URLSearchParams('rating=4.8')), 'rating')
+  assert.equal(highlightFilterFromParams(new URLSearchParams('new=true&rating=4.8')), 'new')
+  assert.equal(highlightFilterFromParams(new URLSearchParams('best=true&new=true&rating=4.8')), 'best')
+  assert.equal(highlightFilterFromParams(new URLSearchParams('best=false&new=false&rating=5')), 'none')
+})
+
+test('manual badges precede saved merchandising flags; Featured requires the explicit flag', () => {
+  const tester = mapProduct({ ...row, commerce_kind: 'tester', category_name: 'Testers', badge: '', is_featured: false, is_new_arrival: false })
+  assert.equal(tester.badge, '')
+  assert.equal(primaryProductBadge(tester), '')
+  assert.equal(primaryProductBadge({ ...tester, badge: 'Featured' }), '')
+  assert.equal(primaryProductBadge({ ...tester, isFeatured: true }), 'Featured')
+  assert.equal(primaryProductBadge({ ...tester, badge: 'Office', isBestSeller: true }), 'Office')
+  assert.equal(primaryProductBadge({ ...tester, isBestSeller: true }), 'Best Seller')
+  assert.equal(primaryProductBadge({ ...tester, isNewArrival: true }), 'New Arrival')
 })
 
 test('production never substitutes bundled or prototype catalog products', () => {

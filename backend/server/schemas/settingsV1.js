@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isSettingsRevision, validateSettingsPatch as validateSupportedPatch } from '../../../shared/storeSettings.js'
 
 const text = (max = 500) => z.string().trim().max(max)
 const safeLink = z.string().trim().max(2048).refine((value) => {
@@ -49,7 +50,7 @@ export const homepagePatchSchema = patch({
   heroImage: safeLink, heroImageAlt: text(300), primaryCtaText: text(100),
   primaryCtaLink: safeLink, secondaryCtaText: text(100), secondaryCtaLink: safeLink,
   collectionTitle: text(200), collectionText: text(1000), promotionalBannerText: text(500),
-  newsletterTitle: text(200), featuredProductIds: z.array(z.uuid()).max(30),
+  featuredProductIds: z.array(z.uuid()).max(30),
   bestSellerProductIds: z.array(z.uuid()).max(30), featuredCategoryIds: z.array(z.uuid()).max(30),
 })
 export const shippingPatchSchema = patch({
@@ -68,5 +69,12 @@ export function validateSettingsPatch(section, body) {
     settings: settingsPatchSchema, homepage: homepagePatchSchema,
     shipping: shippingPatchSchema, payments: paymentsPatchSchema,
   }[section]
+  const supported = validateSupportedPatch(section, body)
+  if (!supported.ok) return { success: false, fieldErrors: supported.errors }
   return schema.safeParse(body)
 }
+
+export const settingsMutationEnvelopeSchema = z.strictObject({
+  patch: z.unknown(),
+  expectedRevision: z.custom(isSettingsRevision),
+})

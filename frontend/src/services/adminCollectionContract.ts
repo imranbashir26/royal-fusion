@@ -20,6 +20,15 @@ export function toCollectionPayload(form: Record<string, unknown>): Record<strin
   for (const field of editableCollectionFields) {
     if (Object.hasOwn(form, field)) payload[field] = form[field]
   }
+  for (const field of ['bannerSecureUrl', 'image', 'imageUrl']) {
+    const value = payload[field]
+    if (Array.isArray(value)) {
+      if (value.length > 1 || (value.length === 1 && typeof value[0] !== 'string')) {
+        throw new Error('Select one collection banner image before saving.')
+      }
+      payload[field] = value[0] ?? ''
+    }
+  }
   if (payload.displayOrder !== undefined && payload.displayOrder !== '') {
     payload.displayOrder = Number(payload.displayOrder)
   }
@@ -29,10 +38,13 @@ export function toCollectionPayload(form: Record<string, unknown>): Record<strin
   if (payload.active !== undefined) {
     payload.active = Boolean(payload.active)
   }
-  if (typeof payload.image === 'string' && !payload.bannerSecureUrl) {
+  // The canonical field, including an explicit clear, takes precedence over DTO aliases.
+  if (payload.bannerSecureUrl !== undefined) {
+    delete payload.image
+    delete payload.imageUrl
+  } else if (typeof payload.image === 'string' && payload.image) {
     payload.bannerSecureUrl = payload.image
-  }
-  if (typeof payload.imageUrl === 'string' && !payload.bannerSecureUrl) {
+  } else if (typeof payload.imageUrl === 'string') {
     payload.bannerSecureUrl = payload.imageUrl
   }
   return payload
@@ -44,6 +56,10 @@ export function collectionErrorMessage(error: unknown): string {
   }
   const status = Number(error.status)
   const code = 'code' in error ? String((error as { code: unknown }).code) : ''
+  if(code==='COLLECTION_COUNTS_UNAVAILABLE')return error.message
+  if (['INVALID_BANNER_REQUEST', 'INVALID_BANNER_SOURCE', 'INVALID_BANNER_REFERENCE', 'BANNER_SOURCE_NOT_FOUND', 'BANNER_LOOKUP_UNAVAILABLE', 'BANNER_METHOD_NOT_ALLOWED'].includes(code)) {
+    return error.message
+  }
   switch (status) {
     case 400:
       return 'Check the collection fields, name, and slug before saving.'
@@ -60,4 +76,17 @@ export function collectionErrorMessage(error: unknown): string {
     default:
       return 'The collection service is unavailable. Try again later.'
   }
+}
+
+export function collectionBannerErrorMessage(error: unknown): string {
+  if (!(error instanceof Error)) return 'Saved banner photography could not be loaded.'
+  if (!('status' in error)) return error.message
+  const status = Number(error.status)
+  const code = 'code' in error ? String(error.code) : ''
+  if (['INVALID_BANNER_REQUEST', 'INVALID_BANNER_SOURCE', 'INVALID_BANNER_REFERENCE', 'BANNER_SOURCE_NOT_FOUND', 'BANNER_LOOKUP_UNAVAILABLE', 'BANNER_METHOD_NOT_ALLOWED'].includes(code)) return error.message
+  if (status === 401 || status === 403) return collectionErrorMessage(error)
+  if ((status === 400 && code === 'INVALID_REQUEST') || status === 404 || status === 405) {
+    return 'The banner lookup route is unavailable or outdated. Restart the backend with the updated Collections API, then select the product again. No collection save is required.'
+  }
+  return 'Saved product photography is temporarily unavailable. Try the banner selector again; collection metadata has not been submitted.'
 }

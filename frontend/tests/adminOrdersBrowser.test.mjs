@@ -64,11 +64,148 @@ function adminFixture(overrides = {}, permissions = ['*']) {
   }
   return admin
 }
-async function setup(t, admin, path = `/admin/orders/${id}`) {
+
+function diagnosticRoute(url) {
+  try {
+    const parsed = new URL(url)
+    if (parsed.origin !== origin) return null
+    if (parsed.pathname.startsWith('/api/v1/auth/')) return 'admin-auth'
+    if (parsed.pathname === '/api/v1/admin/orders') return 'admin-orders-list'
+    if (/^\/api\/v1\/admin\/orders\/[^/]+$/.test(parsed.pathname)) return 'admin-order-detail'
+    if (/^\/api\/v1\/admin\/orders\/[^/]+\/(status|fulfillment|payment|cancel|notes)$/.test(parsed.pathname)) return 'admin-order-mutation'
+  } catch { /* Ignore unrecognized URLs; never emit them. */ }
+  return null
+}
+
+function diagnosticPage(url) {
+  try {
+    const parsed = new URL(url)
+    if (parsed.origin !== origin) return 'other'
+    if (parsed.pathname === '/admin/orders') return 'admin-orders-list'
+    if (/^\/admin\/orders\/[^/]+$/.test(parsed.pathname)) return 'admin-order-detail'
+    if (parsed.pathname === '/admin/login') return 'admin-login'
+  } catch { /* Never emit a raw URL. */ }
+  return 'other'
+}
+
+function diagnosticError(error) {
+  if (error?.name === 'TimeoutError') return 'timeout'
+  if (error?.name === 'AssertionError') return 'assertion'
+  return 'other'
+}
+
+function adminOrdersDiagnostic(scenario) {
+  const started = performance.now(), events = [], requestIds = new WeakMap()
+  let page, nextRequestId = 0
+  const mark = (event, fields = {}) => {
+    if (events.length === 96) events.shift()
+    events.push({ ms: Math.round(performance.now() - started), event, ...fields })
+  }
+  const method = request => ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'].includes(request.method()) ? request.method() : 'OTHER'
+  const requestFields = request => ({ route: diagnosticRoute(request.url()), method: method(request), request: requestIds.get(request) })
+  const observe = nextPage => {
+    page = nextPage
+    page.on('request', request => {
+      const route = diagnosticRoute(request.url())
+      if (!route) return
+      requestIds.set(request, ++nextRequestId)
+      mark('request-start', { route, method: method(request), request: nextRequestId })
+    })
+    page.on('response', response => {
+      const fields = requestFields(response.request())
+      if (fields.route) mark('response', { ...fields, status: response.status() })
+    })
+    page.on('requestfinished', request => {
+      const fields = requestFields(request)
+      if (fields.route) mark('request-complete', fields)
+    })
+    page.on('requestfailed', request => {
+      const fields = requestFields(request)
+      if (!fields.route) return
+      const failure = request.failure()
+      const category = typeof failure === 'string' && failure.includes('ERR_ABORTED') ? 'aborted'
+        : typeof failure === 'string' && failure.includes('TIMED_OUT') ? 'timeout' : 'other'
+      mark('request-failed', { ...fields, category })
+    })
+    page.on('framenavigated', frame => {
+      if (frame === page.mainFrame()) mark('frame-navigated', { route: diagnosticPage(page.url()) })
+    })
+    page.on('domcontentloaded', () => mark('dom-content-loaded', { route: diagnosticPage(page.url()) }))
+    page.on('load', () => mark('load', { route: diagnosticPage(page.url()) }))
+    page.on('pageerror', error => mark('page-error', { category: ['TypeError', 'ReferenceError', 'SyntaxError'].includes(error?.name) ? error.name : 'other' }))
+    page.on('console', message => { if (message.type() === 'error') mark('console-error', { category: 'browser-console' }) })
+    page.on('crash', () => mark('page-crash'))
+    page.on('close', () => mark('page-closed'))
+  }
+  const navigate = async (route, operation) => {
+    mark('navigation-start', { route })
+    try {
+      const result = await operation()
+      mark('navigation-complete', { route })
+      return result
+    } catch (error) {
+      mark('navigation-failed', { route, category: diagnosticError(error) })
+      throw error
+    }
+  }
+  const report = async (t, error) => {
+    mark('scenario-failed', { category: diagnosticError(error) })
+    const ui = { pageActive: Boolean(page && !page.isClosed()), route: page && !page.isClosed() ? diagnosticPage(page.url()) : 'unavailable' }
+    if (ui.pageActive) {
+      const visible = async locator => { try { return await locator.isVisible() } catch { return false } }
+      const flags = await Promise.all([
+        visible(page.getByText('Loading orders...', { exact: true })),
+        visible(page.getByText('Loading order...', { exact: true })),
+        visible(page.getByRole('alert').first()),
+        visible(page.getByText('The order service is unavailable.', { exact: true })),
+        visible(page.getByRole('heading', { name: 'Orders', exact: true })),
+        visible(page.getByRole('button', { name: 'Confirm', exact: true })),
+        visible(page.getByRole('table').first()),
+        visible(page.getByRole('heading', { name: 'RF-ADMIN-FIXTURE', exact: true })),
+        visible(page.getByText('You do not have permission to read orders.', { exact: true })),
+        visible(page.getByText('Administrator access is required.', { exact: true })),
+      ])
+      Object.assign(ui, Object.fromEntries(['loadingList', 'loadingDetail', 'errorAlert', 'expectedServiceError', 'ordersHeading', 'confirmButton', 'orderList', 'orderDetail', 'ordersDenied', 'adminDenied'].map((key, index) => [key, flags[index]])))
+      ui.documentReady = await page.evaluate(() => document.readyState).catch(() => 'unavailable')
+      ui.reactMounted = await page.evaluate(() => Boolean(document.getElementById('root')?.firstElementChild)).catch(() => false)
+    }
+    t.diagnostic(`ADMIN_ORDERS_DIAGNOSTIC ${JSON.stringify({ scenario, events, ui })}`)
+  }
+  return {
+    observe, navigate,
+    async run(t, operation) {
+      try { return await operation() }
+      catch (error) {
+        try { await report(t, error) } catch { t.diagnostic('ADMIN_ORDERS_DIAGNOSTIC_UNAVAILABLE') }
+        throw error
+      }
+    },
+  }
+}
+
+test('V2 frozen pack detail distinguishes modes and shows physical quantities/reference prices without historical fallback',async t=>{
+  const component={id:'component',testerVariantId:variantId,testerProductId:'tester',testerName:'Frozen tester',sku:'TST-5',size:'5 ml',volumeMl:5,quantityPerPack:2,totalPhysicalQuantity:4,referenceUnitPrice:250,position:0};
+  const pack={id:'pack-line',productId:'pack',variantId:null,name:'Frozen purchased pack',size:'Tester pack',sku:'PACK',quantity:2,unitPrice:450,lineTotal:900,snapshotVersion:2,position:0,packId:'pack',definitionRevision:'7',components:[component]};
+  const admin=adminFixture({checkoutVersion:2,snapshotVersion:2,fulfillmentSupported:true,physicalQuantity:4,allowedActions:['cancel','note'],items:[{...pack,kind:'fixed_tester_pack'}]}),page=await setup(t,admin);
+  await page.getByText('Fixed tester pack · Pack pack · Purchased definition revision 7').waitFor();
+  await page.getByText('Purchased snapshot · 4 physical units').waitFor();
+  await page.getByText('2 per pack · 4 total physical units').waitFor();
+  assert.match(await page.getByLabel('Frozen tester components').innerText(),/Reference price only:.*per tester; included in the pack price above/);
+  assert.equal(await page.getByText(/Historical item/).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Confirm',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Cancel Order',exact:true}).waitFor();
+  admin.order.items=[{...pack,kind:'configurable_tester_pack'}];await page.reload();
+  await page.getByText('Configurable tester pack · Pack pack · Purchased definition revision 7').waitFor();
+  admin.order.fulfillmentSupported=false;await page.reload();
+  await page.getByText('This order is read-only for your role and its current state.').waitFor();assert.equal(admin.writes.length,0);
+});
+async function setup(t, admin, path = `/admin/orders/${id}`, diagnostic = null) {
   const { page } = await pageFixture(t, { admin })
   page.setDefaultTimeout(15000)
   t.after(() => assert.equal(admin.paths.some(path => path.startsWith('/api/admin/')), false, 'No prototype fallback'))
-  await page.goto(`${origin}${path}`)
+  diagnostic?.observe(page)
+  if (diagnostic) await diagnostic.navigate(diagnosticPage(`${origin}${path}`), () => page.goto(`${origin}${path}`))
+  else await page.goto(`${origin}${path}`)
   return page
 }
 
@@ -88,43 +225,53 @@ test('rendered list paginates server data and sends bounded filters/search', asy
   assert.equal(q.get('status'), 'Confirmed'); assert.equal(q.get('paymentStatus'), 'Pending'); assert.equal(q.get('paymentMethod'), 'Bank Transfer')
 })
 test('list/detail loading, safe errors and role gating are rendered', async t => {
+  const diagnostic = adminOrdersDiagnostic('list-detail-errors-and-role-gating')
+  await diagnostic.run(t, async () => {
   const admin = adminFixture(); let release
   admin.pending = new Promise(r => { release = r })
-  const page = await setup(t, admin, '/admin/orders')
+  const page = await setup(t, admin, '/admin/orders', diagnostic)
   await page.getByText('Loading orders...', { exact: true }).waitFor()
   admin.mode = 'read-error'; release()
   await page.getByText('The order service is unavailable.', { exact: true }).waitFor()
   admin.pending = null; admin.mode = ''
   admin.pending = new Promise(r => { release = r })
-  await page.goto(`${origin}/admin/orders/${id}`)
+  await diagnostic.navigate('admin-order-detail', () => page.goto(`${origin}/admin/orders/${id}`))
   await page.getByText('Loading order...', { exact: true }).waitFor()
   release(); admin.pending = null
   await page.getByRole('heading', { name: 'RF-ADMIN-FIXTURE' }).waitFor()
   assert.match(await page.locator('main').innerText(), /Baraan Snapshot|RF-BAR-001/)
   assert.match(await page.locator('main').innerText(), /Customer shipping note/)
   assert.match(await page.locator('main').innerText(), new RegExp(variantId))
-  admin.mode = 'read-error'; await page.reload()
+  admin.mode = 'read-error'; await diagnostic.navigate('admin-order-detail', () => page.reload())
   await page.getByText('The order service is unavailable.', { exact: true }).waitFor()
-  const denied = adminFixture({}, ['catalog.read']), other = await setup(t, denied, '/admin/orders')
+  const denied = adminFixture({}, ['catalog.read']), other = await setup(t, denied, '/admin/orders', diagnostic)
   await other.getByText('You do not have permission to read orders.').waitFor()
   assert.equal(denied.reads.length, 0); assert.equal(denied.writes.length, 0)
+  })
 })
 test('duplicate click blocked; lost response survives refresh and replays exact UUID/body', async t => {
+  const diagnostic = adminOrdersDiagnostic('lost-response-replay')
+  await diagnostic.run(t, async () => {
   const admin = adminFixture(); admin.mode = 'lost-response'
   let release; admin.pendingWrite = new Promise(r => { release = r })
-  const page = await setup(t, admin)
+  const page = await setup(t, admin, `/admin/orders/${id}`, diagnostic)
   const confirm = page.getByRole('button', { name: 'Confirm', exact: true })
   await confirm.click()
   assert.equal(await confirm.isDisabled(), true)
   release()
   await page.getByRole('button', { name: 'Retry saved action' }).waitFor()
   assert.equal(admin.writes.length, 1)
-  await page.reload()
+  await diagnostic.navigate('admin-order-detail', () => page.reload())
   await page.getByRole('button', { name: 'Retry saved action' }).click()
+  await page.getByRole('button', { name: 'Retry saved action' }).waitFor({ state: 'hidden' })
+  assert.equal(new URL(page.url()).pathname, `/admin/orders/${id}`)
+  await page.getByRole('heading', { name: 'RF-ADMIN-FIXTURE' }).waitFor()
   await page.getByRole('button', { name: 'Start Processing' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Start Processing' }).isEnabled(), true)
   assert.equal(admin.writes.length, 2); assert.deepEqual(admin.writes[0].body, admin.writes[1].body)
   assert.equal(admin.writes[0].csrf, 'fixture-csrf')
   assert.equal(await page.evaluate(key => sessionStorage.getItem(key), `royal-fusion-admin-order:${id}`), null)
+  })
 })
 test('stale conflict refreshes authoritative state before new action', async t => {
   const admin = adminFixture(); admin.mode = 'stale'
@@ -190,24 +337,30 @@ test('Bank verification gates Processing; shipping requires tracking and explici
   assert.equal(cod.order.paymentStatus, 'Paid')
 })
 test('read-only permission hides all mutations and historical terminal states remain read-only', async t => {
-  const admin = adminFixture({}, ['orders.read']), page = await setup(t, admin)
+  const diagnostic = adminOrdersDiagnostic('read-only-terminal-states')
+  await diagnostic.run(t, async () => {
+  const admin = adminFixture({}, ['orders.read']), page = await setup(t, admin, `/admin/orders/${id}`, diagnostic)
   await page.getByText('This order is read-only for your role and its current state.').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Confirm', exact: true }).count(), 0)
   for (const status of ['Returned', 'Refunded']) {
-    admin.order.status = status; await page.reload()
+    admin.order.status = status; await diagnostic.navigate('admin-order-detail', () => page.reload())
     await page.getByText('This order is read-only for your role and its current state.').waitFor()
   }
   assert.equal(admin.writes.length, 0)
+  })
 })
 
 test('single Admin wildcard sees supported navigation; customer sees no Admin routes',async t=>{
- const admin=adminFixture();const page=await setup(t,admin,'/admin/orders')
+ const diagnostic=adminOrdersDiagnostic('admin-customer-navigation')
+ await diagnostic.run(t,async()=>{
+ const admin=adminFixture();const page=await setup(t,admin,'/admin/orders',diagnostic)
  await page.getByRole('heading',{name:'Orders',exact:true}).waitFor()
  assert.equal(await page.getByRole('link',{name:/Users.*Roles/}).count(),0)
  for(const name of ['Perfumes & Products','Fragrance Categories','Curated Collections','Orders & Deliveries','Store Settings']) assert.ok(await page.getByRole('link',{name,exact:true}).count()>0)
  const customer=adminFixture();customer.session.administrator=null
- const other=await setup(t,customer,'/admin/orders')
+ const other=await setup(t,customer,'/admin/orders',diagnostic)
  await other.getByRole('alert').filter({hasText:'Administrator access is required.'}).waitFor()
  assert.equal(await other.getByLabel('Admin navigation').count(),0)
  assert.equal(customer.paths.some(path=>path.startsWith('/api/v1/admin/orders')),false)
+ })
 })

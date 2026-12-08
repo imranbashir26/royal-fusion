@@ -7,7 +7,7 @@ import { withApprovedReviewRatings } from '../src/services/reviewAggregation.ts'
 import { mapProduct } from '../src/services/productionMappers.ts'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const product = mapProduct({ id: 'p1', slug: 'royal', name: 'Royal', price: 4000, main_image_url: '/royal.webp' })
+const product = mapProduct({ commerce_kind: 'standard', id: 'p1', slug: 'royal', name: 'Royal', price: 4000, main_image_url: '/royal.webp' })
 
 test('genuine approved reviews set arithmetic rating and count; no-review products have no rating', () => {
   assert.equal(product.rating, null)
@@ -35,11 +35,12 @@ test('storefront reviews come only from production public API and not bundled or
   assert.match(publicApi, /\/v1\/public\/reviews/)
 })
 
-test('product-specific reviews and shared homepage cards use canonical product ID', () => {
+test('product reviews retain canonical IDs while homepage selection uses an independent public feed', () => {
   const details = readFileSync(path.join(root, 'src/pages/ProductDetailsPage.tsx'), 'utf8')
   const homepage = readFileSync(path.join(root, 'src/components/home/ReviewsSection.tsx'), 'utf8')
   assert.match(details, /review\.productId === product\.id/)
   assert.match(details, /<ProductReviewForm/)
-  assert.match(homepage, /item\.id === review\.productId/)
+  assert.match(homepage, /usePublicTestimonials/)
+  assert.doesNotMatch(homepage, /useStorefront/)
   assert.doesNotMatch(homepage, /bundledSampleReviews/)
 })

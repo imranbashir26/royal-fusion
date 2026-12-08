@@ -1,19 +1,14 @@
-import author from './author'
-import banner from './banner'
-import blogCategory from './blogCategory'
-import blogPost from './blogPost'
-import faq from './faq'
-import fragranceGuide from './fragranceGuide'
-import homepage from './homepage'
-import policyPage from './policyPage'
+import author from './author.ts'
+import blogCategory from './blogCategory.ts'
+import blogPost from './blogPost.ts'
+import policyPage from './policyPage.ts'
+import { policyRelease } from '../../shared/policyPages.js'
 
 export const schemaTypes = [
   author,
-  banner,
   blogCategory,
   blogPost,
-  faq,
-  fragranceGuide,
-  homepage,
-  policyPage,
+  ...(policyRelease.studioEditingEnabled ? [policyPage] : []),
 ]
+
+export const preparedPolicySchema = policyPage

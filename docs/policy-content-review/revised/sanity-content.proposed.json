@@ -1,0 +1,2083 @@
+{
+  "review": {
+    "status": "local-preparation-complete-activation-held",
+    "publicationReady": false,
+    "effectiveDatesAssigned": false,
+    "documentsCreated": false,
+    "studioEditingEnabled": false,
+    "publicDeliveryEnabled": false,
+    "notes": [
+      "Local document proposals only; not a mutation request or import script.",
+      "All approved commercial and support procedures are reflected in the proposed bodies.",
+      "Retention periods follow explicit Owner approval; no bank details, automated deletion or additional turnaround promise is introduced.",
+      "Native revision/update metadata and effective dates remain absent.",
+      "Website scope includes the temporary Vercel site and future official domains; existing contacts are retained."
+    ],
+    "contentDecisionsFinalized": true,
+    "effectiveDateRule": "Actual public activation calendar date in Asia/Karachi; leave unassigned until the activation window.",
+    "commercialAndSupportDecisionsFinalized": true,
+    "publicationBlockers": [
+      "Assign effective dates only on actual public activation.",
+      "Authorize initial Sanity document creation, native publication and the coordinated release; keep both controls disabled now."
+    ],
+    "retentionPolicyApproved": true
+  },
+  "proposedDocuments": [
+    {
+      "_id": "drafts.policy.privacy-policy",
+      "_type": "policyPage",
+      "route": "/privacy-policy",
+      "title": "Privacy Policy",
+      "body": [
+        {
+          "_type": "block",
+          "_key": "block-001",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "1. About this policy",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-002",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "This policy explains how Royal Fusion collects, uses and retains information when you use Royal Fusion's website, including the temporary site at https://royalfusion.vercel.app and any future official Royal Fusion domain, create an account, contact us or place an order.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-003",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Royal Fusion operates from Shop #544, Saddar Bazar, Attock Cantt, Pakistan. You can contact our customer concierge at billing@royal-fusion.com or on WhatsApp at +92 3278647667.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-004",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "2. Information we collect",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-005",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Account information:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " Your name, email address and optional phone number support your customer profile and account access. Authentication is handled through our identity provider. Our application does not keep a plain-text password record or make your password available to administrators.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-006",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Order and delivery information:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " We collect the recipient's name, delivery address, city, province or territory, phone number and delivery instructions for registered-customer and guest orders.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-007",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Payment and refund information:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " We record your selected payment method, payment status, order amounts in Pakistani Rupees (PKR) and payment references or evidence supplied for verification through our authorized WhatsApp or email support channel. For an approved bank-transfer refund, our team requests the bank name, account title and IBAN. We do not request card numbers, CVV codes, online banking passwords or PINs through our checkout.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-008",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Support correspondence:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " We retain information you provide through our contact form, email or WhatsApp to handle inquiries, payment verification, cancellations, deliveries and returns.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-009",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Customer reviews:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " If you submit a product review, its approved content and public reviewer details may appear on the website. Review publication is subject to moderation.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-010",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "3. Cookies and browser storage",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-011",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "We use functional cookies and browser storage for account security, protection against forged requests and shopping convenience.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-012",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "In production, the access-token, refresh-token and session-handle cookies use the Secure, HttpOnly and SameSite=Lax attributes. Secure restricts transmission to HTTPS; HttpOnly prevents normal page scripts from reading those cookies. Production cookie names include __Host-rf-at, __Host-rf-rt and __Host-rf-sid.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-013",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "The anti-forgery cookie, __Host-rf-csrf, uses Secure and SameSite=Lax but is deliberately not HttpOnly. The application reads it to provide anti-forgery protection. These controls do not mean that every cookie value is encrypted.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-014",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Local storage:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " royal-fusion-cart preserves cart selections and pack configurations; royal-fusion-wishlist preserves saved fragrances.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-015",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Session storage:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " Temporary markers support the introductory presentation and checkout recovery during a browser session.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-016",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Advertising trackers:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " The current website does not deploy Google Analytics, Meta/Facebook Pixel, TikTok Pixel, Hotjar or Clarity advertising, analytics or session-recording scripts.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-017",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "4. How information is used and shared",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-018",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "We use information to manage accounts, check order details, verify payments, arrange delivery, administer refunds and respond to customers. Our authorized support team supplies bank-transfer instructions through WhatsApp or email. Customers provide their Order Number and transaction reference or payment evidence through the confirmed support channel. Staff verify actual receipt of funds before approving payment. Support decisions and refunds are handled manually, rather than by an automatic approval or payout process.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-019",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "We do not sell, rent or trade your personal information. Information may be shared with service providers needed to operate the website and fulfil orders, including hosting, identity, database and media providers. Courier partners receive the recipient's name, delivery address and contact number to arrange delivery. Existing courier examples include TCS, Leopards, Trax and Call Courier.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-020",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "We may also disclose information in response to applicable legal requirements or lawful requests from competent authorities.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-021",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "5. Retention and account requests",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-022",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "We retain information for the following periods, subject to applicable legal retention requirements:",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "retention-0",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "Orders and invoices: 6 years after the relevant tax period.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "retention-1",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "Payment and refund records: 6 years after the relevant tax period.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "retention-2",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "Customer accounts: While active, subject to legitimate deletion requests and applicable legal retention requirements.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "retention-3",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "Customer support correspondence: 2 years after resolution, unless required for transaction records or disputes.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "retention-4",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "Outstanding disputes and legal records: Until resolved and applicable retention obligations are satisfied.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "retention-review",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "text",
+              "text": "Our authorized team reviews retention and deletion requests manually. Applicable legal retention requirements and unresolved disputes may require records to be kept longer. No automated deletion process is implemented.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-023",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Registered customers can review their profile and available historical order receipts by signing in. To request correction of information, account deactivation or deletion, contact our concierge at billing@royal-fusion.com. Our team handles these requests manually and will explain any records that need to be retained. Submitting a request does not automatically delete order or payment history.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-024",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "6. Contact",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-025",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For privacy questions or account requests, contact Royal Fusion at billing@royal-fusion.com or ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "WhatsApp +92 3278647667",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "https://wa.me/923278647667"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-026",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Business address: Shop #544, Saddar Bazar, Attock Cantt, Pakistan.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        }
+      ]
+    },
+    {
+      "_id": "drafts.policy.terms-and-conditions",
+      "_type": "policyPage",
+      "route": "/terms-and-conditions",
+      "title": "Terms and Conditions",
+      "body": [
+        {
+          "_type": "block",
+          "_key": "block-001",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "1. Scope and business identity",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-002",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "These Terms apply to Royal Fusion's website, including its temporary Vercel site at https://royalfusion.vercel.app, any future official Royal Fusion domain, and orders submitted through the website. By using the website, creating an account or placing an order, you agree to these Terms.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-003",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Royal Fusion operates from Shop #544, Saddar Bazar, Attock Cantt, Pakistan. Customer support is available at billing@royal-fusion.com and WhatsApp +92 3278647667.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-004",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "2. Accounts and eligibility",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-005",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "You must be at least 18 years old to place an order, or use the website with the supervision and consent of a parent or legal guardian.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-006",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Keep your account credentials confidential and protect access to your device. You may also order as a guest. The supported guest-order claim process uses a secure claim token to associate an eligible order with a registered account.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-007",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "3. Products and availability",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-008",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Royal Fusion offers perfume impressions, concentrated attars and Discovery Packs. Fragrance longevity, projection and development vary with skin, application surface, temperature and other conditions.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-009",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Product listings are subject to stock availability. If an item becomes unavailable after an order is placed, our team will contact you to discuss a suitable replacement or cancellation. Any paid cancellation is handled manually as described below.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-010",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "4. Prices and checkout revalidation",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-011",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Prices, discounts, shipping charges and totals are stated and payable in PKR. Checkout displays the applicable amounts before you submit an order.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-012",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Checkout revalidates relevant prices, stock, coupon eligibility, shipping and payment availability when an order is submitted. If those details change, you may need to refresh the quote and confirm the updated information before proceeding. A displayed cart or quote does not guarantee that stock or a price is reserved.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-013",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "No fixed quote-expiry period is promised by these Terms.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-014",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Standard delivery is PKR 200. Free shipping applies when the merchandise subtotal is PKR 5,000 or more after discounts, excluding delivery charges. See the ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "Shipping & Delivery Policy",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": " for delivery information.",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "/shipping-policy"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-015",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "5. Order placement and acceptance",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-016",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Submitting an order is an offer to purchase the selected items. A successfully submitted order is initially recorded as Pending and an order summary is generated. Your order is accepted when Royal Fusion confirms it and dispatches the parcel with an assigned courier tracking number.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-017",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "We may decline or cancel an order before dispatch because of an obvious pricing error, suspected fraud or recipient details that cannot be verified. Where payment has already been made, our support team handles the cancellation and any refund arrangements manually.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-018",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "6. Payment methods and verification",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-019",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Cash on Delivery:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " Pay the confirmed order total in cash to the courier when the parcel is delivered. Repeated refusal of confirmed deliveries without valid cause may lead to a manual review of ordering access; this is not an automatic penalty based on a single website action.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-020",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Bank transfer:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " Transfer the order amount to Royal Fusion's designated Pakistani bank account using instructions supplied through authorized Royal Fusion WhatsApp or email support channels. Our team must verify payment before the order proceeds to Processing or Shipped. An order may be marked Confirmed while payment verification is still pending; Confirmed alone does not mean that payment has been received.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-021",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Send your Order Number and transaction reference or payment evidence to our confirmed WhatsApp number or billing email. Staff verify actual receipt of funds before approving payment. A customer's statement, submitted evidence or Confirmed order status does not by itself approve payment. Contact support if you need to clarify the instructions or transfer status.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-022",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "7. Promotions and coupon codes",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-023",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Coupons and promotional offers are subject to their stated validity periods, minimum spend and product eligibility. Coupons cannot be redeemed for cash, transferred or applied retrospectively to a completed order. The checkout calculation determines whether an offer applies to the selected items and current prices.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-024",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "8. Cancellation requests",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-025",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "The website has no automated customer cancellation button. Contact support as soon as possible, quoting your Order Number, at billing@royal-fusion.com or ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "WhatsApp +92 3278647667",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "https://wa.me/923278647667"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-026",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For unpaid orders, staff can cancel eligible orders in Pending, Confirmed or Processing status before dispatch. Once a parcel has been handed to the courier or marked Shipped, it cannot be cancelled in transit; contact support about the process under the ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "Returns, Refunds & Exchanges Policy",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "/returns-refunds"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-027",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Paid pre-dispatch cancellation requests are handled manually through customer support. The ordinary administrative cancellation action does not cancel a paid order or automatically issue a refund. Our team will confirm the cancellation and any applicable refund arrangements with you. An approved paid cancellation refund is made by bank transfer, with a processing target of 14 days beginning upon cancellation approval. This is a target, not an automatic payout or a guaranteed payment deadline.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-028",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "9. Returns and refunds",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-029",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Eligible return or exchange requests must be made within 15 days of physical delivery. Ordinary returns of both perfumes and attars require at least 98% of the original fragrance volume to remain, together with original packaging meeting the condition requirements in the ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "Returns, Refunds & Exchanges Policy",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "/returns-refunds"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-030",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Unopened testers and unopened Discovery Packs are eligible under the standard return conditions. Opened testers and opened Discovery Packs are excluded from ordinary change-of-mind returns. For ordinary change-of-mind requests, exchange-only treatment applies when the merchandise subtotal after discounts, excluding delivery charges, is strictly above PKR 10,000, subject to applicable consumer rights. A subtotal of exactly PKR 10,000 does not trigger this restriction; all other return conditions still apply. Damaged or incorrect deliveries are handled separately under that policy.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-031",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Approved product-return refunds are made by bank transfer, with a processing target of approximately 14 days after inspection. Return eligibility, inspection and refunds are handled by our team, not an automated website refund process.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-032",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "10. Governing law",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-033",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "These Terms are governed by the laws of the Islamic Republic of Pakistan. Nothing in these Terms is intended to remove applicable consumer rights.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        }
+      ]
+    },
+    {
+      "_id": "drafts.policy.shipping-policy",
+      "_type": "policyPage",
+      "route": "/shipping-policy",
+      "title": "Shipping & Delivery Policy",
+      "body": [
+        {
+          "_type": "block",
+          "_key": "block-001",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "1. Delivery coverage",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-002",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "This policy covers Royal Fusion's website, including its temporary site at https://royalfusion.vercel.app and any future official Royal Fusion domain. Royal Fusion delivers perfumes, attars and Discovery Packs across Pakistan, including Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Islamabad Capital Territory, Azad Kashmir and Gilgit-Baltistan.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-003",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "2. Delivery charges",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-004",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Standard delivery costs PKR 200. Free shipping applies when the merchandise subtotal is PKR 5,000 or more after discounts. Delivery charges are not included when assessing this threshold.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-005",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For example, a merchandise subtotal of exactly PKR 5,000 after discounts qualifies for free shipping. A merchandise subtotal below PKR 5,000 after discounts does not qualify under this standard threshold.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-006",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Checkout shows the merchandise subtotal, applicable discounts, delivery charge and final total before you submit the order. Checkout revalidates these amounts; changes may require a refreshed quote and your confirmation. This policy does not promise a fixed quote-validity period.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-007",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "3. Confirmation, payment and delivery estimates",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-008",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Deliveries typically arrive within 3–4 days following order confirmation. This is an estimate, not a guaranteed deadline. Public holidays, weather, road conditions, courier schedules and remote destinations can affect delivery.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-009",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Bank-transfer instructions are provided through authorized Royal Fusion WhatsApp or email support channels. Send your Order Number and transaction reference or payment evidence through the confirmed channel. Staff must verify actual receipt of funds before an order proceeds to Processing or Shipped. An order can be Confirmed while payment verification remains pending. Verification delays can therefore affect the overall time before dispatch and delivery; confirmation alone is not evidence that payment has been received.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-010",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "4. Couriers and tracking",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-011",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Parcels are dispatched through national courier services. Existing courier examples include TCS, Leopards, Trax and Call Courier.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-012",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "When an order is dispatched, its courier name and tracking number are recorded on the order. Registered customers can view recorded tracking information under My Orders. Guest customers can request a tracking update from our concierge.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-013",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "5. Delivery details and unsuccessful delivery",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-014",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Provide a complete street address, building or house number, area, city and province, together with an active Pakistani mobile number that the courier can use to contact the recipient.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-015",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "An incorrect or incomplete address, or repeated inability to contact the recipient, may result in the parcel being returned. Re-dispatch charges may apply. Contact support promptly if you notice an error in your delivery details.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-016",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "6. Cancellation and delivery problems",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-017",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For an unpaid order, supported staff cancellation is available in Pending, Confirmed or Processing status before dispatch. Paid pre-dispatch cancellation requests are handled manually through support. There is no automated customer cancellation button, and a shipped parcel cannot be cancelled in transit.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-018",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "If an incorrect or damaged item arrives, notify support within 48 hours of delivery and provide clear photographs or video of the parcel and affected item. Royal Fusion pays the applicable courier charges for incorrect or damaged deliveries. The ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "Returns, Refunds & Exchanges Policy",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": " explains the evidence and resolution process.",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "/returns-refunds"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-019",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Return requests are submitted through WhatsApp or email. Support reviews eligibility and then provides the authorized return address. For ordinary change-of-mind returns, the customer pays applicable return courier charges. See that policy for the same minimum 98% remaining-volume and original-packaging requirements for perfumes and attars, and the original-delivery and exchange-delivery conditions.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-020",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "7. Contact",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-021",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "If your parcel has not arrived within the estimated period, or you have a delivery question, contact billing@royal-fusion.com or ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "WhatsApp +92 3278647667",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": ". Include your Order Number so our team can locate the order.",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "https://wa.me/923278647667"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-022",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Business address: Shop #544, Saddar Bazar, Attock Cantt, Pakistan. For a return, obtain the authorized return address from support before sending a parcel.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        }
+      ]
+    },
+    {
+      "_id": "drafts.policy.returns-refunds",
+      "_type": "policyPage",
+      "route": "/returns-refunds",
+      "title": "Returns, Refunds & Exchanges",
+      "body": [
+        {
+          "_type": "block",
+          "_key": "block-001",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "1. Return and exchange window",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-002",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "This policy applies to Royal Fusion's website, including its temporary site at https://royalfusion.vercel.app and any future official Royal Fusion domain. If you are not satisfied with an eligible fragrance, you may request a return or exchange within 15 days after physical delivery by the courier. Submit your request to our confirmed WhatsApp or billing email before sending a parcel back. Support reviews eligibility and then provides the authorized return address and instructions.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-003",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "2. Condition of ordinary returns",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-004",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Ordinary change-of-mind returns and exchanges must meet these conditions:",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-005",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Remaining volume — perfumes and attars:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " At least 98% of the original fragrance volume must remain in the bottle. The same minimum-volume and original-packaging requirements apply to perfumes and attars. Eligibility depends on the remaining volume, not a guaranteed allowance for a particular number of sprays.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-006",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Original packaging:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " Return the product in its original, undamaged presentation box, with its caps, protective collars and inserts clean and intact.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-007",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Product condition:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " The bottle must not be scratched, defaced or tampered with. A broken atomizer is not eligible for an ordinary change-of-mind return. If it arrived defective or damaged, use the separate damage-reporting process below.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-008",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "These are conditions for ordinary returns. Incorrect, damaged or defective deliveries are assessed separately, subject to applicable consumer rights.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-009",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "3. Testers and Discovery Packs",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-010",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Unopened testers and unopened Discovery Packs, including fixed packs and the configurable Build Your Own Discovery Pack, are eligible under the standard return conditions in this policy.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-011",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Opened testers and opened Discovery Packs are excluded from ordinary change-of-mind returns and exchanges.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-012",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "The opened-product exclusion does not exclude a report that a tester or pack arrived damaged, leaking, defective or incorrect. Contact support before returning any item so our team can provide the authorized return instructions.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-013",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "4. Damaged, leaking, defective or incorrect deliveries",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-014",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "If a parcel arrives damaged, a bottle leaks, an atomizer is defective on arrival or the wrong fragrance has been supplied:",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-015",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Notify our concierge within 48 hours of delivery.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-016",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Provide clear photographs or video of the parcel and affected item, together with your Order Number, item name and a description of the problem.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-017",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Our team will assess the report and arrange an appropriate replacement, exchange or refund, subject to applicable consumer rights.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-018",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Royal Fusion pays the applicable courier charges for incorrect or damaged deliveries, including the applicable return charges for an item supplied defective.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-019",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "The ordinary packaging, opened-sampling-product and high-value change-of-mind restrictions do not remove applicable consumer rights for a delivery problem.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-020",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "5. Courier charges and high-value orders",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-021",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For ordinary change-of-mind returns and exchanges:",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-022",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "The customer pays applicable courier charges to return the parcel.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-023",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Original outbound delivery charges are non-refundable.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-024",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For an exchange, the customer pays applicable delivery charges for dispatching the replacement fragrance.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-025",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "When the merchandise subtotal after discounts, excluding delivery charges, is strictly above PKR 10,000, ordinary change-of-mind requests are exchange only, subject to applicable consumer rights. A subtotal of exactly PKR 10,000 does not trigger this restriction; all other return conditions still apply. This restriction does not govern the separate handling of incorrect or damaged deliveries.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
+          "_key": "block-026",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "6. Refund method and processing target",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-027",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Approved refunds are paid by bank transfer to the customer's designated Pakistani bank account. The existing process requests the bank name, account title and IBAN. Cash refunds through the courier are not supported.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-028",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "For a returned product, the refund-processing target is approximately 14 days after inspection. This is a processing target, not a guaranteed payment deadline. Eligibility review, inspection and refund payment are manual business procedures; submitting a request or seeing an order status change does not automatically issue a refund.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-029",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "7. Paid pre-dispatch cancellations",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-030",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Paid cancellation requests made before dispatch must be handled manually through customer support. The normal administrative cancellation action cannot automatically cancel a paid order or initiate its refund. Our team will confirm the cancellation and refund arrangements with you. An approved paid cancellation refund is made by bank transfer, with a processing target of 14 days beginning upon cancellation approval. This target is separate from the approximately 14-day-after-inspection target for returned products; a pre-dispatch cancellation does not involve a returned product to inspect. It is a target, not an automatic payout or a guaranteed payment deadline.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-031",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "After a parcel has been handed to the courier or marked Shipped, it cannot be cancelled in transit. Contact support about the applicable return or delivery-problem process.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-032",
+          "style": "h2",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "8. How to request help",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-033",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Contact billing@royal-fusion.com or ",
+              "marks": []
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": "WhatsApp +92 3278647667",
+              "marks": [
+                "link-001"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-003",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "markDefs": [
+            {
+              "_type": "link",
+              "_key": "link-001",
+              "href": "https://wa.me/923278647667"
+            }
+          ]
+        },
+        {
+          "_type": "block",
+          "_key": "block-034",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Provide your Order Number, item name and reason for the request. For a damaged, leaking, defective or incorrect delivery, also provide the photographs or video described above. Our team will confirm eligibility and the authorized return shipping address before you send anything back.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "block-035",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Business address: Shop #544, Saddar Bazar, Attock Cantt, Pakistan. This is not a substitute for obtaining the authorized return address from support.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createProductSchema, updateProductSchema } from '../../backend/server/schemas/productAdmin.js'
+import { productMetadataIssues } from '../../backend/server/schemas/productAdmin.js'
+import { ProductAdminService } from '../../backend/server/services/productAdminService.js'
 import { productErrorMessage, toProductPayload } from '../src/services/adminProductContract.ts'
 
 test('existing product form maps to the production create contract and preserves card presentation', () => {
@@ -50,4 +52,43 @@ test('product errors explain duplicate identities, session and permission failur
   assert.match(productErrorMessage(failure(404, 'PRODUCT_NOT_FOUND')), /no longer exists/i)
   assert.match(productErrorMessage(failure(400, 'INVALID_CATEGORY')), /category/i)
   assert.match(productErrorMessage(failure(500, 'PRODUCT_SERVICE_ERROR')), /unavailable/i)
+})
+
+test('new occasion and note values use Unicode character limits and preserve the existing array contract', () => {
+  const base = { name: 'Royal Oud', slug: 'royal-oud', sku: 'RF-101', price: 3500,
+    scentFamily: 'Oud', image: '/main.webp' }
+  const thirty = '🌹'.repeat(30)
+  const good = { ...base, occasion: [thirty], notes: { top: [thirty], middle: ['Rose'], base: ['Musk'] } }
+  assert.equal(createProductSchema.safeParse(good).success, true)
+  assert.equal(productMetadataIssues(good).length, 0)
+  for (const invalid of ['🌹'.repeat(31), '', 'Rose, Jasmine', ' Rose ']) {
+    assert.equal(createProductSchema.safeParse({ ...base, occasion: [invalid] }).success, false, invalid)
+    assert.equal(createProductSchema.safeParse({ ...base, notes: { top: [invalid], middle: [], base: [] } }).success, false, invalid)
+  }
+  assert.equal(createProductSchema.safeParse({ ...base, occasion: ['Rose', 'rose'] }).success, false)
+  assert.equal(createProductSchema.safeParse({ ...base, notes: { top: [], middle: ['Rose', 'rose'], base: [] } }).success, false)
+  assert.equal(createProductSchema.safeParse({ ...base, occasion: Array.from({length: 31}, (_, i) => `Day ${i}`) }).success, false)
+})
+
+test('unchanged long saved metadata survives update validation; changed long and duplicate values are rejected before persistence', async () => {
+  const legacy = `  ${'L'.repeat(81)}  `
+  const existing = { commerceKind: 'standard', catalogRevision: '7', notes: {top: [legacy], middle: [], base: []}, occasion: [legacy] }
+  const calls = []
+  const service = new ProductAdminService({rpc: async (...args) => { calls.push(args); return {data: null, error: null} }}, console,
+    {saleScheduling: {assertAllowed: async () => {}}})
+  service.get = async () => existing
+  const unchanged = {expectedRevision: '7', name: 'Edited name', notes: {top: [legacy], middle: [], base: []}, occasion: [legacy]}
+  assert.equal(updateProductSchema.safeParse(unchanged).success, true)
+  assert.deepEqual(productMetadataIssues(unchanged, existing), [])
+  await assert.rejects(() => service.update('fixture-product', unchanged, {}), {code: 'PRODUCT_NOT_FOUND'})
+  assert.equal(calls.length, 1, 'unrelated metadata update reaches the existing persistence path')
+  for (const changed of [
+    {...unchanged, occasion: ['X'.repeat(31)]},
+    {...unchanged, notes: {top: [legacy, 'N'.repeat(31)], middle: [], base: []}},
+    {...unchanged, notes: {top: [legacy], middle: ['Rose', 'rose'], base: []}},
+  ]) {
+    assert.equal(updateProductSchema.safeParse(changed).success, true)
+    await assert.rejects(() => service.update('fixture-product', changed, {}), {code: 'INVALID_PRODUCT_METADATA'})
+  }
+  assert.equal(calls.length, 1, 'invalid new values never reach persistence')
 })

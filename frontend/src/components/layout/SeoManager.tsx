@@ -1,37 +1,28 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
-import { useStorefront } from '../../storefront/StorefrontProvider'
+import {useLayoutEffect,useMemo} from 'react'
+import {useLocation} from 'react-router-dom'
+import {useStorefront} from '../../storefront/StorefrontProvider'
+import {resolveStorefrontSeo,resolveSanityRouteMetadata,resolveRouteMetadata} from '../../services/storefrontSeo'
+import {usePublicBlogIntegration} from '../../blog/PublicBlogProvider'
+import {usePackMetadata} from '../../services/RouteMetadataProvider'
+import {applyRouteMetadata} from '../../services/metadataHead'
+import {applyRouteStructuredData,createStructuredData} from '../../services/structuredData'
+import logo from '../../assets/brand/logo.png'
 
-export function SeoManager() {
-  const location = useLocation()
-  const { seo } = useStorefront()
-
-  useEffect(() => {
-    const current =
-      seo.find((entry) => entry.slug === location.pathname) ??
-      seo.find((entry) => entry.slug === '/')
-
-    if (!current) return
-
-    const title = String(current.seoTitle ?? current.ogTitle ?? 'Royal Fusion')
-    const description = String(current.metaDescription ?? current.ogDescription ?? '')
-
-    document.title = title
-    setMeta('description', description)
-    setMeta('og:title', String(current.ogTitle ?? title), 'property')
-    setMeta('og:description', String(current.ogDescription ?? description), 'property')
-    if (current.ogImage) setMeta('og:image', String(current.ogImage), 'property')
-  }, [location.pathname, seo])
-
+/** Mounted above public AND Admin routes, so navigation cannot retain public tags. */
+export function SeoManager(){
+  const location=useLocation(),{seo,products,categories,collections,blogs,settings,reviews,isLoading,catalogError}=useStorefront()
+  const integration=usePublicBlogIntegration(),pack=usePackMetadata()
+  const metadata=useMemo(()=>integration.enabled&&/^\/blogs(?:\/|$)/.test(location.pathname)
+    ?integration.client?resolveSanityRouteMetadata(location.pathname,integration.metadata,integration.client.configuration,location.search)
+      :resolveRouteMetadata({path:location.pathname,search:location.search})
+    :resolveStorefrontSeo(location.pathname,location.search,{seo,products,categories,collections,blogs},undefined,
+      {catalogState:catalogError?'unavailable':isLoading?'loading':'ready',pack}),
+    [location.pathname,location.search,seo,products,categories,collections,blogs,isLoading,catalogError,pack,integration])
+  const structuredData=useMemo(()=>createStructuredData({path:location.pathname,metadata,settings,products,approvedReviews:reviews,
+    publicDataReady:!isLoading&&!catalogError,pack,bundledLogo:logo,
+    article:integration.enabled?integration.metadata:undefined,blogConfiguration:integration.client?.configuration}),
+    [location.pathname,metadata,settings,products,reviews,isLoading,catalogError,pack,integration])
+  useLayoutEffect(()=>{applyRouteMetadata(document,metadata);applyRouteStructuredData(document,structuredData)},[metadata,structuredData])
+  useLayoutEffect(()=>()=>{applyRouteMetadata(document,resolveRouteMetadata({path:'/admin'}));applyRouteStructuredData(document,null)},[])
   return null
-}
-
-function setMeta(name: string, content: string, attribute: 'name' | 'property' = 'name') {
-  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)
-  if (!element) {
-    element = document.createElement('meta')
-    element.setAttribute(attribute, name)
-    document.head.appendChild(element)
-  }
-  element.content = content
 }

@@ -7,6 +7,7 @@ export function toCollectionDto(row) {
     slug: row.slug,
     description: row.description ?? '',
     active,
+    productCount: Number(row.product_collections?.[0]?.count ?? 0),
     status: active ? 'Published' : 'Archived',
     displayOrder: row.display_order ?? 0,
     featured: Boolean(row.featured),

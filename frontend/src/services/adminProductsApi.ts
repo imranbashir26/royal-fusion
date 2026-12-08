@@ -1,5 +1,7 @@
 import { adminAuthClient } from './adminAuthClient'
 import { toProductPayload } from './adminProductContract'
+import {bulkSaleRequestOptions} from './bulkSaleContract.ts'
+import type {ProductId, ProductSalePayload} from './bulkSaleContract'
 export { productErrorMessage } from './adminProductContract'
 
 export interface AdminProduct extends Record<string, unknown> {
@@ -20,6 +22,7 @@ export interface AdminProductPage {
   pageSize: number
   total: number
   totalPages: number
+  summary?: {total:number;perfumes:number;attars:number;testers:number;discoveryPacks:number}
 }
 
 export interface ProductListOptions {
@@ -27,19 +30,27 @@ export interface ProductListOptions {
   pageSize: number
   search: string
   status: string
+  categoryId?: string
+  productType?: 'perfume' | 'attar' | 'tester' | 'fragrance'
+  stock?: 'in_stock' | 'low_stock' | 'out_of_stock'
+  sortBy?: 'name' | 'price' | 'stock' | 'created' | 'updated'
+  sortDirection?: 'asc' | 'desc'
+  includeSummary?: boolean
 }
 
 const basePath = '/v1/admin/products'
 
 export const adminProductsApi = {
-  list({ page, pageSize, search, status }: ProductListOptions) {
+  list({ page, pageSize, search, status, categoryId, productType, stock, sortBy, sortDirection, includeSummary }: ProductListOptions, options?: {signal?: AbortSignal}) {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
     if (search.trim()) params.set('search', search.trim())
     if (status !== 'All') params.set('status', status)
-    return adminAuthClient.protectedRequest<AdminProductPage>(`${basePath}?${params}`)
+    for (const [key,value] of Object.entries({categoryId,productType,stock,sortBy,sortDirection})) if (value) params.set(key,value)
+    if (includeSummary) params.set('includeSummary','true')
+    return adminAuthClient.protectedRequest<AdminProductPage>(`${basePath}?${params}`, options)
   },
-  get(id: string) {
-    return adminAuthClient.protectedRequest<AdminProduct>(`${basePath}/${encodeURIComponent(id)}`)
+  get(id: string, options?: {signal?: AbortSignal}) {
+    return adminAuthClient.protectedRequest<AdminProduct>(`${basePath}/${encodeURIComponent(id)}`, options)
   },
   create(form: Record<string, unknown>) {
     return adminAuthClient.protectedRequest<AdminProduct>(basePath, {
@@ -49,6 +60,12 @@ export const adminProductsApi = {
   update(id: string, form: Record<string, unknown>) {
     return adminAuthClient.protectedRequest<AdminProduct>(`${basePath}/${encodeURIComponent(id)}`, {
       method: 'PUT', body: JSON.stringify(toProductPayload(form)),
+    })
+  },
+  updateSaleVariants(id: ProductId, body: ProductSalePayload, options?: {requestId?: string; signal?: AbortSignal}) {
+    return adminAuthClient.protectedRequest<AdminProduct>(`${basePath}/${encodeURIComponent(id)}`, {
+      ...bulkSaleRequestOptions(options), method: 'PUT',
+      body: JSON.stringify({variants: body.variants, expectedRevision: body.expectedRevision}),
     })
   },
   archive(id: string) {

@@ -233,7 +233,7 @@ test('category update synchronizes denormalized products.category_name and is_at
   const createRes = await request(api, '', {
     method: 'POST',
     actor: 'manager',
-    body: sampleCategory({ name: 'Gift Sets Old', slug: 'gift-sets' }),
+    body: sampleCategory({ name: 'Signature Oils', slug: 'signature-oils' }),
   })
   const catId = createRes.body.data.id
 
@@ -243,7 +243,7 @@ test('category update synchronizes denormalized products.category_name and is_at
     name: 'Royal Gift Box',
     slug: 'royal-gift-box',
     category_id: catId,
-    category_name: 'Gift Sets Old',
+    category_name: 'Signature Oils',
     is_attar: false,
   })
 
@@ -265,7 +265,22 @@ test('category update synchronizes denormalized products.category_name and is_at
   assert.ok(updateAudit)
 })
 
-test('delete category behavior: hard delete if unreferenced, clean archive response if referenced by products', async () => {
+test('core category name and slug changes are rejected without changing categories, products or audits', async () => {
+  const api = await start()
+  const created = await request(api, '', { method: 'POST', actor: 'manager', body: sampleCategory({ name: 'Gift Sets Old', slug: 'gift-sets' }) })
+  assert.equal(created.status, 201)
+  const id = created.body.data.id
+  api.db.products.push({ id: randomUUID(), category_id: id, category_name: 'Gift Sets Old', is_attar: false })
+  const before = structuredClone(api.db)
+  for (const body of [{ name: 'Attar' }, { slug: 'custom-gift-sets' }]) {
+    const response = await request(api, `/${id}`, { method: 'PUT', actor: 'manager', body })
+    assert.equal(response.status, 409)
+    assert.equal(response.body.error.code, 'CORE_CATEGORY_PROTECTED')
+    assert.deepEqual(api.db, before)
+  }
+})
+
+test('category deletion remains unavailable for referenced and unreferenced categories without mutation', async () => {
   const api = await start()
 
   // 1. Create unreferenced category
@@ -276,19 +291,15 @@ test('delete category behavior: hard delete if unreferenced, clean archive respo
   })
   const unreferencedId = catRes1.body.data.id
 
-  // Delete unreferenced category -> hard deletes
+  const beforeUnreferenced = structuredClone(api.db)
+  // Existing FKs do not guarantee dependency-safe deletion, even without a reference.
   const delRes1 = await request(api, `/${unreferencedId}`, {
     method: 'DELETE',
     actor: 'manager',
   })
-  assert.equal(delRes1.status, 200)
-  assert.equal(delRes1.body.data.deleted, true)
-  assert.equal(delRes1.body.data.archived, false)
-  assert.equal(api.db.categories.some((c) => c.id === unreferencedId), false)
-
-  // Verify audit log for delete
-  const deleteAudit = api.db.audits.find((a) => a.action === 'category.delete' && a.resource_id === unreferencedId)
-  assert.ok(deleteAudit)
+  assert.equal(delRes1.status, 409)
+  assert.equal(delRes1.body.error.code, 'CATEGORY_DELETION_UNAVAILABLE')
+  assert.deepEqual(api.db, beforeUnreferenced)
 
   // 2. Create category referenced by a product
   const catRes2 = await request(api, '', {
@@ -307,25 +318,15 @@ test('delete category behavior: hard delete if unreferenced, clean archive respo
     category_name: 'In Use Cat',
   })
 
-  // Attempt delete -> cleanly soft archives and returns 200 with archived: true
+  const beforeReferenced = structuredClone(api.db)
+  // Deletion must not implicitly archive or detach a referenced category either.
   const delRes2 = await request(api, `/${inUseId}`, {
     method: 'DELETE',
     actor: 'manager',
   })
-  assert.equal(delRes2.status, 200)
-  assert.equal(delRes2.body.data.archived, true)
-  assert.equal(delRes2.body.data.deleted, false)
-  assert.match(delRes2.body.data.message, /archived instead of deleted/i)
-
-  // Verify category still exists in db but is now Archived and inactive
-  const categoryInDb = api.db.categories.find((c) => c.id === inUseId)
-  assert.ok(categoryInDb)
-  assert.equal(categoryInDb.status, 'Archived')
-  assert.equal(categoryInDb.active, false)
-
-  // Verify audit log recorded category.archive
-  const archiveAudit = api.db.audits.find((a) => a.action === 'category.archive' && a.resource_id === inUseId)
-  assert.ok(archiveAudit)
+  assert.equal(delRes2.status, 409)
+  assert.equal(delRes2.body.error.code, 'CATEGORY_DELETION_UNAVAILABLE')
+  assert.deepEqual(api.db, beforeReferenced)
 })
 
 test('category architecture maintains isolation from prototype files', () => {

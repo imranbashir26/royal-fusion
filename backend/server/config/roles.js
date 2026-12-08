@@ -33,7 +33,6 @@ export const RESOURCE_PERMISSIONS = {
   blogs: 'blogs:manage',
   testimonials: 'testimonials:manage',
   reviews: 'reviews:manage',
-  newsletterSubscribers: 'newsletter:manage',
   contactMessages: 'contactMessages:manage',
   settings: 'settings:manage',
   homepage: 'homepage:manage',

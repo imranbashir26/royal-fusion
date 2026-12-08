@@ -1,5 +1,25 @@
 # Royal Fusion Project Execution Ledger
 
+## Latest handoff — final local security audit, 7 December 2026
+
+**FAIL / NO-GO for security release approval.** See `SECURITY_FINAL_ACCEPTANCE.md`.
+Fixed auth callback control-character redirect escape (Medium), unhandled 4xx
+diagnostic disclosure (Medium), and missing early-error/claim-parser privacy headers
+(Low). Targeted runs: 53/53 and 19/19 passing, 70 distinct TAP checks. Existing 590
+checkout and 78 claiming acceptance remain reused evidence, not repeated results.
+
+Fresh dependency inventory: 30 affected package entries, 17 High/13 Moderate/zero
+Critical. Reachable body-parser and Zod findings require dependency remediation;
+configuration/dependency files were preserved under this audit's freeze. Production
+proxy, cookies, MFA and actual release flags remain runtime release gates. No live
+email, business mutation, SQL, migration, service restart, commit or deployment.
+The unchanged local explicit linking=true and MFA=false development overrides must
+not be mistaken for disabled defaults or production verification. Other release
+restrictions and intentional working-tree exclusions remain preserved.
+
+The older entries below are historical and do not supersede the dated application,
+database POST and security checkpoints.
+
 This ledger records reviewed implementation branches and release evidence. A merged
 database migration is not considered deployed until its separate manual migration gate
 has been completed against the intended environment.
