@@ -68,8 +68,8 @@ export function CartPage() {
         eyebrow="Cart"
         title="Royal Cart"
       />
-      <section className="container-lux grid gap-8 py-12 md:py-16 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
+      <section className="container-lux grid grid-cols-1 gap-8 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-champagne/25 bg-ivory/88 px-4 py-3">
             <label className="inline-flex cursor-pointer items-center gap-3 font-semibold text-brownroyal">
               <input
@@ -99,7 +99,7 @@ export function CartPage() {
                   />
                   <span className="sr-only">Select {item.product.name}, {item.size}</span>
                 </label>
-                <div className="grid min-w-0 flex-1 gap-5 md:grid-cols-[130px_1fr_auto] md:items-center">
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-5 md:grid-cols-[130px_minmax(0,1fr)_auto] md:items-center">
                   <CartProductImage name={item.product.name}
                     image={products.find(product => product.id === item.productId)?.cardImage || item.product.image}
                     background={products.find(product => product.id === item.productId)?.cardBackgroundColor} />
@@ -117,7 +117,7 @@ export function CartPage() {
                     {item.message && <p className="mt-2 text-sm text-burgundy" role="status">{item.message}</p>}
                     <p className="mt-3 font-bold text-brownroyal">{item.lineAmount === null ? (item.eligible ? 'Quoted at checkout' : 'Unavailable') : (item.kind ? formatCurrency(item.unitPrice) : <ProductPrice product={products.find(p => p.id === item.productId)!} variant={item.variant} />)}</p>
                   </div>
-                  <div className="flex items-center justify-between gap-4 md:flex-col md:items-end">
+                  <div className="flex flex-wrap items-center justify-between gap-3 md:flex-col md:items-end">
                     <QuantityStepper
                       disabled={item.kind === 'fixed_tester_pack' || item.kind === 'configurable_tester_pack' ? item.maxQuantity < 1 : !item.eligible}
                       max={item.maxQuantity}

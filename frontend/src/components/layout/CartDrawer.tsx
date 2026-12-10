@@ -9,6 +9,8 @@ import { buttonClasses } from '../../utils/buttonClasses'
 import { formatCheckoutCurrency as formatCurrency } from '../../utils/checkoutMoney'
 import { QuantityStepper } from '../common/QuantityStepper'
 import { ProductBottle } from '../products/ProductBottle'
+import { useRef } from 'react'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 
 export function CartDrawer() {
   const { products } = useStorefront()
@@ -22,6 +24,8 @@ export function CartDrawer() {
     toggleItemSelection,
     updateQuantity,
   } = useCartStore()
+  const dialog = useRef<HTMLElement>(null)
+  useDialogFocus(isCartOpen, dialog, closeCart)
   const { testerPacks, packsLoading, packsError, refreshPacks } = useCartTesterPacks(isCartOpen ? items : [])
   const hasPacks = items.some(item => item.kind === 'fixed_tester_pack' || item.kind === 'configurable_tester_pack')
   const selectedLineIdSet = new Set(selectedLineIds)
@@ -42,7 +46,10 @@ export function CartDrawer() {
     <AnimatePresence>
       {isCartOpen && (
         <motion.aside
+          ref={dialog}
           aria-label="Cart drawer"
+          role="dialog"
+          aria-modal="true"
           className="fixed inset-0 z-50 bg-brownroyal/45 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -50,14 +57,14 @@ export function CartDrawer() {
           onClick={closeCart}
         >
           <motion.div
-            className="ml-auto flex h-full w-full max-w-md flex-col bg-ivory shadow-2xl"
+            className="ml-auto flex h-[100dvh] w-full max-w-md flex-col bg-ivory shadow-2xl"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-champagne/25 px-5 py-4">
+            <div className="flex shrink-0 items-center justify-between border-b border-champagne/25 px-5 py-4">
               <div>
                 <p className="font-serif text-2xl font-semibold text-burgundy">Royal Cart</p>
                 <p className="text-sm text-brownroyal/60">
@@ -74,7 +81,7 @@ export function CartDrawer() {
               </button>
             </div>
 
-            <div className="luxury-scrollbar flex-1 overflow-y-auto p-5">
+            <div className="luxury-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
               {enrichedItems.length === 0 ? (
                 <div className="grid h-full place-items-center text-center">
                   <div>
@@ -166,7 +173,7 @@ export function CartDrawer() {
             </div>
 
             {enrichedItems.length > 0 && (
-              <div className="border-t border-champagne/25 bg-marble p-5">
+              <div className="shrink-0 border-t border-champagne/25 bg-marble p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
                 <div className="mb-4 flex items-center justify-between">
                   <span className="text-brownroyal/70">{hasPacks ? 'Catalog estimate' : 'Selected subtotal'}</span>
                   <span className="text-xl font-extrabold text-burgundy">{selectedItems.some(item => item.lineAmount === null) ? 'Quoted at checkout' : formatCurrency(subtotal)}</span>

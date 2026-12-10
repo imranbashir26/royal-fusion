@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { productMatchesSearch } from '../../services/productSearch'
 import { useStorefront } from '../../storefront/StorefrontProvider'
 import { cn } from '../../utils/cn'
 import {ProductPrice} from '../products/ProductPrice'
 import { ProductBottle } from '../products/ProductBottle'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 
 interface SearchOverlayProps {
   isOpen: boolean
@@ -16,22 +17,8 @@ interface SearchOverlayProps {
 export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
   const { products, collections = [] } = useStorefront()
   const [query, setQuery] = useState('')
-
-  useEffect(() => {
-    if (!isOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, onClose])
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : ''
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [isOpen])
+  const dialog = useRef<HTMLDivElement>(null)
+  useDialogFocus(isOpen, dialog, onClose)
 
   const results = useMemo(() => {
     const normalized = query.trim().toLowerCase()
@@ -43,32 +30,36 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          className="fixed inset-0 z-50 bg-brownroyal/45 p-4 backdrop-blur-md"
+          ref={dialog}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search fragrances"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-brownroyal/45 p-4 backdrop-blur-md"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
         >
           <motion.div
-            className="mx-auto mt-8 max-h-[86svh] max-w-3xl overflow-hidden rounded-lg border border-champagne/35 bg-ivory shadow-2xl"
+            className="mt-2 flex max-h-[calc(100dvh-3rem)] min-w-0 w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-champagne/35 bg-ivory shadow-2xl sm:mt-8 sm:max-h-[calc(100dvh-5rem)]"
             initial={{ y: 24, scale: 0.98, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: 18, scale: 0.98, opacity: 0 }}
             transition={{ duration: 0.28 }}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center gap-3 border-b border-champagne/25 px-4 py-3">
-              <Search className="h-5 w-5 text-oldgold" aria-hidden="true" />
+            <div className="flex shrink-0 items-center gap-3 border-b border-champagne/25 px-4 py-3">
+              <Search className="h-5 w-5 shrink-0 text-oldgold" aria-hidden="true" />
               <input
-                autoFocus
-                className="h-12 flex-1 bg-transparent text-lg font-semibold text-burgundy outline-none placeholder:text-brownroyal/45"
+                aria-label="Search fragrances"
+                className="h-12 min-w-0 flex-1 bg-transparent text-base font-semibold text-burgundy outline-none placeholder:text-brownroyal/45 sm:text-lg"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search perfumes, attars, notes..."
                 value={query}
               />
               <button
                 aria-label="Close search"
-                className="grid h-10 w-10 place-items-center rounded-full bg-champagne/12 text-brownroyal"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-champagne/12 text-brownroyal"
                 onClick={onClose}
                 type="button"
               >
@@ -76,7 +67,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
               </button>
             </div>
 
-            <div className="luxury-scrollbar max-h-[66svh] overflow-y-auto p-4">
+            <div className="luxury-scrollbar min-h-0 overflow-y-auto overscroll-contain p-4">
               <div className={cn('grid gap-3', results.length > 0 && 'sm:grid-cols-2')}>
                 {results.map((product) => (
                   <Link

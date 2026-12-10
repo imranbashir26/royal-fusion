@@ -18,7 +18,7 @@ export function Layout({ children }: LayoutProps) {
   const [isAccountOpen, setIsAccountOpen] = useState(false)
 
   return (
-    <div className="min-h-screen overflow-x-hidden pb-20 text-brownroyal md:pb-0">
+    <div data-storefront-layout className="min-h-screen overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] text-brownroyal md:pb-0">
       <AnnouncementBar />
       <Navbar
         onAccountOpen={() => setIsAccountOpen(true)}

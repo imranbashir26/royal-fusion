@@ -15,7 +15,7 @@ export function MobileBottomBar({ onSearchOpen }: MobileBottomBarProps) {
   return (
     <nav
       aria-label="Mobile quick actions"
-      className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 rounded-full border border-champagne/35 bg-ivory/92 px-2 py-2 shadow-2xl shadow-brownroyal/16 backdrop-blur-xl md:hidden"
+      className="mobile-quick-actions fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-5 rounded-full border border-champagne/35 bg-ivory/92 px-2 py-2 shadow-2xl shadow-brownroyal/16 backdrop-blur-xl md:hidden [&>a]:min-h-11 [&>button]:min-h-11"
     >
       <Link className="grid place-items-center gap-1 text-[10px] font-bold text-brownroyal" to="/">
         <Home className="h-5 w-5" aria-hidden="true" />

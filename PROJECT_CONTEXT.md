@@ -1,5 +1,37 @@
 # Royal Fusion Project Context
 
+## Branding and responsive UI handoff — 10 December 2026
+
+**Local acceptance: PASS within the documented scope.** Work is uncommitted in
+`C:/Users/DCS/.codex/worktrees/branding-responsive-20261210/royal-fusion`, branch
+`codex/branding-responsive-20261210`, based on main
+`b4cb10850a15cb78e17bce4602861813f3abbbc0`. See
+`docs/BRANDING_RESPONSIVE_ACCEPTANCE.md` for the page-wise inventory, exact files,
+asset provenance, before/after screenshots, measurements and limitations.
+
+Original Royal Fusion emblem favicon assets and official unmodified Meta WhatsApp
+artwork replace the generic symbols. Confirmed fixes contain the 320px login/cart
+layouts and search controls, keep hidden Admin navigation out of keyboard focus,
+contain drawer focus/scrolling, release locks at desktop breakpoints and prevent
+pack controls/contact/mobile navigation collisions. WhatsApp is suppressed during
+dialogs, mobile typing, cart/checkout and visible footer content; contact links
+and the configured number remain unchanged.
+
+Evidence: 52 route states and 61 interactive states, all 15 requested widths plus
+short-landscape layouts, Chromium/Firefox/WebKit: **8,475 viewport measurements
+passed**. Final 21 branding/interaction tests and nine existing targeted browser
+regressions passed; frontend TypeScript, production build and scoped diff checks
+passed. Footer clearance passed all three engines. Tests use actual React routes
+with isolated DTO/session fixtures; no business mutation or live order ran.
+Physical mobile devices, native keyboards/safe areas and real Safari were not
+certified. No completed verification was rerun following the final resume request.
+
+Read-only deployment evidence: Belmo runs b4cb108 with healthy Supabase; Vercel
+production still reports d671e05. These UI changes are local, not deployed.
+Existing services, production data/configuration, release controls, dependencies,
+Release 015 and the original checkout's excluded test change/deleted root
+vercel.json are preserved. No commit, push, merge or deployment was performed.
+
 ## Controlled pre-launch source release — 7 December 2026
 
 The Owner authorizes an explicit-file commit and push on

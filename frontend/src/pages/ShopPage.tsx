@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '../components/common/Button'
 import { EmptyState } from '../components/common/EmptyState'
@@ -13,6 +13,7 @@ import {productDisplayPrice} from '../services/productVariants'
 import { useStorefront } from '../storefront/StorefrontProvider'
 import { cn } from '../utils/cn'
 import { formatCurrency } from '../utils/format'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 
 const sortOptions = [
   'Featured',
@@ -47,13 +48,8 @@ export function ShopPage() {
         ? 'New Arrivals'
         : 'Featured'
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-
-  useEffect(() => {
-    if (!isFilterOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsFilterOpen(false) }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [isFilterOpen])
+  const filterDialog = useRef<HTMLElement>(null)
+  useDialogFocus(isFilterOpen, filterDialog, () => setIsFilterOpen(false), undefined, '(min-width: 1024px)')
 
   const updateFilter = (key: string, value: string | null, replace = true) => {
     const next = new URLSearchParams(searchParams)
@@ -225,11 +221,12 @@ export function ShopPage() {
             onClick={() => setIsFilterOpen(false)}
           >
             <motion.aside
+              ref={filterDialog}
               aria-label="Filters"
               aria-modal="true"
               id="shop-mobile-filters"
               role="dialog"
-              className="ml-auto h-full w-full max-w-sm overflow-y-auto bg-ivory p-5 shadow-2xl"
+              className="ml-auto h-[100dvh] w-full max-w-sm overflow-y-auto overscroll-contain bg-ivory p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}

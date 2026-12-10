@@ -1,0 +1,21 @@
+.floating-whatsapp {
+  right: max(.75rem, env(safe-area-inset-right));
+  bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+/* An open dialog owns the viewport, including drawers portalled outside Layout. */
+body:has([aria-modal="true"]) :is(.floating-whatsapp, .mobile-quick-actions) {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 767px) {
+  body:has(input:focus, textarea:focus, select:focus) :is(.floating-whatsapp, .mobile-quick-actions) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+@media (min-width: 768px) {
+  .floating-whatsapp {
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+}

@@ -6,16 +6,19 @@ import { adminNav, adminNavGroups } from './adminConfig'
 import { useAdminAuth } from './AdminAuthProvider'
 import { cn } from '../utils/cn'
 import './admin-ui.css'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 
 export function AdminLayout() {
   const [isOpen, setIsOpen] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
   const headerRef = useRef<HTMLElement>(null)
   const navigate = useNavigate()
   const location = useLocation()
   const { user, logout, can } = useAdminAuth()
   const allowedNav = adminNav.filter(item => can(item.permission))
   const current = allowedNav.find(item => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
+  useDialogFocus(isOpen, sidebarRef, () => setIsOpen(false), closeRef, '(min-width: 1024px)')
 
   useEffect(() => {
     const header=headerRef.current
@@ -29,13 +32,6 @@ export function AdminLayout() {
   },[])
 
   useEffect(() => { setIsOpen(false) }, [location.pathname])
-  useEffect(() => {
-    if (!isOpen) return
-    closeRef.current?.focus()
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsOpen(false) }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen])
 
   const handleLogout = async () => {
     try { await logout(); navigate('/admin/login', { replace: true }) }
@@ -44,7 +40,7 @@ export function AdminLayout() {
 
   return <div className={cn('rf-admin bg-[#F7F3EC] font-sans text-[#292524]', location.pathname === '/admin/dashboard' && 'rf-admin--dashboard')}>
     {isOpen && <button className="fixed inset-0 z-40 bg-[#292524]/55 lg:hidden" onClick={() => setIsOpen(false)} type="button" aria-label="Close admin navigation overlay" />}
-    <aside className={cn('fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[264px] flex-col border-r border-white/10 bg-[#570F25] text-[#F7F3EC] transition-transform duration-200 lg:translate-x-0', isOpen ? 'translate-x-0' : '-translate-x-full')} aria-label="Admin sidebar">
+    <aside ref={sidebarRef} role={isOpen?'dialog':undefined} aria-modal={isOpen?true:undefined} className={cn('fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[264px] flex-col border-r border-white/10 bg-[#570F25] text-[#F7F3EC] transition-transform duration-200 lg:visible lg:translate-x-0', isOpen ? 'visible translate-x-0' : 'invisible -translate-x-full')} aria-label="Admin sidebar">
       <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 px-5">
         <Link className="flex min-w-0 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C39B4B]" to="/admin/dashboard">
           <img className="h-9 w-9 rounded-full bg-white object-contain" src={logo} alt="Royal Fusion logo" />

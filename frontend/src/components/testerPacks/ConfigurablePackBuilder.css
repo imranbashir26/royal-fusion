@@ -1,0 +1,25 @@
+.pack-mobile-checkout { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.pack-mobile-checkout > button { flex-shrink: 0; max-width: 100%; }
+@media (max-width: 767px) {
+  [data-storefront-layout]:has(.pack-mobile-checkout) {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom) + var(--pack-checkout-height, 80px));
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .pack-mobile-checkout { bottom: 0; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  [data-storefront-layout]:has(.pack-mobile-checkout) {
+    padding-bottom: var(--pack-checkout-height, 80px);
+  }
+}
+@media (max-width: 1023px) {
+  /* The builder's primary controls take priority over the floating contact widget. */
+  [data-storefront-layout]:has(.pack-mobile-checkout) .floating-whatsapp { display: none; }
+}
+@media (max-height: 480px) {
+  /* The same estimate and purchase action remain in the in-flow summary. */
+  .pack-mobile-checkout { display: none; }
+}
+body:has([aria-modal="true"]) .pack-mobile-checkout { visibility: hidden; pointer-events: none; }
+@media (max-width: 767px) {
+  body:has(input:focus, textarea:focus, select:focus) .pack-mobile-checkout { visibility: hidden; pointer-events: none; }
+}

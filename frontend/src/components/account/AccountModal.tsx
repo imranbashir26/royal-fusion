@@ -52,6 +52,13 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
 
   useEffect(() => {
     if (!isOpen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previous }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
     setErrors({})
     setMessage('')
   }, [isOpen])
@@ -187,7 +194,7 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
               {isRestoring ? <p role="status">Checking your account session...</p> : currentCustomer ? (
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 rounded-full border border-champagne/30 bg-marble p-1">

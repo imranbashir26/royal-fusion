@@ -1,0 +1,15 @@
+export async function measure(page){return page.evaluate(()=>{
+ const vw=innerWidth, visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0&&r.right>0&&r.left<vw&&!e.closest('.sr-only,[aria-hidden="true"]')}
+ const scrollParent=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if(['auto','scroll'].includes(s.overflowX)&&p.clientWidth<p.scrollWidth)return true}return false}
+ const outside=[...document.querySelectorAll('main *,footer *,header *,[role="dialog"] *')].filter(e=>visible(e)&&!scrollParent(e)&&!['svg','path','video','IMG'].includes(e.tagName)).filter(e=>{const r=e.getBoundingClientRect();return r.width>vw+2&&r.left>=-2&&getComputedStyle(e).position!=='absolute'}).slice(0,12).map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',text:e.textContent?.trim().slice(0,75),width:Math.round(e.getBoundingClientRect().width)}))
+ const clippedControls=[...document.querySelectorAll('button,input,select,textarea')].filter(e=>visible(e)&&!scrollParent(e)).filter(e=>{const r=e.getBoundingClientRect();return r.left < -2||r.right>vw+2}).slice(0,12).map(e=>({tag:e.tagName,label:e.getAttribute('aria-label')||e.textContent?.trim().slice(0,60),rect:{x:e.getBoundingClientRect().x,width:e.getBoundingClientRect().width}}))
+ const widgets=[...document.querySelectorAll('.floating-whatsapp,.mobile-quick-actions,.pack-mobile-checkout')].filter(visible).map(e=>({name:e.classList.contains('pack-mobile-checkout')?'pack checkout':e.classList.contains('floating-whatsapp')?'WhatsApp':'mobile navigation',rect:e.getBoundingClientRect().toJSON()}))
+ const widgetOverlaps=[];for(let i=0;i<widgets.length;i++)for(let j=i+1;j<widgets.length;j++){const a=widgets[i].rect,b=widgets[j].rect;if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)widgetOverlaps.push([widgets[i].name,widgets[j].name])}
+ return {widgets,widgetOverlaps,width:vw,height:innerHeight,documentWidth:document.documentElement.scrollWidth,outside,clippedControls,headings:[...document.querySelectorAll('h1,h2')].slice(0,4).map(e=>e.textContent),alerts:[...document.querySelectorAll('[role="alert"]')].map(e=>e.textContent),fonts:{manrope:document.fonts.check('14px Manrope'),serif:document.fonts.check('24px "Cormorant Garamond"')}}
+})}
+export async function settle(page){await page.evaluate(async()=>{
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+ await Promise.all(document.getAnimations().filter(a=>a.constructor.name==='CSSTransition').map(a=>a.finished.catch(()=>{})))
+ const start=performance.now();let previous='',stable=0
+ while(stable<3){await new Promise(r=>requestAnimationFrame(r));const current=[...document.querySelectorAll('[role="dialog"], [role="dialog"] > *')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)).join(',')}).join(';');stable=current===previous?stable+1:0;previous=current;if(performance.now()-start>2500)throw new Error('Dialog animation did not settle')}
+})}

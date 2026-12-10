@@ -17,7 +17,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { PublicTesterOption, PublicTesterPack } from '../../services/publicTesterPacksApi'
 import { useCartStore } from '../../store/cartStore'
@@ -25,6 +25,7 @@ import { buttonClasses } from '../../utils/buttonClasses'
 import { formatCheckoutCurrency } from '../../utils/checkoutMoney'
 import { cn } from '../../utils/cn'
 import { PackImageGallery } from './PackImageGallery'
+import './ConfigurablePackBuilder.css'
 
 interface ConfigurablePackBuilderProps {
   pack: PublicTesterPack
@@ -35,6 +36,17 @@ export function ConfigurablePackBuilder({
   pack,
   onAddToCartSuccess,
 }: ConfigurablePackBuilderProps) {
+  const mobileBar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bar = mobileBar.current
+    const layout = bar?.closest<HTMLElement>('[data-storefront-layout]')
+    if (!bar || !layout) return
+    const update = () => layout.style.setProperty('--pack-checkout-height', `${bar.getBoundingClientRect().height}px`)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(bar)
+    return () => { observer.disconnect(); layout.style.removeProperty('--pack-checkout-height') }
+  }, [])
   const navigate = useNavigate()
   const addConfigurablePack = useCartStore((state) => state.addConfigurablePack)
 
@@ -192,7 +204,7 @@ export function ConfigurablePackBuilder({
       : Math.round((totalUnits / minUnits) * 100)
 
   return (
-    <div className="space-y-8 pb-24 lg:pb-0">
+    <div className="space-y-8">
       {/* Top Pack Header & Description */}
       <div className="border-b border-soft-border/80 pb-6">
         <div className="flex flex-wrap items-center gap-2">
@@ -609,8 +621,8 @@ export function ConfigurablePackBuilder({
       </div>
 
       {/* Mobile Fixed Bottom Checkout Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-between border-t border-champagne/40 bg-pure-white/95 px-4 py-3 shadow-2xl backdrop-blur-md lg:hidden">
-        <div>
+      <div ref={mobileBar} className="pack-mobile-checkout fixed left-0 right-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-champagne/40 bg-pure-white/95 px-4 py-3 shadow-2xl backdrop-blur-md lg:hidden">
+        <div className="min-w-0 flex-1">
           <p className="text-[11px] text-muted-taupe">
             {totalUnits} tester units selected {maxUnits ? `(maximum ${maxUnits})` : `(minimum ${minUnits})`}
           </p>

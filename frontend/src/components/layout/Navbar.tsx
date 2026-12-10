@@ -124,6 +124,17 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
     setIsMenuOpen(false)
   }, [location.pathname, location.search])
 
+  // A hidden mobile drawer must not retain its body lock on desktop.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1280px)')
+    const closeHiddenMenu = () => {
+      if (desktop.matches) setIsMenuOpen(false)
+      else setOpenMenu(null)
+    }
+    desktop.addEventListener('change', closeHiddenMenu)
+    return () => desktop.removeEventListener('change', closeHiddenMenu)
+  }, [])
+
   const handleMouseEnter = (key: DropdownKey) => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)

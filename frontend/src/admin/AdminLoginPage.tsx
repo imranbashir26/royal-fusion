@@ -41,9 +41,9 @@ export function AdminLoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-marble px-4 py-12">
+    <div className="grid min-h-[100dvh] grid-cols-[minmax(0,1fr)] place-items-center bg-marble px-4 py-8 sm:py-12">
       <form
-        className="w-full max-w-md rounded-lg border border-champagne/30 bg-ivory p-7 shadow-2xl shadow-brownroyal/12"
+        className="min-w-0 w-full max-w-md rounded-lg border border-champagne/30 bg-ivory p-5 shadow-2xl shadow-brownroyal/12 sm:p-7"
         onSubmit={handleSubmit}
       >
         <div className="mx-auto mb-5 flex justify-center">
