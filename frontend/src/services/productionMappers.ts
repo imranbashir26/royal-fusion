@@ -23,6 +23,8 @@ export interface SupabaseProductRow {
   badge?: string
   description?: string
   short_description?: string
+  inspired_by?: string | null
+  bottle_size?: string | null
   top_notes?: string[] | null
   middle_notes?: string[] | null
   base_notes?: string[] | null
@@ -176,6 +178,8 @@ export function isAttarCategory(name?: string): boolean {
 }
 
 export function normalizeProductType(categoryName?: string, concentration?: string): string {
+  categoryName = typeof categoryName === 'string' ? categoryName : ''
+  concentration = typeof concentration === 'string' ? concentration : ''
   const category = categoryName?.trim().toLowerCase() ?? ''
   if (category === 'perfume' || category === 'perfumes') return 'Perfumes'
   if (category === 'tester' || category === 'testers') return 'Testers'
@@ -194,6 +198,8 @@ export function mapProduct(row: SupabaseProductRow): Product {
   const categoryName = normalizeProductType(row.category_name, row.concentration)
   const isAttar = isAttarCategory(categoryName)
     || (categoryName === 'Uncategorized' && Boolean(row.is_attar))
+  const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+  const notes = (value: unknown) => Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map(v => v.trim()).filter(Boolean) : []
 
   return {
     id: row.id,
@@ -207,6 +213,9 @@ export function mapProduct(row: SupabaseProductRow): Product {
     category: categoryName,
     collection: '',
     gender: row.gender || 'Unisex',
+    genderVerified: typeof row.gender === 'string' && Boolean(row.gender.trim()),
+    inspiredBy: text(row.inspired_by),
+    bottleSize: text(row.bottle_size),
     price: Number(row.sale_price) > 0 ? Number(row.sale_price) : Number(row.price),
     oldPrice: Number(row.old_price || row.price),
     rating: null,
@@ -217,14 +226,14 @@ export function mapProduct(row: SupabaseProductRow): Product {
     description: row.description || '',
     shortDescription: row.short_description || '',
     notes: {
-      top: row.top_notes ?? [],
-      middle: row.middle_notes ?? [],
-      base: row.base_notes ?? [],
+      top: notes(row.top_notes),
+      middle: notes(row.middle_notes),
+      base: notes(row.base_notes),
     },
     scentFamily: normalizeScentFamily(row.scent_family),
-    fragranceProfile: row.scent_family || '',
-    longevity: row.longevity || '',
-    sillage: row.sillage || '',
+    fragranceProfile: text(row.scent_family),
+    longevity: text(row.longevity),
+    sillage: text(row.sillage),
     occasion: row.occasion ?? [],
     sizeOptions: row.size_options ?? [],
     stock: Number(row.stock_quantity ?? 0),

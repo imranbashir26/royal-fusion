@@ -25,6 +25,7 @@ const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage').the
 const CollectionsPage = lazy(() => import('./pages/CollectionsPage').then((module) => ({ default: module.CollectionsPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage').then((module) => ({ default: module.ContactPage })))
 const DiscoveryPacksPage = lazy(() => import('./pages/DiscoveryPacksPage').then((module) => ({ default: module.DiscoveryPacksPage })))
+const FragranceFinderPage = lazy(() => import('./pages/FragranceFinderPage').then((module) => ({ default: module.FragranceFinderPage })))
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })))
 const ProductDetailsPage = lazy(() => import('./pages/ProductDetailsPage').then((module) => ({ default: module.ProductDetailsPage })))
@@ -137,6 +138,7 @@ function AnimatedRoutes() {
         <Route path="/shop" element={publicPage(ShopPage)} />
         <Route path="/product/:slug" element={publicPage(ProductDetailsPage)} />
         <Route path="/collections" element={publicPage(CollectionsPage)} />
+        <Route path="/fragrance-finder" element={publicPage(FragranceFinderPage)} />
         <Route path="/discovery-packs" element={publicPage(DiscoveryPacksPage)} />
         <Route path="/discovery-packs/:slugOrId" element={publicPage(TesterPackDetailsPage)} />
         <Route path="/tester-packs" element={<Navigate replace to="/discovery-packs" />} />

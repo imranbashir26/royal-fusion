@@ -1,5 +1,102 @@
 # Royal Fusion Project Context
 
+## Smart Finder release checkpoint — 12 December 2026
+
+The original development folder is synchronized to main at `95ab91b` with released
+branding and this handoff's prior history preserved. Approved Smart Finder work is
+separate from the unchanged mapped homepage Finder. Targeted acceptance evidence:
+all 11 prior computational failures corrected, 25 targeted computational checks
+passing, and all 10 previously blocked functional checks passing on actual localhost.
+Verified Office for Men naming equivalence groups the three independent article
+identities without merging other variants. Invalid preferences are rejected,
+families deduplicated, and overall-profile compatibility guards broader similarity.
+No completed checks were rerun during Git synchronization. Original uncommitted
+content is hash-verified in the external recovery backup; the excluded checkout
+test's exact bytes now match main, and root vercel.json remains locally deleted.
+Ordering, confirmation dispatch and all existing release restrictions are unchanged.
+
+## Autonomous Smart Fragrance Finder — 11 December 2026
+
+Implemented directly in the original `D:/Web-Dev-Projects/Royal Fusion` folder.
+The separate Smart Finder at `/fragrance-finder` offers two paths: search/select up to two
+catalogue-derived favourites, then similar recommendations; or exactly four
+questions (liked families, disliked families, strength, style). Back/edit/restart
+retain or reset answers explicitly; changing likes removes contradictory dislikes.
+Results contain all meaningful matches with product-type filters, photographs,
+name/type/volume, stock status and View Product links, without prices or registration.
+
+`frontend/src/services/smartFragranceFinder.ts` is a deterministic, read-only
+engine over the existing live public catalogue. Published/active perfumes, attars
+and individual testers are eligible; Discovery Packs and prototype records are
+excluded. Favourite choices group equivalent recorded inspirations while result
+identities remain independent. Exact inspiration matches precede broader matches;
+Broader similarity needs at least two non-generic shared notes across at least two
+stages of each composition, compatible families and shorter-profile note coverage
+of 0.35 (or 0.25 with three shared specific notes and two shared families). Layer weights
+are top 2 / heart 3 / base 2; stable name/ID sorting resolves ties. There is no
+price/popularity logic, product-specific recommendation mapping or result cap.
+
+Quiz matching excludes recorded/classified disliked characteristics, requires at
+least one selected liked family and applies verified saved style/projection.
+Unknown values never become confirmed matches. All-No-Preference returns the
+eligible catalogue without claiming personalized compatibility. Unknown-strength
+alternatives appear only when no confirmed results exist and preserve all other
+filters, including dislikes. A conservative product-independent note dictionary
+explains inferred family associations separately from explicit saved profiles.
+
+Read-only public catalogue inspection: 73 eligible records (23 perfumes, 25
+attars, 25 testers), all with `inspired_by`; 62 have detailed notes. All sillage
+fields are blank: genuine strength matching is currently unsupported. No strength
+was inferred from longevity, concentration or product kind. Designer-brand search
+is limited to text actually recorded with an inspiration. The public product DTO
+does not expose verified tester-source relationships; testers use their own
+recorded attributes, without name-based inheritance or private registry access.
+
+Changed files: separate SmartFragranceFinder TSX/CSS (customer workflow and scoped presentation), new
+`smartFragranceFinder.ts` (classification/ranking), `productionMappers.ts` and
+`types/index.ts` (additive read-only inspiration/volume fields and saved-gender
+provenance), and this handoff. Existing mapping display defaults are unchanged.
+The Finder uses StorefrontProvider's existing public catalogue/refresh mechanism;
+it does not depend on Admin Finder mappings or introduce additional API requests.
+
+No automated tests, browser automation, audits, TypeScript checks or production
+builds were run, as explicitly requested. Owner manual localhost acceptance remains
+pending. Admin modules and manual preference assignments, database records/schema,
+commerce/authentication/SEO, branding, WhatsApp/favicon, environment configuration,
+dependencies, intentional working-tree exclusions and all release controls were
+preserved. No commits, pushes, migrations or deployment occurred.
+
+Local frontend started from the original folder at `http://localhost:5174`
+(PID 2684; Vite startup reports ready). The existing `/api` proxy targets
+`127.0.0.1:4177`. With explicit Owner authorization, the stopped existing backend
+was started using `node server/index.js` from `backend` (PID 10244). Startup reports
+the API running; one backend listener and one port-5174 frontend listener were
+observed. No HTTP tests were made, and no backend code/configuration changed.
+Manual Smart Finder entry point: `http://localhost:5174/fragrance-finder`.
+
+Separation correction: the original homepage `components/home/FragranceFinder.tsx`
+and CSS were restored exactly from pre-implementation commit `95ab91b`, retaining
+their original Admin mappings and behavior. The completed new interface/styles
+were moved to `components/fragranceFinder/SmartFragranceFinder.tsx` and CSS, with
+the independent `smart-fragrance-finder` scope. The engine was not rewritten.
+`FragranceFinderPage.tsx` and the existing App router provide the dedicated route.
+Navbar places Find Your Fragrance inside the existing desktop Shop dropdown and
+mobile Shop accordion; other links and drawer behavior are unchanged. The homepage
+feature remains at `http://localhost:5174/#fragrance-finder`. No tests, audits,
+builds or backend changes accompanied this correction; the existing frontend
+serves source updates through Vite HMR without a restart.
+
+Targeted corrections: favourites display one inspiration/article choice, prefer a
+perfume representative and keep all format names searchable. Selected favourites
+show actual product photos and detail links. Similarity already enumerated the
+complete catalogue; the former union-based threshold and shared-heart/base gate
+rejected supported cross-stage/long-profile overlaps. Coverage now addresses this
+without allowing a single generic note to qualify. Result cards omit all matching
+explanations/strength labels; unknown strength has one notice above relevant
+results. The route-specific metadata title is Find Your Fragrance | Royal Fusion,
+with noindex retained; six-page SEO ownership/publication controls are unchanged.
+No automated checks, browser automation, audits or builds were run.
+
 ## Branding and responsive UI handoff — 10 December 2026
 
 **Local acceptance: PASS within the documented scope.** Work is uncommitted in

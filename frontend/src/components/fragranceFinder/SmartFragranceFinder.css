@@ -1,0 +1,94 @@
+/* Scoped to the Smart Finder. Shared product cards and other pages are unchanged. */
+#smart-fragrance-finder { min-width:0; scroll-margin-top:7rem; }
+#smart-fragrance-finder .rf-smart-shell { border:1px solid var(--color-soft-border); border-radius:20px; background:var(--color-warm-ivory); box-shadow:0 8px 36px #30231e08; }
+#smart-fragrance-finder .rf-smart-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:clamp(1.25rem,4vw,3rem); border-bottom:1px solid var(--color-soft-border); background:radial-gradient(ellipse at right top,#d4b16b22,transparent 65%); border-radius:20px 20px 0 0; }
+#smart-fragrance-finder :is(h2,h3,h4) { font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; }
+#smart-fragrance-finder .rf-smart-header h2 { color:var(--color-royal-burgundy); font-size:clamp(2rem,3.5vw,3.25rem); line-height:1.12; }
+#smart-fragrance-finder .rf-smart-eyebrow { color:var(--color-champagne); font-size:.7rem; letter-spacing:.18em; font-weight:700; margin-bottom:.65rem; }
+#smart-fragrance-finder .rf-smart-muted { color:var(--color-muted-taupe); line-height:1.65; font-size:.9rem; }
+#smart-fragrance-finder .rf-smart-header .rf-smart-muted { margin-top:.65rem; }
+#smart-fragrance-finder .rf-smart-seal { display:grid; place-items:center; width:4.5rem; height:4.5rem; border:1px solid #c6a35f70; color:var(--color-champagne); border-radius:50%; flex-shrink:0; }
+#smart-fragrance-finder .rf-smart-seal svg { width:2rem; height:2rem; }
+#smart-fragrance-finder .rf-smart-content { padding:clamp(1.25rem,4vw,3rem); min-width:0; }
+#smart-fragrance-finder .rf-smart-question { color:var(--color-royal-burgundy); font-size:clamp(1.65rem,2.7vw,2.5rem); line-height:1.2; margin-bottom:1rem; outline:none; overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-intro-copy { max-width:42rem; color:var(--color-muted-taupe); line-height:1.7; }
+#smart-fragrance-finder .rf-smart-choice-grid { display:grid; gap:.85rem; margin-top:1.5rem; grid-template-columns:minmax(0,1fr); }
+#smart-fragrance-finder .rf-smart-choice { position:relative; min-width:0; min-height:44px; text-align:left; border:1px solid #e0d2c2; border-radius:12px; background:white; padding:1.1rem; color:var(--color-espresso); cursor:pointer; transition:border-color .18s,background-color .18s,box-shadow .18s; overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-choice:hover:not(:disabled) { border-color:#b28d48; box-shadow:0 3px 14px color-mix(in srgb,var(--color-royal-burgundy) 4%,transparent); }
+#smart-fragrance-finder .rf-smart-choice[aria-pressed="true"] { background:var(--color-royal-burgundy); border-color:var(--color-royal-burgundy); color:white; }
+#smart-fragrance-finder .rf-smart-choice[aria-pressed="true"] :is(.rf-smart-muted,span,svg) { color:#fff3df; }
+#smart-fragrance-finder .rf-smart-choice:disabled { cursor:not-allowed; opacity:.5; }
+#smart-fragrance-finder :is(button,a,input):focus-visible { outline:2px solid #b28d48; outline-offset:3px; }
+#smart-fragrance-finder .rf-smart-path { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.7rem; padding:clamp(1.15rem,3vw,2rem); }
+#smart-fragrance-finder .rf-smart-path > svg:first-child { color:var(--color-champagne); grid-column:1/-1; width:1.7rem; height:1.7rem; margin-bottom:.5rem; }
+#smart-fragrance-finder .rf-smart-path strong { grid-column:1/-1; font-size:1.1rem; }
+#smart-fragrance-finder .rf-smart-path span { color:var(--color-muted-taupe); font-size:.9rem; line-height:1.6; }
+#smart-fragrance-finder .rf-smart-path > svg:last-child { align-self:center; color:var(--color-champagne); }
+#smart-fragrance-finder .rf-smart-small { color:var(--color-muted-taupe); font-size:.8rem; line-height:1.65; margin-top:1.25rem; }
+#smart-fragrance-finder .rf-smart-progress { padding:1.25rem clamp(1.25rem,4vw,3rem) 0; }
+#smart-fragrance-finder .rf-smart-progress ol { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem; }
+#smart-fragrance-finder .rf-smart-progress li { display:flex; align-items:center; gap:.5rem; min-width:0; color:var(--color-muted-taupe); border-top:3px solid var(--color-soft-border); padding-top:.65rem; font-size:.75rem; }
+#smart-fragrance-finder .rf-smart-progress li > span:first-child { display:grid; place-items:center; width:1.5rem; height:1.5rem; border:1px solid currentColor; border-radius:50%; flex-shrink:0; }
+#smart-fragrance-finder .rf-smart-progress .rf-smart-step-active { color:var(--color-royal-burgundy); border-top-color:var(--color-royal-burgundy); font-weight:600; }
+#smart-fragrance-finder .rf-smart-search { display:flex; gap:.75rem; align-items:center; min-width:0; margin-top:1.25rem; padding:.25rem .9rem; border:1px solid #d5c3ad; border-radius:10px; background:white; color:var(--color-champagne); }
+#smart-fragrance-finder .rf-smart-search svg { flex-shrink:0; }
+#smart-fragrance-finder .rf-smart-search input { min-width:0; width:100%; border:0; border-radius:0; background:transparent; font-size:16px; padding:.65rem 0; color:var(--color-espresso); outline-offset:0; }
+#smart-fragrance-finder .rf-smart-selected { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-block:1rem; font-size:.8rem; color:var(--color-muted-taupe); }
+#smart-fragrance-finder .rf-smart-selected button { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; max-width:100%; padding:.5rem .7rem; border:1px solid #d5c3ad; border-radius:22px; color:var(--color-royal-burgundy); overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-selected svg { flex-shrink:0; }
+#smart-fragrance-finder .rf-smart-favourite-previews { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; margin-bottom:1rem; }
+#smart-fragrance-finder .rf-smart-favourite-preview { display:grid; grid-template-columns:64px minmax(0,1fr) auto; align-items:center; gap:.75rem; padding:.75rem; border:1px solid var(--color-soft-border); border-radius:12px; background:white; min-width:0; }
+#smart-fragrance-finder .rf-smart-preview-photo { display:block; width:64px; height:80px; background:#f3eadb; border-radius:6px; overflow:hidden; }
+#smart-fragrance-finder .rf-smart-preview-photo img { width:100%; height:100%; object-fit:contain; }
+#smart-fragrance-finder .rf-smart-preview-name { min-width:0; color:var(--color-royal-burgundy); font-weight:600; font-size:.9rem; overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-favourite-preview button { display:grid; place-items:center; min-width:44px; min-height:44px; color:var(--color-royal-burgundy); }
+#smart-fragrance-finder .rf-smart-favourite-list { display:grid; grid-template-columns:minmax(0,1fr); gap:.65rem; max-height:30rem; overflow-y:auto; overscroll-behavior:contain; padding:.3rem; }
+#smart-fragrance-finder .rf-smart-favourite { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+#smart-fragrance-finder .rf-smart-favourite > span:first-child { min-width:0; }
+#smart-fragrance-finder .rf-smart-favourite strong,#smart-fragrance-finder .rf-smart-favourite .rf-smart-muted { display:block; }
+#smart-fragrance-finder .rf-smart-favourite .rf-smart-muted { margin-top:.35rem; font-size:.78rem; }
+#smart-fragrance-finder .rf-smart-check { flex-shrink:0; color:var(--color-champagne); }
+#smart-fragrance-finder .rf-smart-text-button { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; margin-top:1rem; color:var(--color-royal-burgundy); text-align:left; text-decoration:underline; text-underline-offset:4px; }
+#smart-fragrance-finder .rf-smart-text-button:disabled { opacity:.5; }
+#smart-fragrance-finder .rf-smart-family { display:flex; flex-direction:column; gap:.5rem; }
+#smart-fragrance-finder .rf-smart-family > svg { color:var(--color-champagne); width:1.3rem; height:1.3rem; }
+#smart-fragrance-finder .rf-smart-family span { color:var(--color-muted-taupe); font-size:.8rem; line-height:1.5; }
+#smart-fragrance-finder .rf-smart-family .rf-smart-choice-tick { position:absolute; right:.85rem; top:1rem; }
+#smart-fragrance-finder .rf-smart-single { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+#smart-fragrance-finder .rf-smart-single svg { flex-shrink:0; }
+#smart-fragrance-finder .rf-smart-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; margin-top:1.75rem; padding-top:1.25rem; border-top:1px solid var(--color-soft-border); }
+#smart-fragrance-finder .rf-smart-action { min-height:44px; height:auto; padding-block:.7rem; max-width:100%; white-space:normal; text-align:center; }
+#smart-fragrance-finder .rf-smart-action svg { flex-shrink:0; }
+#smart-fragrance-finder .rf-smart-notice { margin-block:1rem; padding:1rem; background:#f4ebdc; border:1px solid #e4d5bf; border-radius:10px; font-size:.85rem; color:#625047; line-height:1.65; overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-notice button { margin-top:.75rem; }
+#smart-fragrance-finder .rf-smart-summary { max-width:60rem; color:var(--color-muted-taupe); font-size:.9rem; line-height:1.8; overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-result-actions { display:flex; flex-wrap:wrap; gap:.65rem; margin-block:1.25rem; }
+#smart-fragrance-finder .rf-smart-result-count { font-weight:600; color:var(--color-royal-burgundy); margin-block:1.25rem; }
+#smart-fragrance-finder .rf-smart-result-filters { display:flex; flex-wrap:wrap; gap:.5rem; margin-block:1.25rem; }
+#smart-fragrance-finder .rf-smart-result-filters button { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; padding:.6rem .9rem; border:1px solid #dfd0bd; border-radius:24px; background:white; font-size:.8rem; color:#625047; }
+#smart-fragrance-finder .rf-smart-result-filters button[aria-pressed="true"] { background:var(--color-royal-burgundy); color:white; border-color:var(--color-royal-burgundy); }
+#smart-fragrance-finder .rf-smart-result-filters button span { opacity:.8; }
+#smart-fragrance-finder .rf-smart-results { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
+#smart-fragrance-finder .rf-smart-result-card { display:flex; flex-direction:column; min-width:0; border:1px solid #e0d2c2; border-radius:12px; background:white; overflow:hidden; }
+#smart-fragrance-finder .rf-smart-result-image { position:relative; display:grid; place-items:center; aspect-ratio:4/5; background:#f3eadb; }
+#smart-fragrance-finder .rf-smart-result-image img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; min-height:0; }
+#smart-fragrance-finder .rf-smart-no-photo { display:flex; flex-direction:column; align-items:center; gap:.75rem; color:var(--color-muted-taupe); padding:1rem; text-align:center; font-size:.85rem; }
+#smart-fragrance-finder .rf-smart-result-body { display:flex; flex:1; flex-direction:column; padding:1.1rem; min-width:0; }
+#smart-fragrance-finder .rf-smart-result-body h4 { color:var(--color-royal-burgundy); font-size:1.65rem; line-height:1.2; margin-top:.5rem; overflow-wrap:anywhere; }
+#smart-fragrance-finder .rf-smart-result-body > .rf-smart-muted { font-size:.75rem; margin-top:.4rem; }
+#smart-fragrance-finder .rf-smart-availability { font-size:.75rem; color:var(--color-muted-taupe); margin-top:.75rem; }
+#smart-fragrance-finder .rf-smart-product-link { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:44px; margin-top:.65rem; color:var(--color-royal-burgundy); font-size:.85rem; font-weight:600; border-top:1px solid var(--color-soft-border); padding-top:.65rem; }
+@media (min-width:480px) {
+  #smart-fragrance-finder .rf-smart-families,#smart-fragrance-finder .rf-smart-single-options,#smart-fragrance-finder .rf-smart-results { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:768px) {
+  #smart-fragrance-finder .rf-smart-intro-grid,#smart-fragrance-finder .rf-smart-favourite-list,#smart-fragrance-finder .rf-smart-favourite-previews { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #smart-fragrance-finder .rf-smart-families,#smart-fragrance-finder .rf-smart-results { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (min-width:1280px) { #smart-fragrance-finder .rf-smart-results { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (max-width:479px) {
+  #smart-fragrance-finder .rf-smart-seal { display:none; }
+  #smart-fragrance-finder .rf-smart-progress li { flex-direction:column; align-items:flex-start; font-size:.65rem; }
+  #smart-fragrance-finder .rf-smart-footer > button:last-child:not(:first-child) { flex:1; }
+}
+@media (prefers-reduced-motion:reduce) { #smart-fragrance-finder .rf-smart-choice { transition:none; } }

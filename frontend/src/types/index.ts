@@ -72,6 +72,11 @@ export interface Product {
   notes: FragranceNotes
   scentFamily: ScentFamily
   fragranceProfile?: string
+  /** Public catalogue facts used by the Finder; never inferred from names. */
+  inspiredBy?: string
+  bottleSize?: string
+  /** Distinguishes a saved gender from the mapper's legacy Unisex display default. */
+  genderVerified?: boolean
   longevity: string
   sillage: string
   occasion: string[]

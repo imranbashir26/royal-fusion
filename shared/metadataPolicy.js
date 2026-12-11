@@ -60,6 +60,7 @@ export function resolveRouteMetadata({path,search='',seo=[],products=[],categori
   if(typeof path!=='string'||!metadataCanonical(path))return withheld('Page','missing','route')
   const normalized=path==='/'?path:path.replace(/\/+$/,'')
   if(path!==normalized){const base=resolveRouteMetadata({path:normalized,search,seo,products,categories,collections,catalogState,pack,editorial});return {...base,eligible:false,robots:'noindex,follow'}}
+  if(path==='/fragrance-finder')return result({title:'Find Your Fragrance | Royal Fusion',robots:'noindex,follow'},'ready','finder',false)
   if(/^\/(admin|account|auth|login|signin|sign-in|register|signup|reset-password|forgot-password|verify-email|customer)(?:\/|$)/i.test(path)||/^\/(cart|checkout|wishlist)(?:\/|$)/i.test(path))return result({title:'Royal Fusion',robots:'noindex,nofollow'},'ready','private',false)
   if(aliases[path])return result({title:'Royal Fusion',canonical:metadataCanonical(aliases[path])},'ready','alias',false)
   if(path.startsWith('/tester-packs/'))return result({title:'Royal Fusion'},'ready','alias',false)
