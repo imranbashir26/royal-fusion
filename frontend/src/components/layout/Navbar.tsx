@@ -253,6 +253,9 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                           <li>
                             <MenuLink to="/fragrance-finder">Find Your Fragrance</MenuLink>
                           </li>
+                          <li>
+                            <MenuLink to="/request-a-fragrance">Request a Fragrance</MenuLink>
+                          </li>
                         </ul>
                       </div>
 
@@ -575,6 +578,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                         <MobileLink to="/shop?new=true&sort=New+Arrivals">New Arrivals</MobileLink>
                         <MobileLink to="/shop?best=true">Best Sellers</MobileLink>
                         <MobileLink to="/fragrance-finder">Find Your Fragrance</MobileLink>
+                        <MobileLink to="/request-a-fragrance">Request a Fragrance</MobileLink>
                         <p className="eyebrow-label text-[10px] pt-2">By Recipient</p>
                         <MobileLink to="/shop?gender=Men">Men</MobileLink>
                         <MobileLink to="/shop?gender=Women">Women</MobileLink>

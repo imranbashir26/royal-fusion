@@ -1,5 +1,42 @@
 # Local policy preparation — content approved, activation held
 
+## Owner-approved fragrance-request privacy amendment — 13 December 2026
+
+Local-only amendment: the Privacy Markdown and its matching Portable Text proposal
+now cover customer fragrance inquiries/product demand research, required name/email,
+optional WhatsApp, request evaluation/relevant communication, no automatic marketing
+consent, authorized Admin access and Owner-controlled manual review. Retention is
+**two years from submission**, with documented legitimate exceptions; it is separate
+from support correspondence's two years after resolution. No automatic deletion.
+Other policy bodies, routes, effective dates and release controls are unchanged.
+
+Request a Fragrance local acceptance is complete: 10 focused application tests
+passed, 0 failed, 0 skipped, plus 3 smoke checks; build/typecheck evidence is retained
+in `docs/FRAGRANCE_REQUESTS_RELEASE018.md`. No tests were repeated for this content
+amendment. That document now contains the manual retention/deletion procedure.
+
+Current local amendment fingerprints (raw UTF-8 file bytes):
+
+- privacy-policy.md: `2917e891ef154186dfd894147eeb76455c4f04116eefaaafb75dcab466c8038a`
+- sanity-content.proposed.json: `a7500bfc267baf7fc21d3160c6f931697e5860a525a9310c839e87da6e9d9018`
+
+These replace neither historical snapshots nor their recorded hashes. The previous
+native-draft/proposal match was verified before this amendment; do not assume the
+saved Sanity draft matches the new proposal. No Sanity read/write or publication
+was performed. Preserve prior approved recovery copies, then use the existing
+fixed identity/revision-aware workflow during a separately authorized editorial
+update/cutover. Read back and fingerprint the amended Privacy document, preview its
+exact content, assign effective dates only under the coordinated activation rule,
+and refresh release evidence. Do not recreate other policy documents or alter their
+approved content. This Owner-approved amendment requires no additional content
+review; it still requires controlled publication execution, not automatic importing.
+
+The currently active static Privacy source remains unchanged and does not yet
+contain these fragrance-request provisions. Keep the feature's public rollout
+coordinated with accurate privacy delivery under the existing runbook. This task
+publishes nothing, changes no feature flag and does not authorize a release.
+The proposal review envelope remains historical, not live inventory/configuration.
+
 Local review files only. These drafts apply the owner's approved decisions and do
 not replace the current storefront policies. Effective dates remain unassigned and must match the actual public activation date in Asia/Karachi. This
 preparation does not certify legal compliance or change any commerce workflow.

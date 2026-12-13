@@ -3,6 +3,7 @@ import { BrandStorySection } from '../components/home/BrandStorySection'
 import { BlogsPreview } from '../components/home/BlogsPreview'
 import { CategorySection } from '../components/home/CategorySection'
 import { FragranceFinder } from '../components/home/FragranceFinder'
+import { FragranceRequestPromo } from '../components/home/FragranceRequestPromo'
 import { HeroSection } from '../components/home/HeroSection'
 import { ReviewsSection } from '../components/home/ReviewsSection'
 import { ScentNotesSection } from '../components/home/ScentNotesSection'
@@ -18,6 +19,7 @@ export function HomePage() {
       <BestSellersSection />
       <CategorySection />
       <FragranceFinder />
+      <FragranceRequestPromo />
       <RoyalCollectionSection />
       <GiftPackagingSection />
       <ReviewsSection />

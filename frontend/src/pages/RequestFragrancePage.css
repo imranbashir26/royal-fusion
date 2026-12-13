@@ -1,0 +1,22 @@
+#request-fragrance-page .request-shell { max-width:850px; margin:auto; padding:clamp(1.25rem,4vw,3rem); background:var(--color-warm-ivory); border:1px solid var(--color-soft-border); border-radius:20px; }
+#request-fragrance-page .request-progress { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-block:2rem; }
+#request-fragrance-page .request-progress li { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; padding-top:.75rem; border-top:3px solid var(--color-soft-border); color:var(--color-muted-taupe); font-size:.8rem; }
+#request-fragrance-page .request-progress-active { border-color:var(--color-royal-burgundy)!important; color:var(--color-royal-burgundy)!important; }
+#request-fragrance-page .request-progress li>span { display:grid; place-items:center; width:28px; height:28px; flex-shrink:0; border:1px solid currentColor; border-radius:50%; }
+#request-fragrance-page :is(.request-options,.request-fields,.request-suggestions) { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
+#request-fragrance-page .request-option { display:flex; flex-direction:column; align-items:flex-start; gap:.75rem; min-height:150px; padding:1.5rem; text-align:left; border:1px solid var(--color-soft-border); background:white; border-radius:12px; color:var(--color-royal-burgundy); }
+#request-fragrance-page .request-option[aria-pressed=true] { border-color:var(--color-royal-burgundy); background:var(--color-royal-burgundy); color:white; }
+#request-fragrance-page .request-option span { font-size:.85rem; }
+#request-fragrance-page .request-suggestions { margin-bottom:1.5rem; }
+#request-fragrance-page .request-suggestions button { min-width:0; text-align:left; border:1px solid var(--color-soft-border); border-radius:10px; padding:.9rem; background:white; }
+#request-fragrance-page .request-suggestions :is(strong,span) { display:block; }
+#request-fragrance-page .request-suggestions span { font-size:.8rem; color:var(--color-muted-taupe); margin-top:.3rem; }
+#request-fragrance-page .request-field { display:flex; flex-direction:column; gap:.5rem; min-width:0; font-size:.85rem; color:var(--color-espresso); }
+#request-fragrance-page .request-field input { width:100%; min-width:0; min-height:46px; padding:.7rem .85rem; font-size:16px; border:1px solid var(--color-soft-border); border-radius:8px; background:white; }
+#request-fragrance-page .request-field [aria-invalid=true] { border-color:var(--color-royal-burgundy); }
+#request-fragrance-page .request-field [role=alert] { color:var(--color-royal-burgundy); font-size:.8rem; }
+#request-fragrance-page .request-summary { border:1px solid var(--color-soft-border); border-radius:10px; background:var(--color-soft-cream); padding:1rem; margin-bottom:1.5rem; overflow-wrap:anywhere; }
+#request-fragrance-page .request-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:.75rem; margin-top:2rem; padding-top:1.25rem; border-top:1px solid var(--color-soft-border); }
+#request-fragrance-page .request-actions :is(a,button) { white-space:normal; height:auto; min-height:44px; max-width:100%; text-align:center; padding-block:.7rem; }
+#request-fragrance-page :is(a,button,input):focus-visible { outline:2px solid var(--color-champagne); outline-offset:3px; }
+@media(min-width:600px) { #request-fragrance-page :is(.request-options,.request-fields,.request-suggestions) { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -20,6 +20,7 @@ Royal Fusion operates from Shop #544, Saddar Bazar, Attock Cantt, Pakistan. You 
 - **Order and delivery information:** We collect the recipient's name, delivery address, city, province or territory, phone number and delivery instructions for registered-customer and guest orders.
 - **Payment and refund information:** We record your selected payment method, payment status, order amounts in Pakistani Rupees (PKR) and payment references or evidence supplied for verification through our authorized WhatsApp or email support channel. For an approved bank-transfer refund, our team requests the bank name, account title and IBAN. We do not request card numbers, CVV codes, online banking passwords or PINs through our checkout.
 - **Support correspondence:** We retain information you provide through our contact form, email or WhatsApp to handle inquiries, payment verification, cancellations, deliveries and returns.
+- **Fragrance requests:** Your name and email address are required when you submit a fragrance request; a WhatsApp number is optional. We also record the requested product type, fragrance and brand, and the submission time.
 - **Customer reviews:** If you submit a product review, its approved content and public reviewer details may appear on the website. Review publication is subject to moderation.
 
 ## 3. Cookies and browser storage
@@ -38,6 +39,8 @@ The anti-forgery cookie, __Host-rf-csrf, uses Secure and SameSite=Lax but is del
 
 We use information to manage accounts, check order details, verify payments, arrange delivery, administer refunds and respond to customers. Our authorized support team supplies bank-transfer instructions through WhatsApp or email. Customers provide their Order Number and transaction reference or payment evidence through the confirmed support channel. Staff verify actual receipt of funds before approving payment. Support decisions and refunds are handled manually, rather than by an automatic approval or payout process.
 
+Fragrance requests are treated as customer fragrance inquiries and product demand research. We use the information to evaluate requests and for relevant customer communication. A fragrance request does not automatically provide consent to marketing. Access to request records is restricted to authorized administrators.
+
 We do not sell, rent or trade your personal information. Information may be shared with service providers needed to operate the website and fulfil orders, including hosting, identity, database and media providers. Courier partners receive the recipient's name, delivery address and contact number to arrange delivery. Existing courier examples include TCS, Leopards, Trax and Call Courier.
 
 We may also disclose information in response to applicable legal requirements or lawful requests from competent authorities.
@@ -50,9 +53,12 @@ We retain information for the following periods, subject to applicable legal ret
 - **Payment and refund records:** 6 years after the relevant tax period.
 - **Customer accounts:** While active, subject to legitimate deletion requests and applicable legal retention requirements.
 - **Customer support correspondence:** 2 years after resolution, unless required for transaction records or disputes.
+- **Fragrance requests:** 2 years from submission, subject to documented legitimate retention exceptions, including applicable legal retention requirements and outstanding disputes.
 - **Outstanding disputes and legal records:** Until resolved and applicable retention obligations are satisfied.
 
 Our authorized team reviews retention and deletion requests manually. Applicable legal retention requirements and unresolved disputes may require records to be kept longer. No automated deletion process is implemented.
+
+The Owner controls manual retention reviews for fragrance requests. There is no automatic deletion. The two-year period starts at submission, not at the resolution of an inquiry or the date of a later communication.
 
 Registered customers can review their profile and available historical order receipts by signing in. To request correction of information, account deactivation or deletion, contact our concierge at billing@royal-fusion.com. Our team handles these requests manually and will explain any records that need to be retained. Submitting a request does not automatically delete order or payment history.
 

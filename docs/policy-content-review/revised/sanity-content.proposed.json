@@ -183,6 +183,30 @@
         },
         {
           "_type": "block",
+          "_key": "fragrance-request-information",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Fragrance requests:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " Your name and email address are required when you submit a fragrance request; a WhatsApp number is optional. We also record the requested product type, fragrance and brand, and the submission time.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
           "_key": "block-009",
           "style": "normal",
           "children": [
@@ -363,6 +387,20 @@
         },
         {
           "_type": "block",
+          "_key": "fragrance-request-usage",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Fragrance requests are treated as customer fragrance inquiries and product demand research. We use the information to evaluate requests and for relevant customer communication. A fragrance request does not automatically provide consent to marketing. Access to request records is restricted to authorized administrators.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
           "_key": "block-019",
           "style": "normal",
           "children": [
@@ -483,6 +521,30 @@
         },
         {
           "_type": "block",
+          "_key": "fragrance-request-retention",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "Fragrance requests:",
+              "marks": [
+                "strong"
+              ]
+            },
+            {
+              "_type": "span",
+              "_key": "span-002",
+              "text": " 2 years from submission, subject to documented legitimate retention exceptions, including applicable legal retention requirements and outstanding disputes.",
+              "marks": []
+            }
+          ],
+          "markDefs": [],
+          "listItem": "bullet",
+          "level": 1
+        },
+        {
+          "_type": "block",
           "_key": "retention-4",
           "style": "normal",
           "children": [
@@ -506,6 +568,20 @@
               "_type": "span",
               "_key": "text",
               "text": "Our authorized team reviews retention and deletion requests manually. Applicable legal retention requirements and unresolved disputes may require records to be kept longer. No automated deletion process is implemented.",
+              "marks": []
+            }
+          ],
+          "markDefs": []
+        },
+        {
+          "_type": "block",
+          "_key": "fragrance-request-manual-review",
+          "style": "normal",
+          "children": [
+            {
+              "_type": "span",
+              "_key": "span-001",
+              "text": "The Owner controls manual retention reviews for fragrance requests. There is no automatic deletion. The two-year period starts at submission, not at the resolution of an inquiry or the date of a later communication.",
               "marks": []
             }
           ],

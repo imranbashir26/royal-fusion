@@ -23,6 +23,7 @@ import { createAdminFragranceFinderV1Router, createPublicFragranceFinderV1Router
 import { createAdminReviewsV1Router, createPublicReviewsV1Router } from './routes/reviewsV1.js'
 import { createAdminSettingsV1Router } from './routes/settingsV1.js'
 import { createAdminContactV1Router, createPublicContactV1Router } from './routes/contactV1.js'
+import { createAdminFragranceRequestsRouter, createPublicFragranceRequestsRouter } from './routes/fragranceRequestsV1.js'
 import { createAdminPhase3V1Router } from './routes/adminPhase3V1.js'
 import { createOrdersV1Router } from './routes/ordersV1.js'
 import { createOrdersV2Router } from './routes/ordersV2.js'
@@ -103,6 +104,8 @@ app.use(createSiteDiscoveryRouter({
   },
 }))
 app.use('/api/v1/public/contact', cookieParser(), createPublicContactV1Router(authRuntime))
+app.use('/api/v1/public/fragrance-requests', cookieParser(), createPublicFragranceRequestsRouter(authRuntime))
+app.use('/api/v1/admin/fragrance-requests', cookieParser(), createAdminFragranceRequestsRouter(authRuntime))
 app.use('/api/v1/admin/contact-messages', cookieParser(), createAdminContactV1Router(authRuntime))
 for (const resource of ['customers', 'coupons', 'seo']) {
   app.use(`/api/v1/admin/${resource}`, cookieParser(), createAdminPhase3V1Router(authRuntime, resource))

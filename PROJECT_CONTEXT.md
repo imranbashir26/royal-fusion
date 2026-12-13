@@ -1,5 +1,211 @@
 # Royal Fusion Project Context
 
+## Request a Fragrance privacy/retention finalized — 13 December 2026
+
+**PRIVACY AND RETENTION REQUIREMENTS DOCUMENTED.** Owner-approved classification:
+customer fragrance inquiries/product demand research. Name/email required, WhatsApp
+optional; use limited to request evaluation/relevant communication and demand research,
+without automatic marketing consent. Authorized Admin access only. Retain two years
+from submission (not resolution), subject to documented legitimate exceptions;
+Owner-controlled manual reviews, no automatic deletion.
+
+The revised local Privacy Markdown and matching Portable Text proposal include the
+provisions; other policy bodies and existing public Privacy source are unchanged.
+README/runbook record fresh local fingerprints and the need to reconcile the saved
+Privacy draft through the fixed-identity/native-revision workflow during the
+separately controlled publication window. No Sanity documents were accessed or
+published. Effective dates and all release controls remain unchanged.
+
+Release 018 notes now specify secure manual inventory/identity verification, scoped
+holds, separate Owner authorization and privileged execution, count/transaction
+checks, minimal protected evidence and backup/restore reconciliation. Service_role
+has SELECT/INSERT only: no deletion UI/RPC exists and no privileges may be broadened.
+The schema-only recovery archive cannot recover deleted customer rows; provider
+backup/PITR remains unverified. No deletion, SQL, new feature or retention job was
+implemented. Actual review dates/operator and coordinated policy publication remain
+operational release steps; no unapproved privacy content decision remains.
+
+Local application acceptance is unchanged: 10 tests PASS, 0 FAIL, 0 skipped plus
+3 smoke checks and previous build/typecheck PASS. No acceptance suite was repeated.
+No production access, database/security/configuration change, restart, commit, push
+or deployment. Intentional exclusions retained. Migration SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+Historical unresolved-privacy references below are superseded by this checkpoint.
+
+## Request a Fragrance final focused local acceptance — 13 December 2026
+
+**REQUEST A FRAGRANCE — APPLICATION ACCEPTANCE PASSED**. Final isolated run:
+10 tests PASS, 0 FAIL, 0 skipped (five API, five browser); three preliminary
+browser/control smoke checks PASS. Installed Chromium 151.0.7922.34 / Playwright
+1.62.1 / Node 24.19.0. Customer and Admin viewport checks: 320/375/768/1440px.
+
+The previously applied table `top:0` and confirmation-button fixes were verified
+without further application changes. Passed all-row normal clicks, modal details,
+Escape, Tab/Shift+Tab trapping and trigger focus restoration, search/filter/page/
+reset, horizontal scrolling, customer workflow, lost-response retry/idempotency,
+PII boundaries and actual canonical Admin authorization against synthetic DB state.
+Previous passing TypeScript/build/syntax evidence was reused, not repeated.
+
+Old launch failures stalled inside the shared browser before hook. Current direct,
+synchronous-parent and real Vite-harness smoke checks all passed; the retained logs
+cannot prove the earlier OS-level trigger. Do not invent a missing-dependency or
+permission cause. Confirmed local runner defects fixed outside Git: buffered-only
+coarse supervision replaced with existing owned-native-command containment/logging;
+timestamped evidence avoids overwritten runs. No timeouts increased. After setup,
+one run exposed a fixture's exact-label selector mismatch (8 pass/1 fail/1 skipped).
+The actual combobox is correctly named Product type; using its semantic role/name
+fixed the external test locator while retaining the 11-row Attar assertion. The
+subsequent complete suite passed. No application accessibility defect was identified.
+
+Final evidence: AppData/Local/Temp/rf-fragrance018-disposable-3QctyW/
+application-infra-2026-12-13T12-57-24-890Z/tests.log and result.json. Supervision
+reports containmentVerified/cleanupComplete true; native PostgreSQL PID file absent
+and port 55882 has no listener. All data was synthetic; no production access.
+Migration 018 was neither changed nor rerun; SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+Only this handoff and the Release 018 doc changed in Git; local test-support edits
+are outside Git. No new dependency, release-control/configuration change, commit,
+push or deployment. Intentional exclusions remain preserved.
+
+Limits: fixture query/session transport rather than live Supabase/auth; Chromium
+only, no physical-device or full accessibility certification. The original transient
+launch trigger remains unproven, but current smoke and complete acceptance passed.
+Privacy/retention classification and separately approved production release remain
+public rollout prerequisites. Earlier blocked verdicts below are historical.
+
+## Request a Fragrance Admin table correction — 13 December 2026
+
+Minimal scoped CSS correction applied at AdminFragranceRequests.css:3: header `top`
+changed from the outer Admin-header offset to `0`. The x-overflow wrapper also
+computes vertical overflow to auto, so sticky positioning is local to that wrapper;
+the old 76px inset displaced the Actions heading over the first row. Sticky
+positioning, horizontal scrolling, widths and visual design are retained. No global
+style, pointer-events workaround, forced click or timeout increase was introduced.
+
+Frontend TypeScript and production build PASS. Complete focused acceptance was
+resumed with 10 cases including expanded all-row pointer/keyboard/modal/responsive
+assertions. Both bundled-Chromium attempts failed at the unchanged browser-launch
+hook: 10 hook failures each, 0 passes, no application assertions executed. The
+installed Chrome-channel attempt also failed during setup and reached the existing
+240-second outer runner bound; no completed acceptance result was obtained.
+Verdict: **CHANGES REQUIRED**, due to blocked browser revalidation, not an additional
+confirmed application defect. Do not claim the CSS correction or expanded Admin
+accessibility checks are browser-verified. Earlier results below are historical.
+
+Migration 018 was neither changed nor rerun. Its SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+No production access occurred. Temporary owned processes exited, PostgreSQL PID file
+is absent and its port 55882 has no listener. Existing development services,
+intentional Git exclusions and all release controls are preserved. Only the scoped
+CSS, this handoff and docs/FRAGRANCE_REQUESTS_RELEASE018.md changed. No commit, push
+or deployment. Detailed logs and outstanding checks are recorded in the release doc.
+
+## Request a Fragrance acceptance resumed — 13 December 2026
+
+Authorized fix applied only at RequestFragrancePage.tsx:72: `buttonClasses({})`
+passes the helper's required options object and retains default styling. Frontend
+TypeScript plus production build PASS; three feature backend JavaScript syntax
+checks PASS. Focused application acceptance: **9 tests, 8 PASS, 1 FAIL, 0 skipped**.
+
+Five API groups passed against actual routers/services/canonical Admin admission
+and an owned PostgreSQL 17.11 fixture: persisted submission/retry/conflict behavior,
+validation/Origin/payload bounds/sanitized errors, rate limits, concurrent HTTP
+idempotency, authorization/customer isolation and Admin read/search/filter/page/
+detail/statistics/PII boundaries. Three Chromium groups passed: full customer flow
+and confirmation, Perfume/manual and Attar suggestions, back-value retention,
+network-loss retry and duplicate-click protection, homepage/desktop/mobile Shop
+navigation, labels/focus and customer widths 320/375/768/1440 px.
+
+Stopped on a new genuine defect without correcting it: Admin View Details clicks
+are intercepted by the sticky Actions header (scoped CSS lines 1-3 combines an
+x-overflow container and 76px sticky-header offset). Playwright timed out without
+force clicks or relaxed assertions. Admin modal/keyboard/UI pagination/filtering
+and responsive acceptance remain blocked; verdict **CHANGES REQUIRED**.
+
+Migration 018 was not rerun or changed; the already installed disposable database
+was reused after marker/address/version checks. Synthetic data only. The real
+Supabase/PostgREST transport and identity gateway were replaced by local fixtures;
+no production access occurred. Temporary services closed and owned database port
+55882 has no listener. Existing local services/release controls and intentional
+exclusions remain unchanged. No commit, push or deployment.
+
+Evidence: Local/Temp/rf-fragrance018-disposable-3QctyW/application/tests.log under
+the current Windows user's AppData directory. Detailed boundaries, pending checks
+and the Owner-confirmed production POST checkpoint are in
+`docs/FRAGRANCE_REQUESTS_RELEASE018.md`. Migration SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+The following initial-blocker entry is historical and superseded by this checkpoint.
+
+## Request a Fragrance application acceptance blocked — 13 December 2026
+
+Owner confirms Release 018 production installation and independently passed POST:
+schema/constraints/indexes/RLS/ACLs, both RPCs, 48 browser-role exposure comparisons
+and zero initial request records. No production connection was made in this task.
+The prior 13 passing isolated PostgreSQL tests remain valid and were not repeated.
+
+Focused application acceptance stopped at the first genuine defect, as instructed:
+`npm run build --workspace frontend` failed with TS2554 at
+`frontend/src/pages/RequestFragrancePage.tsx:72:950`. The confirmation link calls
+`buttonClasses()` without the required options object; the helper destructures that
+object without a default. This prevents compilation and would throw on rendering
+the success branch (static conclusion; no runtime submission was attempted).
+Minimal proposed fix is the call-site change to `buttonClasses({})`; it was not
+implemented. Verdict: **CHANGES REQUIRED**.
+
+This attempt: one failed frontend TypeScript/build command, zero completed API or
+browser acceptance tests; Vite bundling was not reached. Remaining workflow,
+security, Admin, responsive/accessibility and regression checks are unverified.
+Only this handoff and docs/FRAGRANCE_REQUESTS_RELEASE018.md were changed. No
+application service/database was started, no migration rerun, production write,
+release-control/configuration change, commit, push or deployment occurred.
+Migration SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+Intentional exclusions remain preserved. Next step: authorize the minimal defect
+correction and resume isolated application acceptance; retain privacy/retention
+release prerequisites documented in the Release 018 notes.
+
+## Request a Fragrance preparation — 12 December 2026
+
+Additive implementation on main in the original development folder. The homepage
+promotion is immediately below the unchanged original mapped Finder. Desktop Shop
+and mobile Shop links sit below Find Your Fragrance. `/request-a-fragrance` has
+three steps (Perfume/Attar, original fragrance/brand, name/email/optional WhatsApp),
+retry-preserved input/key, duplicate-click protection and a database-confirmed-only
+success screen with configured safe social links. No emails or WhatsApp automation.
+Initial suggestions, checked against the current public catalogue, remain Imagination
+(Louis Vuitton), Lost Cherry (Tom Ford), Sauvage Elixir (Dior), Libre (Yves Saint
+Laurent) for both formats. Suggestions adapt to saved inspirations in that format.
+
+`/admin/fragrance-requests` is read-only: unfiltered totals, top-20 normalized
+fragrance/brand demand split by format, searchable/filterable/paginated submissions
+and private details. Counts are submissions, not unique customers. Existing
+`contact_messages.manage`/wildcard admission is enforced at frontend and backend;
+no new permissions or authentication system are introduced.
+
+Release 018 is prepared **but unapplied**:
+`backend/supabase/release-migrations/018_fragrance_requests.sql` creates only the
+new RLS-protected table and two service-only invoker RPCs. No browser table/RPC
+access. UUID retry keys and immutable payload digests ensure atomic retry-safe
+persistence; no partial/draft submissions are stored. Missing RPC/table fails
+closed with an unavailable response, never a fake successful submission.
+Read-only PRE/POST SQL and execution/recovery/privacy notes are in
+`docs/fragrance-requests-release018-{pre,post}.sql` and
+`docs/FRAGRANCE_REQUESTS_RELEASE018.md`. Owner approval and a successful manual PRE
+are required before separate migration execution. Current deployment absence of
+018 objects is not assumed from repository history alone.
+
+No tests, browser checks, audits or builds were run; acceptance testing is separately
+deferred. No shared writes, migration execution, policy edits, credentials/env
+changes, dependencies, ordering/release activation, commits, pushes or deployment.
+The Smart Finder, mapped homepage Finder, other Admin modules, catalogue, commerce,
+authentication, branding, favicon/WhatsApp and root vercel.json exclusion are retained.
+Confirm the privacy purpose/retention treatment of fragrance requests and a manual
+retention procedure before public release; no deletion/consent system was invented.
+Local services were started with unchanged configuration to load the additive code:
+frontend `http://localhost:5174` (PID 212), backend `http://127.0.0.1:4177`
+(PID 8072). Startup logs report ready/running and listeners were observed; no
+HTTP submission, automated checks or migration execution was performed.
+
 ## Smart Finder release checkpoint — 12 December 2026
 
 The original development folder is synchronized to main at `95ab91b` with released

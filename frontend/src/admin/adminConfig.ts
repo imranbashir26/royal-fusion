@@ -79,6 +79,7 @@ export const adminNav: AdminNavItem[] = [
   { label: 'Customer Reviews', to: '/admin/reviews', icon: Star, permission: 'reviews:manage', group: 'Marketing' },
   { label: 'Fragrance Finder', to: '/admin/fragrance-finder', icon: Sparkles, permission: 'homepage.manage', group: 'Marketing' },
   { label: 'Contact Messages', to: '/admin/contact-messages', icon: MessageSquare, permission: 'contact_messages.manage', group: 'Engagement' },
+  { label: 'Fragrance Requests', to: '/admin/fragrance-requests', icon: Sparkles, permission: 'contact_messages.manage', group: 'Engagement' },
   { label: 'Reports & Analytics', to: '/admin/reports', icon: ChartNoAxesCombined, permission: 'orders.read', group: 'Reports' },
   { label: 'Blogs & Scent Journal', to: '/admin/blogs', icon: FileText, permission: 'blogs:manage', group: 'Content' },
   { label: 'Testimonials', to: '/admin/testimonials', icon: Quote, permission: 'testimonials:manage', group: 'Content' },

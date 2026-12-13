@@ -17,6 +17,7 @@ import { AdminPolicyPages } from './AdminPolicyPages'
 import { AdminSettingsPage } from './AdminSettingsPage'
 import { AdminUsersPage } from './AdminUsersPage'
 import { AdminContactMessagesPage } from './AdminContactMessagesPage'
+import { AdminFragranceRequestsPage } from './AdminFragranceRequestsPage'
 import { AdminCustomersPage, AdminCouponsPage } from './AdminPhase3Pages'
 
 export function AdminRoutes() {
@@ -40,6 +41,7 @@ export function AdminRoutes() {
         <Route path="testimonials" element={<AdminTestimonialsPage />} />
         <Route path="reviews" element={<AdminReviewsPage />} />
         <Route path="contact-messages" element={<AdminContactMessagesPage />} />
+        <Route path="fragrance-requests" element={<AdminFragranceRequestsPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
         <Route path="seo" element={<AdminSeoPage key="seo" initialMode="seo" />} />
         <Route path="editable-pages" element={<AdminPolicyPages />} />

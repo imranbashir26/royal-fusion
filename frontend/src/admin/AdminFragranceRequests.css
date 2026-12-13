@@ -1,0 +1,14 @@
+.rf-fragrance-requests .rf-request-table { max-width:100%; overflow-x:auto; }
+.rf-fragrance-requests .admin-table { width:100%; min-width:680px; }
+.rf-fragrance-requests .admin-table th { position:sticky; top:0; background:#fbf8f3; }
+.rf-fragrance-requests .admin-table :is(th,td) { padding:.85rem; vertical-align:middle; }
+.rf-fragrance-requests .admin-field input { min-width:0; width:100%; }
+.rf-request-overlay { position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:1rem; background:#29252488; }
+.rf-request-dialog { display:flex; flex-direction:column; width:100%; max-width:650px; max-height:calc(100dvh - 2rem); border:1px solid #e7d5b9; border-radius:14px; background:#fbf8f3; color:#292524; }
+.rf-request-dialog header,.rf-request-dialog footer { display:flex; flex-shrink:0; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 1.25rem; border-bottom:1px solid #e7d5b9; }
+.rf-request-dialog header h2 { font-family:'Cormorant Garamond',Georgia,serif; font-size:1.8rem; color:#751631; }
+.rf-request-dialog footer { border-top:1px solid #e7d5b9; border-bottom:0; justify-content:flex-end; }
+.rf-request-detail-body { min-height:0; overflow-y:auto; padding:1.25rem; }
+.rf-request-detail-body dl { display:grid; gap:1rem; }
+.rf-request-detail-body dt { font-size:.75rem; color:#6d625a; margin-bottom:.3rem; }
+.rf-request-detail-body dd { font-size:.95rem; overflow-wrap:anywhere; }
