@@ -184,7 +184,7 @@ export function ProductDetailsPage() {
 
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             <InfoCard icon={<Truck />} title="Shipping" text={shippingDisplayMessage(shipping)} />
-            <InfoCard icon={<RotateCcw />} title="Returns" text="7-day return policy on eligible items." />
+            <InfoCard icon={<RotateCcw />} title="Returns" text="See our Returns, Refunds & Exchanges Policy for eligibility and conditions." />
             <InfoCard icon={<ShieldCheck />} title="Payments" text="Cash on Delivery and bank transfer." />
           </div>
 

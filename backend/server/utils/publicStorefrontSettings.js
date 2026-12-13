@@ -9,7 +9,7 @@ const PUBLIC_SETTING_KEYS = [
 
 const PUBLIC_SHIPPING_KEYS = [
   'defaultShippingFee', 'freeShippingAbove', 'deliveryTimeText',
-  'shippingPolicyText', 'returnPolicyText',
+  'shippingPolicyText',
 ]
 
 export function publicPrototypeSettings(db) {

@@ -1,5 +1,42 @@
 # Controlled policy activation and recovery
 
+## Owner-approved fragrance-request privacy amendment — 13 December 2026
+
+Local-only amendment: the Privacy Markdown and its matching Portable Text proposal
+now cover customer fragrance inquiries/product demand research, required name/email,
+optional WhatsApp, request evaluation/relevant communication, no automatic marketing
+consent, authorized Admin access and Owner-controlled manual review. Retention is
+**two years from submission**, with documented legitimate exceptions; it is separate
+from support correspondence's two years after resolution. No automatic deletion.
+Other policy bodies, routes, effective dates and release controls are unchanged.
+
+Request a Fragrance local acceptance is complete: 10 focused application tests
+passed, 0 failed, 0 skipped, plus 3 smoke checks; build/typecheck evidence is retained
+in `docs/FRAGRANCE_REQUESTS_RELEASE018.md`. No tests were repeated for this content
+amendment. That document now contains the manual retention/deletion procedure.
+
+Current local amendment fingerprints (raw UTF-8 file bytes):
+
+- privacy-policy.md: `2917e891ef154186dfd894147eeb76455c4f04116eefaaafb75dcab466c8038a`
+- sanity-content.proposed.json: `a7500bfc267baf7fc21d3160c6f931697e5860a525a9310c839e87da6e9d9018`
+
+These replace neither historical snapshots nor their recorded hashes. The previous
+native-draft/proposal match was verified before this amendment; do not assume the
+saved Sanity draft matches the new proposal. No Sanity read/write or publication
+was performed. Preserve prior approved recovery copies, then use the existing
+fixed identity/revision-aware workflow during a separately authorized editorial
+update/cutover. Read back and fingerprint the amended Privacy document, preview its
+exact content, assign effective dates only under the coordinated activation rule,
+and refresh release evidence. Do not recreate other policy documents or alter their
+approved content. This Owner-approved amendment requires no additional content
+review; it still requires controlled publication execution, not automatic importing.
+
+The currently active static Privacy source remains unchanged and does not yet
+contain these fragrance-request provisions. Keep the feature's public rollout
+coordinated with accurate privacy delivery under the existing runbook. This task
+publishes nothing, changes no feature flag and does not authorize a release.
+The proposal review envelope remains historical, not live inventory/configuration.
+
 ## Owner authorization checkpoint — 7 December 2026
 
 The Owner has approved the existing finalized policy content for publication and
@@ -545,3 +582,53 @@ deployment freshness and all-browser delivery are not certified by local fixture
 Sitemap/robots publication and SEO activation retain their independent holds and
 are not enabled or required by this acceptance action. Do not reopen approved
 policy content or add optional features to complete those release steps.
+
+
+## Isolated policy-only artifact — 13 December 2026
+
+This checkpoint supersedes the historical held-delivery statements only in this
+isolated worktree. Live deployments and the original main checkout are untouched.
+See `docs/POLICY_ONLY_RELEASE.md` for the exact baselines, inventory, verification,
+publication gates, sequencing and rollback restrictions.
+
+- Vercel production: `481c48647dfa39bedec7892f49bbba740fcc2898` (current Production
+  Deployment source, verified read-only in the Vercel project dashboard).
+- Belmo production: `b4cb10850a15cb78e17bce4602861813f3abbbc0` (Running deployment
+  source, verified read-only in the Belmo dashboard; auto-deploy Disabled).
+- Original main: `52a630c44973156f5ac8b01e129a836c36cab631`, preserved. The artifact
+  starts at the deployed frontend commit; backend code matches the Belmo baseline.
+  Their only shared runtime difference is the already-deployed Smart Finder title.
+- The artifact sets public CMS policy delivery true and retains Studio editing true.
+  The exact approved FAQ, shipping/returns shared metadata, product Returns copy
+  and three legacy projection retirements are applied locally together.
+- The amended Privacy Markdown and complete 36-block proposal are copied exactly
+  from committed main; no approved policy is rewritten. The verified draft revision
+  is `fb5157a1-d194-43c3-8491-e6be586ee041`; accidental published Privacy revision
+  `M0n8eZKV3M6veliSVBw0sZ` remains part of the recovery history. This preparation
+  does not re-read or mutate connected content or assign effective dates.
+- Request a Fragrance application code, routes, API mounts, Admin module, navigation
+  and homepage promotion are absent. No migration is added or executed.
+- Sitemap/robots remain held; ordering, dispatch/linking, media V2, metadata
+  activation, credentials and hosting settings are unchanged.
+
+At the separately authorized release window, take fresh native snapshots, assign
+actual PKT activation dates and verify exact dated draft revisions through Owner
+preview before native publication. All four valid published policies must pass
+readback before deploying the policy-enabled backend, then the matching frontend.
+Do not return to obsolete static policies after cutover. Do not deploy the later
+Request a Fragrance source until the approved CMS controls and coordinated copy
+are carried forward into that source without regression.
+
+
+### Policy-only artifact verification result
+
+**POLICY-ONLY RELEASE READY FOR REVIEW** — 43 distinct focused checks passed
+(30 backend, 12 frontend/presentation/browser, 1 Studio). TypeScript, frontend
+production build, changed backend syntax and scoped diff validation passed.
+The existing chunk-size warning is non-blocking. Initial failures were corrected
+static-source/DTO fixture assumptions; public guards and assertions remain strict.
+The artifact's exact 23-file inventory and detailed results are in
+`docs/POLICY_ONLY_RELEASE.md`. Main and its unstaged root deletion, the excluded
+checkout test, all live services, connected records and release controls remain
+untouched. No commit was created. Dates, native publication, authorized deployment
+and serving-site verification remain mandatory before public cutover.

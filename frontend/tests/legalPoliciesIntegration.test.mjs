@@ -113,8 +113,8 @@ test('Storefront FAQs and About page reflect 15-day policy and no obsolete 7-day
   const faqs = readFileSync(path.join(root, 'src/data/faqs.ts'), 'utf8')
   const about = readFileSync(path.join(root, 'src/pages/AboutPage.tsx'), 'utf8')
 
-  assert.match(faqs, /15-day return and exchange policy/)
-  assert.match(faqs, /97–98% perfume remaining/)
+  assert.match(faqs, /perfumes and attars can be returned or exchanged within 15 days/)
+  assert.match(faqs, /at least 98% of the original fragrance volume remaining and original packaging/)
   assert.doesNotMatch(faqs, /7-day return policy/)
 
   assert.match(about, /15-day returns and exchanges/)

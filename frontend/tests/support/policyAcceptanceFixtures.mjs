@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { parse, evaluate } from 'groq-js'
-import { policyPages } from '../../../shared/policyPages.js'
+import { policyPages, policyRelease } from '../../../shared/policyPages.js'
 import { metadataCanonicalOrigin } from '../../../shared/metadataPolicy.js'
 import { createPolicyPublicService, createPolicyEditorialService } from '../../../backend/server/services/policySource.js'
 
@@ -32,6 +32,18 @@ export async function policyAcceptanceFixture() {
  * effective environment/release controls. The existing harness blocks all egress. */
 export async function installPolicyCutover(page, origin, fixture) {
   const transformed = new Set()
+  if (policyRelease.publicDeliveryEnabled) {
+    const root = new URL('../../../', import.meta.url)
+    for (const correction of fixture.corrections.corrections) {
+      const source = await readFile(new URL(correction.source, root), 'utf8')
+      assert.equal(source.split(correction.proposedText).length, 2, correction.source)
+      assert(!source.includes(correction.expectedCurrentText), correction.source)
+      transformed.add(correction.source)
+    }
+    const mapper = await readFile(new URL('frontend/src/services/publicSettingsMapper.ts', root), 'utf8')
+    assert(mapper.includes("returnPolicyText: ''")); transformed.add('frontend/src/services/publicSettingsMapper.ts')
+    transformed.add('fixture-policy-delivery')
+  } else {
   await page.route('**/*', async route => {
     const url = new URL(route.request().url()), path = decodeURIComponent(url.pathname)
     if (url.origin !== origin) return route.fallback()
@@ -61,6 +73,7 @@ export async function installPolicyCutover(page, origin, fixture) {
     }
     return route.fulfill({ response, body: code })
   })
+  }
   await page.route('**/api/v1/public/policies/*', async route => {
     assert.equal(route.request().method(), 'GET')
     assert.equal(route.request().headers().authorization, undefined)

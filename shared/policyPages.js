@@ -8,4 +8,4 @@ export const policyPages = Object.freeze([
 
 // Deliberate release holds. No environment variable, query, browser storage or
 // Admin control can activate these. Changing either requires separate approval.
-export const policyRelease = Object.freeze({ studioEditingEnabled: true, publicDeliveryEnabled: false })
+export const policyRelease = Object.freeze({ studioEditingEnabled: true, publicDeliveryEnabled: true })

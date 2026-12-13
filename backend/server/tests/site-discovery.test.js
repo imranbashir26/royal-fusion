@@ -5,7 +5,7 @@ import { SaxesParser } from 'saxes'
 import express from 'express'
 import { metadataCanonicalOrigin as origin, staticMetadata, policyMetadata } from '../../../shared/metadataPolicy.js'
 import { seoDiscoveryRelease } from '../../../shared/seoDiscoveryRelease.js'
-import { generateSiteSitemap, generateRobots, SITE_DISCOVERY_LIMITS } from '../services/siteDiscovery.js'
+import { generateSiteSitemap as generateActualSiteSitemap, generateRobots, SITE_DISCOVERY_LIMITS } from '../services/siteDiscovery.js'
 import { createSiteDiscoveryLoader, configuredSiteDiscoveryLoader } from '../services/siteDiscoverySource.js'
 import { createSiteDiscoveryRouter } from '../routes/siteDiscovery.js'
 import { createBlogSitemap, escapeSitemapXml } from '../services/blogSitemap.js'
@@ -18,11 +18,16 @@ import { blockExternalBlogTestNetwork, createSanityBlogClientFixture, makeSanity
 let network
 before(() => { network = blockExternalBlogTestNetwork() })
 after(() => { network.restore(); assert.deepEqual(network.attempts, []) })
+import { policyPages } from '../../../shared/policyPages.js'
+import { policyDocument } from '../services/policySource.js'
+// Original static-source unit fixtures remain explicit; HTTP fixtures use real CMS delivery.
+const generateSiteSitemap = (snapshot, options = {}) => generateActualSiteSitemap(snapshot, { policyCmsDelivery: false, ...options })
+const cmsPolicies = () => policyPages.map(page => ({...policyDocument({_id:page.id,_type:'policyPage',_rev:'fixture',_updatedAt:stamp,effectiveDate:'2026-12-01',title:page.title,route:page.path,body:[{_type:'block',_key:'text',style:'normal',markDefs:[],children:[{_type:'span',_key:'span',marks:[],text:'Synthetic policy.'}]}]},page.key),canonicalUrl:origin+page.path}))
 const error = /Site discovery is temporarily unavailable/
 const stamp = '2026-12-01T10:00:00Z'
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const row = (n, commerceKind = 'standard') => ({ id: id(n), slug: `fragrance-${n}`, name: `Fragrance ${n}`, status: 'Published', active: true, commerceKind, updatedAt: stamp })
-const fixture = () => ({ products: [row(1), row(2), row(3, 'tester')], packs: [{ ...row(4, 'tester_pack'), definitionUpdatedAt: '2026-12-02T10:00:00Z' }], seo: [], articles: [] })
+const fixture = () => ({ products: [row(1), row(2), row(3, 'tester')], packs: [{ ...row(4, 'tester_pack'), definitionUpdatedAt: '2026-12-02T10:00:00Z' }], seo: [], articles: [], policySource:'cms', policies:cmsPolicies() })
 const locations = xml => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
 
@@ -65,7 +70,7 @@ test('missing dates are omitted; invalid dates, duplicate identities, aliases an
     data => { data.seo = [{ slug: '/terms', active: true, robots: 'index,follow' }] },
     data => { data.seo = [{ slug: '/about', active: true, robots: '' }, { slug: '/about', active: true, robots: '' }] },
   ]) { const data = fixture(); mutate(data); assert.throws(() => generateSiteSitemap(data), error) }
-  assert.throws(() => generateSiteSitemap(fixture(), { policyCmsDelivery: true }), error)
+  assert.throws(() => generateSiteSitemap({...fixture(),policies:[]}, { policyCmsDelivery: true }), error)
   const saved = fixture(); saved.seo = [{ slug: '/about', active: true, robots: 'index,follow', updatedAt: stamp }]
   assert.match(generateSiteSitemap(saved), /\/about<\/loc><lastmod>2026-12-01T10:00:00.000Z<\/lastmod>/)
 })
@@ -145,7 +150,7 @@ function database({ transform = (_table, result) => result, failBlogs = false } 
     return query
   } }
   const blogs = { async snapshotSummaries() { if (failBlogs) throw Error('PRIVATE'); return [] } }
-  return { client, blogs, calls }
+  return { client, blogs, calls, policies: { snapshotPublished: async () => cmsPolicies() } }
 }
 
 test('minimal source reads require exact complete counts and definitions; outputs strip private fields', async () => {

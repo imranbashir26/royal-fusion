@@ -68,7 +68,7 @@ export function mapPublicSettingsRows(rows: PublicSettingsRow[]): Pick<Storefron
       freeShippingAbove: nonnegativeAmount(shipping.freeShippingAbove ?? commerce.shippingThreshold),
       deliveryTimeText: publicText(shipping.deliveryTimeText),
       shippingPolicyText: publicText(shipping.shippingPolicyText),
-      returnPolicyText: publicText(shipping.returnPolicyText),
+      returnPolicyText: '',
     },
     payments: Array.isArray(payments)
       ? payments.filter((value): value is JsonObject => isObject(value))

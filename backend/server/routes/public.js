@@ -41,7 +41,7 @@ publicRouter.get('/storefront', async (req, res) => {
       shipping: publicSettings.shipping,
       payments: publicSettings.payments,
       seo: db.seo,
-      editablePages: db.editablePages.filter((page) => page.status === 'Published')
+      editablePages: db.editablePages.filter((page) => page.status === 'Published' && page.slug !== 'return-policy')
     })
   } catch (error) {
     // TEMPORARY server-only diagnostic; never log local data or raw exception messages.
