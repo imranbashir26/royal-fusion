@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createCollectionSchema, updateCollectionSchema } from '../../backend/server/schemas/collectionAdmin.js'
 import { pageFixture, origin } from './support/variantBrowserHarness.mjs'
 import { dashboard } from '../../backend/server/tests/support/seoFixture.js'
-import { policyPages } from '../../shared/policyPages.js'
+import { policyPages, policyRelease } from '../../shared/policyPages.js'
 import { productId } from './variantFixtures.mjs'
 
 const collectionId = '60000000-0000-4000-8000-000000000001'
@@ -60,9 +60,9 @@ async function setup(t, admin, path, { checkLegacy = true } = {}) {
     const reply = data => route.fulfill({ json: { data } })
     if (url.pathname === '/api/v1/admin/seo' && method === 'GET') return reply(dashboard())
     if (url.pathname === '/api/v1/admin/policies') return reply({
-      items: policyPages.map(page => ({...page, cmsStatus:'missing', effectiveDate:null, updatedAt:null, revision:null, previewAvailable:false, publishedEffectiveDate:null, editUrl:null, source:'Static Content'})),
-      summary:{total:4,published:0,publishedOnly:0,draftOnly:0,unpublishedChanges:0,missing:4,drafts:0,static:4,cmsSelected:0,unavailable:0},
-      delivery:{enabled:false,scope:'server-configuration'}, studio:{baseUrl:'http://127.0.0.1:3333',editingEnabled:false}, connection:{checkedAt:'2026-12-03T00:00:00Z'},
+      items: policyPages.map(page => ({...page, cmsStatus:'missing', effectiveDate:null, updatedAt:null, revision:null, previewAvailable:false, publishedEffectiveDate:null, editUrl:null, source:policyRelease.publicDeliveryEnabled?'CMS Unavailable':'Static Content'})),
+      summary:{total:4,published:0,publishedOnly:0,draftOnly:0,unpublishedChanges:0,missing:4,drafts:0,static:policyRelease.publicDeliveryEnabled?0:4,cmsSelected:0,unavailable:policyRelease.publicDeliveryEnabled?4:0},
+      delivery:{enabled:policyRelease.publicDeliveryEnabled,scope:'server-configuration'}, studio:{baseUrl:'http://127.0.0.1:3333',editingEnabled:false}, connection:{checkedAt:'2026-12-03T00:00:00Z'},
     })
     if (url.pathname === '/api/v1/admin/blogs') return reply({items:[], summary:{total:0,published:0,drafts:0,unpublishedChanges:0}, facets:{authors:[],categories:[]}, pagination:{page:1,pageSize:20,total:0,totalPages:0},connection:{status:'connected',projectId:'6n1y88j4',dataset:'production',checkedAt:'2026-12-03T00:00:00Z'},studio:{baseUrl:'http://127.0.0.1:3333',createUrl:'http://127.0.0.1:3333/intent/create/type=blogPost'}})
     if (url.pathname.startsWith('/api/v1/admin/testimonials')) return reply({items:[],total:0,page:1,pageSize:20,summary:{eligible:0,featured:0,notFeatured:0,displayed:0}})
