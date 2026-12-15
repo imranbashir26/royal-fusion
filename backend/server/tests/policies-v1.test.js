@@ -53,19 +53,42 @@ test('editorial reads authenticate with token, bypass CDN and use only the fixed
   assert.match(calls[1].query, /0\.\.\.9/)
 })
 
-test('public reader is token-free and published-only; malformed, missing and failed reads cannot restore static or legacy data', async () => {
+test('public delivery authenticates server-side and stays published-only; malformed, missing and failed reads cannot restore static or legacy data', async () => {
   let documents = [document()], failure = false
   const service = createPolicyPublicService({ environment, clientFactory: config => {
-    assert.equal(config.token, undefined); assert.equal(config.perspective, 'published')
+    assert.equal(config.token, environment.SANITY_API_TOKEN); assert.equal(config.perspective, 'published')
     return { fetch: async (_query, _params, options) => {
       assert.equal(options.perspective, 'published'); assert.equal(options.useCdn, false)
       if (failure) throw Error('PRIVATE_FIXTURE_SECRET'); return snapshot(documents)
     } }
   } })
-  assert.equal((await service.get(policyPages[0].key)).canonicalUrl, 'https://royalfusion.vercel.app/privacy-policy')
+  const result = await service.get(policyPages[0].key)
+  assert.equal(result.canonicalUrl, 'https://royalfusion.vercel.app/privacy-policy')
+  assert(!JSON.stringify(result).includes(environment.SANITY_API_TOKEN))
   documents = [document(undefined, true)]; await assert.rejects(service.get(policyPages[0].key))
   documents = []; await assert.rejects(service.get(policyPages[0].key), error => error.status === 404)
   failure = true; await assert.rejects(service.get(policyPages[0].key), error => error.status === 503 && !error.message.includes('PRIVATE_FIXTURE_SECRET'))
+})
+
+test('missing or malformed policy tokens fail closed before client construction', () => {
+  for (const token of [undefined, '', 'bad token', 'x'.repeat(4097)]) {
+    assert.throws(() => createPolicyPublicService({ environment: { ...environment, SANITY_API_TOKEN: token },
+      clientFactory: () => assert.fail('Invalid credentials must not construct an anonymous fallback'),
+    }), error => error.status === 503 && error.code === 'POLICY_UNAVAILABLE')
+  }
+})
+
+test('policy authentication and permission failures are sanitized without public retries or credential disclosure', async () => {
+  for (const statusCode of [401, 403]) {
+    let calls = 0
+    const service = createPolicyPublicService({ environment, clientFactory: config => {
+      assert.equal(config.token, environment.SANITY_API_TOKEN)
+      assert.equal(config.perspective, 'published'); assert.equal(config.useCdn, false); assert.equal(config.maxRetries, 0)
+      return { fetch: async () => { calls++; throw Object.assign(new Error(environment.SANITY_API_TOKEN), { statusCode }) } }
+    } })
+    await assert.rejects(service.get(policyPages[0].key), error => error.status === 503 && !error.message.includes(environment.SANITY_API_TOKEN))
+    assert.equal(calls, 1)
+  }
 })
 
 test('actual policy GROQ excludes native drafts/releases publicly while editorial reads retain native version pairs', async () => {

@@ -16,14 +16,14 @@ import {createPolicyEditorialService} from '../services/policySource.js'
 import {blockExternalBlogTestNetwork} from './support/sanityBlogFixtures.js'
 let network
 before(()=>{network=blockExternalBlogTestNetwork()});after(()=>{network.restore();assert.deepEqual(network.attempts,[])})
-const origin='https://royalfusion.vercel.app',environment={CLIENT_ORIGIN:origin}
+const origin='https://royalfusion.vercel.app',environment={CLIENT_ORIGIN:origin,SANITY_API_TOKEN:'fixture-policy-viewer-only'}
 const body=[{_type:'block',_key:'text',style:'normal',children:[{_type:'span',_key:'one',marks:[],text:'Isolated fixture policy.'}],markDefs:[]}]
 const documents=()=>policyPages.map(page=>({_id:page.id,_type:'policyPage',route:page.path,title:page.title,_rev:'fixture',_updatedAt:'2026-12-01T10:00:00Z',effectiveDate:'2026-12-01',body:structuredClone(body)}))
 const empty=()=>({products:[],packs:[],articles:[],seo:[]})
 function service(records=documents(),reject=false){
  const calls=[]
  return {calls,source:createPolicyPublicService({environment,clientFactory:config=>{
-  assert.equal(config.token,undefined);assert.equal(config.perspective,'published');assert.equal(config.useCdn,false)
+  assert.equal(config.token,environment.SANITY_API_TOKEN);assert.equal(config.perspective,'published');assert.equal(config.useCdn,false)
   return {fetch:async(query,params,options)=>{calls.push(query);assert.equal(options.perspective,'published');assert.equal(options.useCdn,false)
    if(reject)throw Error('PRIVATE');return (await evaluate(parse(query,{params}),{dataset:records,params})).get()}}
  }})}

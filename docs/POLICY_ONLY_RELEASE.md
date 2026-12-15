@@ -168,3 +168,42 @@ is not changed by policy delivery. No production acceptance is claimed.
 
 Original main Release 018 SHA-256 (unchanged, not included or executed here):
 `29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+
+
+## Post-deployment retrieval correction — 15 December 2026
+
+Root cause confirmed by identical live published-perspective, CDN-bypassed reads:
+project 6n1y88j4 / production / API 2025-01-01 returned zero policies anonymously
+and all four published fixed documents using the existing Viewer token. Sanity
+restricts anonymous reads of dotted document IDs, including policy.*. The prepared
+policy reader incorrectly reused the token-free blog reader without authentication.
+This was an application defect, not missing publication, caching or a GROQ mismatch.
+Reference: https://www.sanity.io/docs/content-lake/ids
+
+The local correction authenticates only policy reads with server-side
+SANITY_API_TOKEN. Published perspective, explicit draft/release exclusion, fixed
+identity/body validation, sanitized errors, no-store delivery and disabled SDK
+retries remain intact. Missing/malformed tokens fail closed; 401/403 provider
+failures return sanitized unavailable responses. No anonymous fallback, raw public
+perspective, document renaming or permission expansion is introduced. Public DTOs
+never contain the token. Published blog behavior remains unchanged. Historical
+references to token-free *policy* delivery above and in prior preparation documents
+are superseded by this correction; no earlier recovery artifact is overwritten.
+
+Verification: 16/16 affected backend checks passed, including Owner authorization,
+published/draft isolation, CMS-aware sitemap composition, missing/malformed token
+handling, 401/403 redaction and no retries. A read-only run of the corrected actual
+service retrieved all four live published policies and matched their complete
+approved bodies, effective dates and canonicals. The two affected browser scenarios
+were blocked in the shared before hook by Edge launch timeout (30 seconds), before
+application assertions. No timeout, harness, CI or application UI was changed, and
+no browser retry was attempted. Scoped diff and backend syntax validation passed.
+
+Belmo must retain the existing server-only SANITY_API_TOKEN with Viewer/read access.
+The working authenticated Admin reader already uses that variable; setting it alone
+cannot repair the deployed token-free code. No new credential or permission is
+required. Keep SANITY_PROJECT_ID=6n1y88j4, SANITY_DATASET=production and
+SANITY_API_VERSION=2025-01-01; preserve the trusted canonical CLIENT_ORIGIN. Do not
+introduce a VITE_ token. This correction remains local/uncommitted and must receive
+controlled commit/push/backend deployment authorization before the four production
+policy URLs can pass their smoke check. Keep frontend promotion held meanwhile.

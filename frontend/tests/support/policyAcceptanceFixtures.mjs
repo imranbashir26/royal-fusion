@@ -7,7 +7,7 @@ import { createPolicyPublicService, createPolicyEditorialService } from '../../.
 
 // Synthetic dates and publication live only in this isolated test dataset.
 export const acceptanceDate = '2030-01-15'
-const environment = { CLIENT_ORIGIN: metadataCanonicalOrigin, SANITY_STUDIO_URL: 'http://127.0.0.1:3333' }
+const environment = { SANITY_API_TOKEN: 'fixture-policy-viewer-only', CLIENT_ORIGIN: metadataCanonicalOrigin, SANITY_STUDIO_URL: 'http://127.0.0.1:3333' }
 export async function policyAcceptanceFixture() {
   const root = new URL('../../../', import.meta.url)
   const proposal = JSON.parse(await readFile(new URL('docs/policy-content-review/revised/sanity-content.proposed.json', root), 'utf8'))
@@ -20,7 +20,7 @@ export async function policyAcceptanceFixture() {
     ] }] }))
   const records = [...published, ...drafts]
   const publicSource = createPolicyPublicService({ environment, clientFactory: config => {
-    assert.equal(config.token, undefined); assert.equal(config.perspective, 'published'); assert.equal(config.useCdn, false)
+    assert.equal(config.token, environment.SANITY_API_TOKEN); assert.equal(config.perspective, 'published'); assert.equal(config.useCdn, false)
     return { fetch: async (query, params) => (await evaluate(parse(query, { params }), { dataset: records, params })).get() }
   } })
   const editorial = createPolicyEditorialService({ environment, release: { studioEditingEnabled: true, publicDeliveryEnabled: true },
