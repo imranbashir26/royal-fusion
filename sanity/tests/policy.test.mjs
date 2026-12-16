@@ -6,9 +6,9 @@ import { policyActions, policyNewDocumentOptions } from '../policyWorkflow.ts'
 import { schemaTypes } from '../schemas/index.ts'
 import { policyPages, policyRelease } from '../../shared/policyPages.js'
 
-test('authorized fixed policy editing is registered while delivery remains held and generic/destructive actions stay unavailable', () => {
+test('authorized fixed policy editing is registered in the isolated CMS delivery release and generic/destructive actions stay unavailable', () => {
   assert.equal(policyRelease.studioEditingEnabled, true)
-  assert.equal(policyRelease.publicDeliveryEnabled, false)
+  assert.equal(policyRelease.publicDeliveryEnabled, true)
   assert.deepEqual(schemaTypes.map(type => type.name), ['author', 'blogCategory', 'blogPost', 'policyPage'])
   const actions = ['publish','unpublish','delete','duplicate'].map(action => Object.assign(() => null, { action }))
   assert.deepEqual(policyActions(actions, { schemaType: 'policyPage', documentId: policyPages[0].id }), [actions[0]])

@@ -17,7 +17,7 @@ const document = (page = policyPages[0], draft = false) => ({ _type: 'policyPage
 const snapshot = documents => ({ total: documents.length, documents })
 
 test('four exact identities reject duplicates, alternate routes, release versions and malformed content', () => {
-  assert.equal(policyPages.length, 4); assert.equal(policyRelease.studioEditingEnabled, true); assert.equal(policyRelease.publicDeliveryEnabled, false)
+  assert.equal(policyPages.length, 4); assert.equal(policyRelease.studioEditingEnabled, true); assert.equal(policyRelease.publicDeliveryEnabled, true)
   for (const invalid of [[document(), document()], [{ ...document(), _id: 'arbitrary-policy' }], [{ ...document(), route: '/terms' }], [{ ...document(), _id: 'versions.release.policy.privacy-policy' }]]) assert.throws(() => policySnapshot(snapshot(invalid)))
   assert.throws(() => policySnapshot(snapshot([document(undefined, true)]), { publishedOnly: true }))
   for (const href of ['javascript:alert(1)', 'data:text/html,unsafe', '//evil.invalid', '/\\evil.invalid']) {
@@ -30,7 +30,7 @@ test('four exact identities reject duplicates, alternate routes, release version
 
 test('editorial metadata deduplicates native versions; private previews validate full bodies and do not invent dates', async () => {
   let documents = [document(), document(undefined, true), { ...document(policyPages[1], true), effectiveDate: null }]
-  const service = createPolicyEditorialService({ environment, readerFactory: () => ({ policySnapshot: async () => snapshot(documents) }) })
+  const service = createPolicyEditorialService({ environment, release: { studioEditingEnabled: true, publicDeliveryEnabled: false }, readerFactory: () => ({ policySnapshot: async () => snapshot(documents) }) })
   const list = await service.list()
   assert.deepEqual(list.summary, { total: 4, published: 1, publishedOnly: 0, draftOnly: 1, unpublishedChanges: 1, missing: 2, drafts: 2, static: 4, cmsSelected: 0, unavailable: 0 })
   assert.equal(list.items[0].cmsStatus, 'changes'); assert.equal(list.items[0].editUrl, 'http://127.0.0.1:3333/intent/edit/id=policy.privacy-policy;type=policyPage')
@@ -53,19 +53,42 @@ test('editorial reads authenticate with token, bypass CDN and use only the fixed
   assert.match(calls[1].query, /0\.\.\.9/)
 })
 
-test('public reader is token-free and published-only; malformed, missing and failed reads cannot restore static or legacy data', async () => {
+test('public delivery authenticates server-side and stays published-only; malformed, missing and failed reads cannot restore static or legacy data', async () => {
   let documents = [document()], failure = false
   const service = createPolicyPublicService({ environment, clientFactory: config => {
-    assert.equal(config.token, undefined); assert.equal(config.perspective, 'published')
+    assert.equal(config.token, environment.SANITY_API_TOKEN); assert.equal(config.perspective, 'published')
     return { fetch: async (_query, _params, options) => {
       assert.equal(options.perspective, 'published'); assert.equal(options.useCdn, false)
       if (failure) throw Error('PRIVATE_FIXTURE_SECRET'); return snapshot(documents)
     } }
   } })
-  assert.equal((await service.get(policyPages[0].key)).canonicalUrl, 'https://royalfusion.vercel.app/privacy-policy')
+  const result = await service.get(policyPages[0].key)
+  assert.equal(result.canonicalUrl, 'https://royalfusion.vercel.app/privacy-policy')
+  assert(!JSON.stringify(result).includes(environment.SANITY_API_TOKEN))
   documents = [document(undefined, true)]; await assert.rejects(service.get(policyPages[0].key))
   documents = []; await assert.rejects(service.get(policyPages[0].key), error => error.status === 404)
   failure = true; await assert.rejects(service.get(policyPages[0].key), error => error.status === 503 && !error.message.includes('PRIVATE_FIXTURE_SECRET'))
+})
+
+test('missing or malformed policy tokens fail closed before client construction', () => {
+  for (const token of [undefined, '', 'bad token', 'x'.repeat(4097)]) {
+    assert.throws(() => createPolicyPublicService({ environment: { ...environment, SANITY_API_TOKEN: token },
+      clientFactory: () => assert.fail('Invalid credentials must not construct an anonymous fallback'),
+    }), error => error.status === 503 && error.code === 'POLICY_UNAVAILABLE')
+  }
+})
+
+test('policy authentication and permission failures are sanitized without public retries or credential disclosure', async () => {
+  for (const statusCode of [401, 403]) {
+    let calls = 0
+    const service = createPolicyPublicService({ environment, clientFactory: config => {
+      assert.equal(config.token, environment.SANITY_API_TOKEN)
+      assert.equal(config.perspective, 'published'); assert.equal(config.useCdn, false); assert.equal(config.maxRetries, 0)
+      return { fetch: async () => { calls++; throw Object.assign(new Error(environment.SANITY_API_TOKEN), { statusCode }) } }
+    } })
+    await assert.rejects(service.get(policyPages[0].key), error => error.status === 503 && !error.message.includes(environment.SANITY_API_TOKEN))
+    assert.equal(calls, 1)
+  }
 })
 
 test('actual policy GROQ excludes native drafts/releases publicly while editorial reads retain native version pairs', async () => {
@@ -86,7 +109,7 @@ test('Owner-only routes protect preview, reject writes/query overrides and keep 
   const runtime = { config, adminAuthorization: { resolve: async id => ({ userId: id, permissions: id === 'owner' ? ['*'] : ['seo.manage', 'blogs.manage', 'homepage.manage'] }) }, sessionService: { restore: async cookies => ({ identity: { id: cookies.sessionHandle }, record: { sessionClass: cookies.sessionHandle === 'customer' ? 'customer' : 'administrator' } }) } }
   const app = express(); app.use(requestContext, cookieParser())
   app.use('/admin/policies', createAdminPoliciesV1Router(runtime, { sourceFactory: () => ({ list: async () => { calls.push('list'); return {} }, preview: async key => { calls.push(key); return document() } }) }))
-  app.use('/public/policies', createPublicPoliciesV1Router({ sourceFactory: () => assert.fail('Disabled public reader must not initialize') }))
+  app.use('/public/policies', createPublicPoliciesV1Router({ enabled: false, sourceFactory: () => assert.fail('Disabled public reader must not initialize') }))
   app.use(authErrorHandler(config))
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve)); t.after(() => new Promise(resolve => server.close(resolve)))
   async function request(actor, path = '/admin/policies', method = 'GET') {
@@ -107,7 +130,7 @@ test('Owner-only routes protect preview, reject writes/query overrides and keep 
 test('delivery reporting separates published-only, private drafts, changes and unavailable CMS without enabling release controls', async () => {
   const documents = [document(), { ...document(undefined, true), effectiveDate: '2026-12-02' }, document(policyPages[1]), document(policyPages[2], true)]
   const options = { environment, readerFactory: () => ({ policySnapshot: async () => snapshot(documents) }) }
-  const held = await createPolicyEditorialService(options).list()
+  const held = await createPolicyEditorialService({ ...options, release: { studioEditingEnabled: true, publicDeliveryEnabled: false } }).list()
   assert.deepEqual(held.summary, { total: 4, published: 2, publishedOnly: 1, draftOnly: 1, unpublishedChanges: 1, missing: 1, drafts: 2, static: 4, cmsSelected: 0, unavailable: 0 })
   assert.ok(held.items.every(item => item.source === 'Static Content'))
   const enabled = await createPolicyEditorialService({ ...options, release: { studioEditingEnabled: false, publicDeliveryEnabled: true } }).list()
@@ -117,5 +140,5 @@ test('delivery reporting separates published-only, private drafts, changes and u
   documents[2].body = [{ _type: 'html', html: 'invalid fixture' }]
   const invalid = await createPolicyEditorialService({ ...options, release: { studioEditingEnabled: false, publicDeliveryEnabled: true } }).list()
   assert.equal(invalid.summary.cmsSelected, 1); assert.equal(invalid.summary.unavailable, 3); assert.equal(invalid.items[1].source, 'CMS Unavailable')
-  assert.equal(policyRelease.publicDeliveryEnabled, false); assert.equal(policyRelease.studioEditingEnabled, true)
+  assert.equal(policyRelease.publicDeliveryEnabled, true); assert.equal(policyRelease.studioEditingEnabled, true)
 })

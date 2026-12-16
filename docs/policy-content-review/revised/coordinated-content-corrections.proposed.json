@@ -1,6 +1,6 @@
 {
-  "status": "prepared-not-applied",
-  "activationGate": "Apply only in the coordinated authorized policy cutover; keep current public wording unchanged during preparation.",
+  "status": "prepared-in-policy-only-artifact",
+  "activationGate": "Prepared only in the isolated policy-only worktree; no live cutover has occurred. Publish and verify all four approved dated documents before deploying this artifact.",
   "corrections": [
     {
       "source": "frontend/src/data/faqs.ts",
@@ -69,5 +69,13 @@
   "refreshedAgainstCurrentSources": true,
   "privateRecoverySourceHashes": {
     "backend/server/data/db.json": "61664cd58cb95e73239db3e2e1446460910f396481ec494c14f03bd370f522b1"
+  },
+  "artifactSourceHashes": {
+    "frontend/src/data/faqs.ts": "117c313306adccd354c24135e8035cc7af7d16872d94c52f62e175bb58c2af67",
+    "shared/metadataPolicy.js": "457eb2e1f5091f11f4bdbb2d740130bdbce985074f86a82b76e9112f20b0484e",
+    "backend/server/routes/public.js": "1b6eb7360ceb23f5d573fe07b4946e33f344617b3dc3024a82183921f407d53d",
+    "backend/server/utils/publicStorefrontSettings.js": "834a84a16d3a3f8036c3077636dd2654520ddf60994242e8e2761e67f4f9cbee",
+    "frontend/src/pages/ProductDetailsPage.tsx": "0c4cfb9d0dd10b39a5f59e34bccbda9389cb0b40dc1d2f3f6179b8a4a26b63bc",
+    "frontend/src/services/publicSettingsMapper.ts": "3a0e223e2f3d5ef3c68df0096316710d9b782a309a86c51b55100f28687fe9b5"
   }
 }

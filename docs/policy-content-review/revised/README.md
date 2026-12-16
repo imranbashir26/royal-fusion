@@ -537,3 +537,53 @@ in the coordinated correction proposal. It must still be checked against the
 protected recovery copy at cutover; private business data is never packaged in CI.
 Synthetic legacy projection fixtures verify suppression and exact preservation of
 historical records. Public wording and delivery controls remain unchanged.
+
+
+## Isolated policy-only artifact — 13 December 2026
+
+This checkpoint supersedes the historical held-delivery statements only in this
+isolated worktree. Live deployments and the original main checkout are untouched.
+See `docs/POLICY_ONLY_RELEASE.md` for the exact baselines, inventory, verification,
+publication gates, sequencing and rollback restrictions.
+
+- Vercel production: `481c48647dfa39bedec7892f49bbba740fcc2898` (current Production
+  Deployment source, verified read-only in the Vercel project dashboard).
+- Belmo production: `b4cb10850a15cb78e17bce4602861813f3abbbc0` (Running deployment
+  source, verified read-only in the Belmo dashboard; auto-deploy Disabled).
+- Original main: `52a630c44973156f5ac8b01e129a836c36cab631`, preserved. The artifact
+  starts at the deployed frontend commit; backend code matches the Belmo baseline.
+  Their only shared runtime difference is the already-deployed Smart Finder title.
+- The artifact sets public CMS policy delivery true and retains Studio editing true.
+  The exact approved FAQ, shipping/returns shared metadata, product Returns copy
+  and three legacy projection retirements are applied locally together.
+- The amended Privacy Markdown and complete 36-block proposal are copied exactly
+  from committed main; no approved policy is rewritten. The verified draft revision
+  is `fb5157a1-d194-43c3-8491-e6be586ee041`; accidental published Privacy revision
+  `M0n8eZKV3M6veliSVBw0sZ` remains part of the recovery history. This preparation
+  does not re-read or mutate connected content or assign effective dates.
+- Request a Fragrance application code, routes, API mounts, Admin module, navigation
+  and homepage promotion are absent. No migration is added or executed.
+- Sitemap/robots remain held; ordering, dispatch/linking, media V2, metadata
+  activation, credentials and hosting settings are unchanged.
+
+At the separately authorized release window, take fresh native snapshots, assign
+actual PKT activation dates and verify exact dated draft revisions through Owner
+preview before native publication. All four valid published policies must pass
+readback before deploying the policy-enabled backend, then the matching frontend.
+Do not return to obsolete static policies after cutover. Do not deploy the later
+Request a Fragrance source until the approved CMS controls and coordinated copy
+are carried forward into that source without regression.
+
+
+### Policy-only artifact verification result
+
+**POLICY-ONLY RELEASE READY FOR REVIEW** — 43 distinct focused checks passed
+(30 backend, 12 frontend/presentation/browser, 1 Studio). TypeScript, frontend
+production build, changed backend syntax and scoped diff validation passed.
+The existing chunk-size warning is non-blocking. Initial failures were corrected
+static-source/DTO fixture assumptions; public guards and assertions remain strict.
+The artifact's exact 23-file inventory and detailed results are in
+`docs/POLICY_ONLY_RELEASE.md`. Main and its unstaged root deletion, the excluded
+checkout test, all live services, connected records and release controls remain
+untouched. No commit was created. Dates, native publication, authorized deployment
+and serving-site verification remain mandatory before public cutover.

@@ -15,8 +15,8 @@ export const staticMetadata=Object.freeze({
 export const policyMetadata=Object.freeze({
   '/privacy-policy':{title:'Privacy Policy | Royal Fusion',description:'Learn how Royal Fusion protects customer personal information, order data, and privacy in Pakistan.'},
   '/terms-and-conditions':{title:'Terms and Conditions | Royal Fusion',description:'Read the official terms and conditions for ordering luxury perfumes and attars from Royal Fusion.'},
-  '/shipping-policy':{title:'Shipping & Delivery Policy | Royal Fusion',description:'Nationwide delivery across Pakistan, flat PKR 200 standard shipping, and free delivery on orders strictly over PKR 5,000.'},
-  '/returns-refunds':{title:'Returns, Refunds & Exchanges | Royal Fusion',description:'Royal Fusion 15-day return and exchange policy for eligible fragrances with 97–98% perfume remaining.'},
+  '/shipping-policy':{title:'Shipping & Delivery Policy | Royal Fusion',description:'PKR 200 standard delivery across Pakistan. Free shipping on merchandise subtotals of PKR 5,000 or more after discounts, excluding delivery charges.'},
+  '/returns-refunds':{title:'Returns, Refunds & Exchanges | Royal Fusion',description:'15-day returns and exchanges for eligible perfumes and attars with at least 98% fragrance volume remaining and original packaging. Conditions apply.'},
 })
 const packListing={title:'Discovery Packs & Fragrance Testers | Royal Fusion',description:'Explore Royal Fusion Discovery Packs. Compare curated fragrance tester sets or discover the configurable pack using published tester options.'}
 const aliases={'/terms':'/terms-and-conditions','/terms-of-service':'/terms-and-conditions','/return-policy':'/returns-refunds','/tester-packs':'/discovery-packs'}

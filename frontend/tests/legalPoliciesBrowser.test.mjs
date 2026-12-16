@@ -16,6 +16,13 @@ const cartFixture = {
 
 async function setup(t, options = {}) {
   const { page } = await pageFixture(t, options)
+  // Archive/static-body checks explicitly exercise the previous held release.
+  // Enabled CMS cutover is covered by policyPagesBrowser with the approved bodies.
+  await page.route('**/shared/policyPages.js', async route => {
+    const response = await route.fetch(), code = await response.text()
+    assert.equal((code.match(/publicDeliveryEnabled:\s*true/g) || []).length, 1)
+    return route.fulfill({ response, body: code.replace(/publicDeliveryEnabled:\s*true/, 'publicDeliveryEnabled: false') })
+  })
   page.setDefaultTimeout(20000)
   return page
 }

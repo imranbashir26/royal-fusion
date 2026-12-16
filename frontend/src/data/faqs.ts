@@ -5,7 +5,7 @@ export const faqs: Faq[] = [
     id: 'faq-returns',
     question: 'Do you offer returns and exchanges?',
     answer:
-      'Yes. Royal Fusion offers a 15-day return and exchange policy for eligible fragrances with 97–98% perfume remaining in original packaging.',
+      'Eligible perfumes and attars can be returned or exchanged within 15 days with at least 98% of the original fragrance volume remaining and original packaging. See our Returns, Refunds & Exchanges Policy for full conditions.',
   },
   {
     id: 'faq-attars',

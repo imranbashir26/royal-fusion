@@ -52,7 +52,7 @@ test('configured public values reach all existing consumer fields and private va
   assert.equal(result.settings.announcementCtaUrl, '/shop')
   assert.equal(result.shipping.defaultShippingFee, 300)
   assert.equal(result.shipping.freeShippingAbove, 8000)
-  assert.equal(result.shipping.returnPolicyText, 'Return policy')
+  assert.equal(result.shipping.returnPolicyText, '') // Obsolete legacy return copy is retired at CMS cutover.
   assert.deepEqual(result.payments.map(({ name, active }) => [name, active]), [
     ['Cash on Delivery', true], ['Bank Transfer', false],
   ])

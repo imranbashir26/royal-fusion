@@ -54,9 +54,9 @@ test('utility/private/unknown routes and aliases are conservative; untrusted pat
   assert.equal(resolve({path:'/terms'}).canonical,origin+'/terms-and-conditions');assert.equal(resolve({path:'/about/'}).eligible,false)
   assert.equal(metadataImage('https://user:pass@example.com/image'), '');assert.equal(metadataImage('/assets/brand/logo.png'),origin+'/assets/brand/logo.png');assert.equal(metadataImage('/assets/../admin'),'')
 })
-test('four policy metadata copies stay unchanged and outside the six editable identities',()=>{
+test('four coordinated policy metadata copies remain protected and outside the six editable identities',()=>{
   for(const [path,metadata] of Object.entries(policyMetadata)){const result=resolve({path,seo:[{slug:path,active:true,seoTitle:'Unapproved rewrite',metaDescription:'Unapproved copy'}]});assert.equal(result.title,metadata.title);assert.equal(result.description,metadata.description);assert.equal(result.source,'policy-static-held')}
-  assert(policyMetadata['/returns-refunds'].description.includes('97–98%'));assert(policyMetadata['/shipping-policy'].description.includes('strictly over'))
+  assert(policyMetadata['/returns-refunds'].description.includes('at least 98%'));assert(policyMetadata['/shipping-policy'].description.includes('5,000 or more after discounts, excluding delivery charges'))
 })
 test('shared editorial boundary preserves native noIndex and rejects mismatched origins',()=>{
   const metadata={title:'Sanity article',description:'Editorial description',canonical:origin+'/blogs/journal',robots:'noindex,follow',ogTitle:'Sanity article',ogDescription:'Editorial description',ogImage:'https://cdn.sanity.io/images/6n1y88j4/production/fixture.webp'}

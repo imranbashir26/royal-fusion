@@ -51,7 +51,8 @@ export function createSiteDiscoveryLoader({ client, blogs, policies, policyCmsDe
 }
 
 /** Lazy production composition: publication holds cause zero source reads/client
- * construction. The Viewer token and protected SEO RPC are never used. */
+ * construction. Enabled policy reads use the server-only Viewer token; catalogue
+ * reads and published blog reads retain their existing sources. No protected SEO RPC is used. */
 export function configuredSiteDiscoveryLoader({ client, environment = process.env }) {
   if (environment.CLIENT_ORIGIN?.split(',')[0].trim() !== metadataCanonicalOrigin
     || environment.ENABLE_SANITY_BLOG_API !== 'true') throw discoveryUnavailable()

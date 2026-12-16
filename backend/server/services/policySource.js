@@ -1,3 +1,4 @@
+import { createClient } from '@sanity/client'
 import { z } from 'zod'
 import { policyPages, policyRelease } from '../../../shared/policyPages.js'
 import { portableTextBlockSchema } from '../schemas/blogV1.js'
@@ -93,7 +94,13 @@ export function createPolicyEditorialService({ environment = process.env, reader
 /** Prepared reader; only the separate release gate can mount public delivery. */
 export function createPolicyPublicService({ environment = process.env, clientFactory } = {}) {
   const config = createBlogSanityConfig(environment)
-  const reader = createPublishedSanityReader({ config, clientFactory })
+  // Fixed policy.* IDs are private paths in Sanity even in a public dataset.
+  // Authenticate server-side, but keep published-only queries and projection.
+  const token = environment.SANITY_API_TOKEN?.trim()
+  if (!token || token.length > 4096 || /\s/.test(token)) throw new PolicyReadError()
+  const reader = createPublishedSanityReader({ config,
+    clientFactory: options => (clientFactory || createClient)({ ...options, token }),
+  })
   const project = (document, key) => ({ ...policyDocument(document, key), canonicalUrl: new URL(policyPages.find(page => page.key === key).path, config.canonicalOrigin).href })
   return Object.freeze({
   async snapshotPublished() {

@@ -7,6 +7,16 @@ import { policyPages } from '../../shared/policyPages.js'
 import { productId, variantId } from './variantFixtures.mjs'
 import { acceptanceDate, policyAcceptanceFixture, installPolicyCutover } from './support/policyAcceptanceFixtures.mjs'
 
+// Explicitly test the previous static release without changing the cutover artifact.
+async function holdPolicyDelivery(page) {
+  await page.route('**/shared/policyPages.js', async route => {
+    const response = await route.fetch()
+    const code = await response.text()
+    assert.equal((code.match(/publicDeliveryEnabled:\s*true/g) || []).length, 1)
+    return route.fulfill({ response, body: code.replace(/publicDeliveryEnabled:\s*true/, 'publicDeliveryEnabled: false') })
+  })
+}
+
 const body = [{ _type: 'block', _key: 'one', style: 'normal', children: [{ _type: 'span', _key: 'text', text: 'PRIVATE FIXTURE POLICY <script>window.unsafe=true</script>', marks: [] }], markDefs: [] }]
 const document = { id: policyPages[0].id, key: policyPages[0].key, path: policyPages[0].path, title: policyPages[0].title, effectiveDate: '2026-12-01', updatedAt: '2026-12-03T01:00:00Z', revision: 'fixture-one', body }
 const listing = { items: policyPages.map((page, index) => ({ ...page, cmsStatus: index === 0 ? 'changes' : 'missing', effectiveDate: index === 0 ? '2026-12-01' : null, updatedAt: null, revision: index === 0 ? 'fixture-one' : null, previewAvailable: index === 0, publishedEffectiveDate: index === 0 ? '2026-12-01' : null, editUrl: null, source: 'Static Content' })), summary: { total: 4, published: 1, publishedOnly: 0, draftOnly: 0, unpublishedChanges: 1, missing: 3, drafts: 1, static: 4, cmsSelected: 0, unavailable: 0 }, delivery: { enabled: false, scope: 'server-configuration' }, studio: { baseUrl: 'http://127.0.0.1:3333', editingEnabled: false }, connection: { checkedAt: '2026-12-03T01:00:00Z' } }
@@ -36,7 +46,7 @@ test('fixed dashboard, secure text preview and retained background data; unrelat
 })
 
 test('all existing routes/aliases retain static policies and make no CMS public requests; review snapshots are byte-identical', async t => {
-  const { page } = await pageFixture(t); const cms = []
+  const { page } = await pageFixture(t); await holdPolicyDelivery(page); const cms = []
   page.on('request', request => { if (request.url().includes('/public/policies/')) cms.push(request.url()) })
   for (const pageDefinition of policyPages) {
     await page.goto(origin + pageDefinition.path); await page.getByRole('heading', { name: pageDefinition.title, exact: true }).waitFor()
@@ -89,7 +99,7 @@ test('a confirmed missing CMS policy immediately retires previously accepted con
 
 test('dashboard distinguishes native states and warns about a CMS backend paired with a static frontend', async t => {
   const admin = { session: { authenticated: true, csrfToken: 'fixture', identity: { id: 'owner', email: 'owner@example.invalid' }, administrator: { userId: 'owner', name: 'Fixture Owner', role: 'Owner', permissions: ['*'] } } }
-  const { page } = await pageFixture(t, { admin })
+  const { page } = await pageFixture(t, { admin }); await holdPolicyDelivery(page)
   const result = structuredClone(listing)
   result.delivery.enabled = true
   result.items[0].source = 'CMS Published'

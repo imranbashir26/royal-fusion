@@ -16,14 +16,14 @@ import {createPolicyEditorialService} from '../services/policySource.js'
 import {blockExternalBlogTestNetwork} from './support/sanityBlogFixtures.js'
 let network
 before(()=>{network=blockExternalBlogTestNetwork()});after(()=>{network.restore();assert.deepEqual(network.attempts,[])})
-const origin='https://royalfusion.vercel.app',environment={CLIENT_ORIGIN:origin}
+const origin='https://royalfusion.vercel.app',environment={CLIENT_ORIGIN:origin,SANITY_API_TOKEN:'fixture-policy-viewer-only'}
 const body=[{_type:'block',_key:'text',style:'normal',children:[{_type:'span',_key:'one',marks:[],text:'Isolated fixture policy.'}],markDefs:[]}]
 const documents=()=>policyPages.map(page=>({_id:page.id,_type:'policyPage',route:page.path,title:page.title,_rev:'fixture',_updatedAt:'2026-12-01T10:00:00Z',effectiveDate:'2026-12-01',body:structuredClone(body)}))
 const empty=()=>({products:[],packs:[],articles:[],seo:[]})
 function service(records=documents(),reject=false){
  const calls=[]
  return {calls,source:createPolicyPublicService({environment,clientFactory:config=>{
-  assert.equal(config.token,undefined);assert.equal(config.perspective,'published');assert.equal(config.useCdn,false)
+  assert.equal(config.token,environment.SANITY_API_TOKEN);assert.equal(config.perspective,'published');assert.equal(config.useCdn,false)
   return {fetch:async(query,params,options)=>{calls.push(query);assert.equal(options.perspective,'published');assert.equal(options.useCdn,false)
    if(reject)throw Error('PRIVATE');return (await evaluate(parse(query,{params}),{dataset:records,params})).get()}}
  }})}
@@ -67,7 +67,7 @@ test('disabled delivery preserves byte-identical static policy behavior and make
   q.abortSignal=async()=>({data:[],count:0,error:null});return q}}
  const options={client,blogs:{snapshotSummaries:async()=>[]},policies:{snapshotPublished:async()=>{policyReads++;throw Error('unavailable')}}}
  const loader=createSiteDiscoveryLoader({...options,policyCmsDelivery:false})
- assert.equal(generateSiteSitemap(await loader(new AbortController().signal)),generateSiteSitemap(empty()))
+ assert.equal(generateSiteSitemap(await loader(new AbortController().signal),{policyCmsDelivery:false}),generateSiteSitemap(empty(),{policyCmsDelivery:false}))
  assert.equal(policyReads,0)
  await assert.rejects(createSiteDiscoveryLoader({...options,policyCmsDelivery:true})(new AbortController().signal))
  assert.equal(policyReads,1)
@@ -90,32 +90,32 @@ test('approved retention is consistent in Markdown and Portable Text, with no da
  assert.doesNotMatch(md,/This draft does not specify a retention period/)
 })
 
-test('staged copy targets current sources/hashes and legacy suppression leaves historical records unchanged',async()=>{
+test('policy-only artifact matches approved copy/hashes and legacy suppression leaves historical records unchanged',async()=>{
  const root=new URL('../../../',import.meta.url),proposal=JSON.parse(await readFile(new URL('docs/policy-content-review/revised/coordinated-content-corrections.proposed.json',root),'utf8'))
- assert.equal(proposal.status,'prepared-not-applied')
+ assert.equal(proposal.status,'prepared-in-policy-only-artifact')
  // Private prototype data is recovery evidence, never a CI artifact. The synthetic
  // legacy projection below verifies suppression and exact historical preservation.
  assert.deepEqual(proposal.privateRecoverySourceHashes,{'backend/server/data/db.json':'61664cd58cb95e73239db3e2e1446460910f396481ec494c14f03bd370f522b1'})
- for(const [path,hash]of Object.entries(proposal.preparationSourceHashes))assert.equal(createHash('sha256').update((await readFile(new URL(path,root),'utf8')).replaceAll('\r\n','\n')).digest('hex'),hash)
+ for(const [path,hash]of Object.entries(proposal.artifactSourceHashes))assert.equal(createHash('sha256').update((await readFile(new URL(path,root),'utf8')).replaceAll('\r\n','\n')).digest('hex'),hash)
  for(const correction of proposal.corrections){
-  assert((await readFile(new URL(correction.source,root),'utf8')).includes(correction.expectedCurrentText))
+  assert((await readFile(new URL(correction.source,root),'utf8')).includes(correction.proposedText))
   if(correction.source.endsWith('ProductDetailsPage.tsx'))assert.equal(correction.proposedText,'See our Returns, Refunds & Exchanges Policy for eligibility and conditions.')
   else assert(correction.proposedText.includes('98%')||correction.proposedText.includes('5,000 or more after discounts, excluding delivery charges'))
   if(correction.source.endsWith('faqs.ts'))assert(correction.proposedText.includes('perfumes and attars'))
   if(correction.selector.includes('policyMetadata')){assert.equal(correction.source,'shared/metadataPolicy.js');assert(correction.proposedText.length<=160)}
  }
- // Existing public wording remains held; only the proposal is revised.
- assert(policyMetadata['/shipping-policy'].description.includes('strictly over'))
- assert(policyMetadata['/returns-refunds'].description.includes('97–98%'))
+ // The isolated release contains the coordinated cutover; live deployments are untouched.
+ assert(policyMetadata['/shipping-policy'].description.includes('5,000 or more after discounts, excluding delivery charges'))
+ assert(policyMetadata['/returns-refunds'].description.includes('at least 98%'))
  const legacy={shipping:{returnPolicyText:proposal.legacyRetirement.expectedCurrentText,defaultShippingFee:250},editablePages:[{slug:'return-policy',content:proposal.legacyRetirement.expectedCurrentText},{slug:'other',content:'Keep'}]}
  const original=JSON.stringify(legacy),publicView={...publicPrototypeSettings(legacy),editablePages:structuredClone(legacy.editablePages)}
  for(const rule of proposal.legacyRetirement.projectionRules){if(rule.action==='omit-from-public-projection')delete publicView.shipping.returnPolicyText
   else if(rule.action==='exclude-slug')publicView.editablePages=publicView.editablePages.filter(p=>p.slug!==rule.slug);else assert.fail('Unknown staged rule')}
  assert(!JSON.stringify(publicView).includes('7-day'));assert.equal(JSON.stringify(legacy),original);assert.equal(publicView.shipping.defaultShippingFee,250)
- assert.deepEqual(policyRelease,{studioEditingEnabled:true,publicDeliveryEnabled:false});assert.deepEqual(seoDiscoveryRelease,{sitemap:false,robots:false})
+ assert.deepEqual(policyRelease,{studioEditingEnabled:true,publicDeliveryEnabled:true});assert.deepEqual(seoDiscoveryRelease,{sitemap:false,robots:false})
 })
 
-test('local acceptance: approved dated policies compose public HTTP, private previews, sitemap and staged legacy projection without source changes',async t=>{
+test('local acceptance: approved dated policies compose public HTTP, private previews, sitemap and actual legacy projection',async t=>{
  const root=new URL('../../../',import.meta.url),base=new URL('docs/policy-content-review/revised/',root)
  const approved=JSON.parse(await readFile(new URL('sanity-content.proposed.json',base),'utf8')).proposedDocuments
  const copy=JSON.parse(await readFile(new URL('coordinated-content-corrections.proposed.json',base),'utf8'))
@@ -137,19 +137,15 @@ test('local acceptance: approved dated policies compose public HTTP, private pre
  const xml=generateSiteSitemap(snapshot,{policyCmsDelivery:true})
  assert.equal((xml.match(/<loc>/g)||[]).length,11)
  for(const page of policyPages)assert(xml.includes(`<loc>${origin+page.path}</loc><lastmod>2030-01-15T05:00:00.000Z</lastmod>`))
- // Execute transformed *copies* of the actual projection source. Nothing is saved
- // to application modules or the JSON database; unrelated fields remain intact.
+ // Execute the actual cutover projection against synthetic history; no database writes.
  const legacy={products:[],categories:[],blogs:[],reviews:[],banners:[],settings:{brandName:'Royal Fusion'},homepage:{preserve:'yes'},seo:[],payments:[],shipping:{defaultShippingFee:200,freeShippingAbove:5000,returnPolicyText:copy.legacyRetirement.expectedCurrentText},editablePages:[{slug:'return-policy',status:'Published',content:copy.legacyRetirement.expectedCurrentText},{slug:'keep',status:'Published',content:'Keep'}]}
  const original=JSON.stringify(legacy)
- const settingsSource=await readFile(new URL('backend/server/utils/publicStorefrontSettings.js',root),'utf8')
- const target="'shippingPolicyText', 'returnPolicyText',";assert.equal(settingsSource.split(target).length,2)
- const stagedSettings=await import('data:text/javascript,'+encodeURIComponent(settingsSource.replace(target,"'shippingPolicyText',")))
  const routeSource=await readFile(new URL('backend/server/routes/public.js',root),'utf8')
  const expression=routeSource.match(/res\.json\((\{[\s\S]*?\n    \})\)/)?.[1];assert(expression)
- const old="db.editablePages.filter((page) => page.status === 'Published')";assert.equal(expression.split(old).length,2)
- const project=new Function('db','publicSettings','isNormalJsonProduct','return ('+expression.replace(old,"db.editablePages.filter((page) => page.status === 'Published' && page.slug !== 'return-policy')")+')')
- const result=project(legacy,stagedSettings.publicPrototypeSettings(legacy),()=>true)
+ assert(expression.includes("page.status === 'Published' && page.slug !== 'return-policy'"))
+ const project=new Function('db','publicSettings','isNormalJsonProduct','return ('+expression+')')
+ const result=project(legacy,publicPrototypeSettings(legacy),()=>true)
  assert(!JSON.stringify(result).includes('7-day'));assert.equal(result.editablePages.length,1);assert.equal(result.shipping.defaultShippingFee,200);assert.equal(result.shipping.freeShippingAbove,5000);assert.deepEqual(result.homepage,legacy.homepage)
  assert.equal(JSON.stringify(legacy),original)
- assert.deepEqual(policyRelease,{studioEditingEnabled:true,publicDeliveryEnabled:false});assert.deepEqual(seoDiscoveryRelease,{sitemap:false,robots:false})
+ assert.deepEqual(policyRelease,{studioEditingEnabled:true,publicDeliveryEnabled:true});assert.deepEqual(seoDiscoveryRelease,{sitemap:false,robots:false})
 })
