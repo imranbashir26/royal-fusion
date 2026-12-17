@@ -124,7 +124,8 @@ test('contact-only permission exposes the inbox navigation and grants list/detai
   const nav = page.getByRole('navigation', { name: 'Admin navigation' })
   await nav.getByRole('link', { name: 'Contact Messages', exact: true }).waitFor()
   assert.deepEqual(admin.session.administrator.permissions, ['contact_messages.manage'])
-  assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Contact Messages'])
+  // Release 018 shares the existing customer engagement permission.
+  assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Contact Messages', 'Fragrance Requests'])
   await nav.getByRole('link', { name: 'Contact Messages', exact: true }).click()
   await page.getByRole('button', { name: 'View message from Focused Customer', exact: true }).click()
   await page.getByText('Focused private inquiry.', { exact: true }).waitFor()
