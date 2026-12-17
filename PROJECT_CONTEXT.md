@@ -1,5 +1,48 @@
 # Royal Fusion Project Context
 
+## Request a Fragrance browser verification completed — 16 December 2026
+
+**PASS — ready for separately authorized deployment.** The three outstanding browser
+cases passed (3/3, zero failures/skips) using installed Google Chrome after bundled
+Chromium launch remained unreliable. Isolated Vite HTML/module readiness was checked
+before navigation. Customer submission/back retention, homepage desktop/mobile links,
+responsive form/focus, and Admin detail/filter/page/modal interaction passed with
+unchanged assertions/timeouts. Previously passed tests were not selected. The
+earlier fresh-browser verification gap below is resolved; no application fix needed.
+See FRAGRANCE_REQUESTS_RELEASE018.md for the exact evidence directory and initial
+external readiness-helper ordering correction. Synthetic disposable database only;
+verified process cleanup, no migration execution or connected writes. Application,
+release restrictions and intentional exclusions unchanged. No commit/push/deployment.
+
+## Integrated Request a Fragrance release checkpoint — 16 December 2026
+
+Local `main`: `39795a74363e5376fd9b0103f51b4c34476c3cc9`. Request a Fragrance
+application files and Migration 018 match the previously accepted `52a630c`
+implementation; the merged CMS policy delivery/authenticated Sanity retrieval is
+preserved. No application changes were required during this checkpoint.
+
+Fresh targeted checks: two isolated database-backed application tests PASS
+(submission/normalization/retry/conflict and Admin listing/search/filter/page/detail/
+statistics/PII). The selected run totaled 2 PASS, 1 navigation-timeout failure before
+browser form assertions, and 2 fail-fast skips. Chromium initialization/click smoke
+passed. Fresh browser acceptance is incomplete; do not report this run as fully
+passing. Prior unchanged-code evidence remains valid: 13/13 database checks,
+10/10 application checks, three smoke checks, TypeScript and production build PASS.
+No migration or full acceptance suite was rerun. Evidence and the outstanding
+focused browser confirmation are detailed in FRAGRANCE_REQUESTS_RELEASE018.md.
+
+Read-only production CMS checks: all four policy APIs HTTP 200, approved full content
+and effective date 2026-12-15, including the fragrance-request Privacy amendments.
+Older pending Privacy publication statements below are historical and superseded.
+No connected records were changed. The synthetic cluster was stopped with verified
+process cleanup. Migration SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+
+Deployment verdict is qualified by the fresh browser verification gap; no confirmed
+application blocker was identified. Ordering/security/release controls, environment
+files and intentional exclusions remain unchanged. Only these two documentation
+files changed; no commit, push or deployment was performed.
+
 ## Request a Fragrance privacy/retention finalized — 13 December 2026
 
 **PRIVACY AND RETENTION REQUIREMENTS DOCUMENTED.** Owner-approved classification:

@@ -1,5 +1,77 @@
 # Request a Fragrance — Release 018
 
+## Outstanding browser checks completed — 16 December 2026
+
+**PASS — ready for separately authorized deployment.** Only the three outstanding
+browser cases were selected: customer three-step validation/back retention and
+database-backed confirmation; homepage promotion/desktop-mobile Shop navigation,
+responsive form and focus labels; Admin listing/detail/search/filter/pagination,
+responsive containment and modal keyboard interaction. Final result: **3 PASS,
+0 FAIL, 0 skipped**, 25.014 seconds. No previously passed application tests were
+selected. Assertions, launch/navigation timeouts and application code are unchanged.
+
+The bundled Chromium again timed out during launch; the installed supported Google
+Chrome channel then passed. An initial external readiness hook ran before the shared
+harness origin existed; that local helper ordering error was corrected by checking
+readiness after page-fixture initialization. The successful run explicitly verified
+HTTP 200 for isolated Vite HTML, main.tsx and App.tsx before application navigation.
+No application defect was identified. This supersedes the browser verification gap
+in the earlier checkpoint below.
+
+Evidence: `C:/Users/DCS/AppData/Local/Temp/rf-fragrance018-disposable-3QctyW/browser-outstanding-2026-12-16T18-56-10-270Z/`.
+The runner reports containmentVerified and cleanupComplete true, remoteAccess false
+and migrationExecuted false. Only synthetic data in the existing disposable
+PostgreSQL fixture was used; the browser and fixture database were stopped afterward.
+No connected writes, migrations, release activation, commit, push or deployment.
+
+## Integrated-main deployment checkpoint — 16 December 2026
+
+Reviewed local `main` at `39795a74363e5376fd9b0103f51b4c34476c3cc9` after
+the deployed policy-only release was merged. The Request a Fragrance application
+files and Migration 018 are unchanged from the accepted `52a630c` implementation.
+The combined metadata policy retains the Request page identity and the approved
+policy wording corrections. The authenticated server-side Sanity policy retrieval
+and enabled CMS policy delivery from `3e32098` remain intact.
+
+Verification performed for this checkpoint:
+
+- Two selected isolated PostgreSQL-backed application tests passed: normalized
+  public submission, minimal response, identical retry and changed-payload conflict;
+  and protected Admin listing, search, type filter, pagination, detail, statistics
+  and PII boundaries. No migration was executed and no connected records were used.
+- The selected browser run recorded **2 PASS, 1 FAIL, 2 skipped** overall: its first
+  browser case timed out at `page.goto` (12 seconds, waiting for document load),
+  before form assertions. The homepage/navigation and Admin browser cases were
+  stopped by the existing fail-fast behavior. Installed Chromium initialization
+  and a minimal click smoke passed separately. The navigation timeout does not
+  establish an application defect; fresh browser acceptance is incomplete.
+- Reused the unchanged implementation's prior **13/13 database checks, 10/10
+  application tests, three smoke checks, TypeScript and production build PASS**.
+  This is retained evidence, not a claim that those suites were rerun successfully.
+- All four deployed public CMS policy GETs returned HTTP 200 with effective date
+  `2026-12-15`; titles, routes and full normalized Portable Text matched the approved
+  proposal, including the fragrance-request Privacy provisions. This supersedes the
+  older pending-publication statements below. These requests were read-only.
+
+Current isolated run evidence:
+`C:/Users/DCS/AppData/Local/Temp/rf-fragrance018-disposable-3QctyW/main-integration-2026-12-16T18-31-23-127Z/`.
+Containment and cleanup were verified; the disposable PostgreSQL cluster is stopped.
+Migration SHA-256 remains
+`29b98fb337fe518cc00de5eaef4e2fe190b8fe8a549260d50680b682152f7455`.
+
+No confirmed application release defect was found and no application correction was
+made. **Readiness: implementation verified against retained acceptance evidence;
+fresh browser revalidation remains blocked by the navigation timeout.** Do not
+represent this checkpoint as a new fully passing browser acceptance run. A focused
+browser confirmation is the outstanding verification item before an unconditional
+deployment verdict. Manual retention review scheduling/operator remains an Owner
+operational responsibility; no deletion or retention automation was introduced.
+
+Only this document and PROJECT_CONTEXT.md were updated. No commit, push, deployment,
+configuration change, ordering activation or database mutation was performed outside
+the disposable synthetic fixture. The intentional root `vercel.json` deletion and
+excluded checkout test were preserved.
+
 ## Privacy and retention finalized — 13 December 2026
 
 **PRIVACY AND RETENTION REQUIREMENTS DOCUMENTED.** Owner approval resolves the
