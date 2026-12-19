@@ -13,7 +13,8 @@ async function fill(page, { accept = true } = {}) {
     await page.getByLabel(label, { exact: true }).fill(value)
   }
   await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).waitFor({ state: 'visible' })
-  await page.waitForFunction(() => !document.querySelector('main form input[type="checkbox"]')?.disabled)
+  // Optional WhatsApp consent is enabled before the authoritative quote is ready.
+  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"][aria-required="true"]')?.disabled === false)
   if (accept) {
     await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).check()
     await page.waitForFunction(() => ![...document.querySelectorAll('button')].find((button) => button.textContent.includes('Place Order'))?.disabled)
@@ -245,8 +246,8 @@ test('catalog price change requires a new authoritative quote and confirmation',
   const refreshed = page.waitForResponse(response => response.url().includes('/v2/public/catalog/variant-prices'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await refreshed
-  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"]')?.checked === false)
-  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"]')?.disabled === false)
+  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"][aria-required="true"]')?.checked === false)
+  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"][aria-required="true"]')?.disabled === false)
   assert.equal(checkout.quotes.length, 2)
   assert.notEqual(checkout.issuedQuotes[1].quoteFingerprint, firstFingerprint)
   assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), true)
