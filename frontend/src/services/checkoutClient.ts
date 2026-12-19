@@ -101,6 +101,7 @@ export function createCheckoutClient(fetcher: typeof fetch = fetch, baseUrl = im
         return request('/v2/public/orders', {
           contractVersion: 2,
           idempotencyKey: body.idempotencyKey,
+          ...(body.whatsappConsent !== undefined ? { whatsappConsent: body.whatsappConsent } : {}),
           lines,
           contact: { name: body.contact.name, email: body.contact.email, phone: body.contact.phone },
           shipping: { address: body.shipping.address, city: body.shipping.city, province: body.shipping.province, notes: body.shipping.notes },
@@ -112,6 +113,7 @@ export function createCheckoutClient(fetcher: typeof fetch = fetch, baseUrl = im
           && (!hasPacks || matchesV2Checkout(value, lines, body.quoteFingerprint)), true)
       }
       return request('/v1/public/orders', {
+        ...(body.whatsappConsent !== undefined ? { whatsappConsent: body.whatsappConsent } : {}),
         idempotencyKey: body.idempotencyKey, items: (body.items ?? []).map(({ variantId, quantity }) => ({ variantId, quantity })),
         contact: { name: body.contact.name, email: body.contact.email, phone: body.contact.phone },
         shipping: { address: body.shipping.address, city: body.shipping.city, province: body.shipping.province, notes: body.shipping.notes },

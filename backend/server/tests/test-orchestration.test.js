@@ -16,9 +16,9 @@ test('native version attestation accepts matching PG17 patches and rejects wrong
   assert.throws(()=>assertOwnedPostgresVersion(server,binary))
 })
 test('required selection is exhaustive and unique; retirement and checked API are mandatory',()=>{
- assert.equal(verifySelection().length,76)
- assert.equal(unitFiles.length,50)
- assert.equal(Object.values(nativeGroups).flat().length,24)
+ assert.equal(verifySelection().length,78)
+ assert.equal(unitFiles.length,51)
+ assert.equal(Object.values(nativeGroups).flat().length,25)
  assert.deepEqual(legacyAcceptanceFiles,['post014-default-acl-hardening.test.js','standard-availability-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','checkout-retirement-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])
  assert(legacyAcceptanceFiles.every(file=>Object.values(nativeGroups).flat().includes(file)))
  assert.equal(Object.values(dedicatedGroups).flatMap(group=>group.files).length,2)
@@ -51,7 +51,7 @@ test('CI native assignments include all formerly missing migration and claim fil
  assert.deepEqual(nativeGroups.checkout_retirement,['checkout-retirement-native.test.js'])
  assert.deepEqual(nativeGroups.scheduled_sale_native,['scheduled-sales-native.test.js'])
  assert.deepEqual(nativeGroups.scheduled_sale_api,['scheduled-sales-api-native.test.js'])
- assert.equal(new Set(verifySelection()).size,76)
+ assert.equal(new Set(verifySelection()).size,78)
 })
 
 test('CI code-only evidence preserves reviewed definitions and archived migration without private recovery inventories',async()=>{
@@ -247,7 +247,7 @@ test('bounded unit orchestration runs every required file, rejects incomplete TA
  const output=fs.mkdtempSync(path.join(os.tmpdir(),'rf-unit-orchestration-'));t.after(()=>fs.rmSync(output,{recursive:true,force:true}))
  const summary='# tests 1\n# pass 1\n# fail 0\n# skipped 0\n# cancelled 0',calls=[]
  const result=await runUnitGroup({output,env:{RF_CI_FIXTURE:'synthetic'},execute:async(args,options)=>{calls.push(args);assert.equal(options.env.RF_CI_FIXTURE,'synthetic');return summary}})
- assert.deepEqual(calls.map(args=>args.at(-1)),unitFiles.map(file=>'backend/server/tests/'+file));assert.equal(result.counts.pass,50)
+ assert.deepEqual(calls.map(args=>args.at(-1)),unitFiles.map(file=>'backend/server/tests/'+file));assert.equal(result.counts.pass,51)
  let attempts=0
  await assert.rejects(()=>runUnitGroup({output,execute:async()=>{attempts++;throw Error('fixture failed')}}),/fixture failed/)
  assert.equal(attempts,1)

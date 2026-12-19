@@ -33,6 +33,7 @@ export function CheckoutPage() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', city: '', province: '', notes: '' })
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('Cash on Delivery')
   const [couponCode, setCouponCode] = useState('')
+  const [whatsappConsent, setWhatsappConsent] = useState(false)
   const [quote, setQuote] = useState<{ signature: string; data: CheckoutQuoteResponse; at: number } | null>(null)
   const [quoteError, setQuoteError] = useState('')
   const [orderError, setOrderError] = useState('')
@@ -156,6 +157,7 @@ export function CheckoutPage() {
     const request: Omit<CanonicalOrderRequest, 'idempotencyKey'> = {
       ...(usesV2 ? { lines: requestLines } : { items: requestLines.map(line => ({ variantId: 'variantId' in line ? line.variantId ?? '' : '', quantity: line.quantity })) }),
       contact, shipping, paymentMethod, couponCode: couponCode.trim().toUpperCase(),
+      whatsappConsent,
       quoteFingerprint: currentQuote!.quoteFingerprint!,
     }
     try {
@@ -182,6 +184,7 @@ export function CheckoutPage() {
   if (intent || recovery) return <section className="container-lux py-16">
     <h1 className="font-serif text-3xl text-burgundy">Saved checkout attempt</h1>
     <p className="my-4">Retry this saved request to confirm its result. It keeps the same items and checkout token even if the catalog has changed.</p>
+    {intent && <p>WhatsApp order confirmation: {intent.request.whatsappConsent === true ? 'Requested for the saved phone number' : 'Not requested'}. This choice is fixed for this attempt.</p>}
     {recovery && <p role="status" className="my-4">{recovery.reason}</p>}
     {!completionAvailable && <p role="status" className="my-4">Recovery required: checkout completion is unavailable in this browser. Your saved checkout token and cart have been kept. Retry only to confirm this order's result.</p>}
     {pendingReceipt && <p role="status" className="my-4">Order received: {pendingReceipt.orderNumber}. Cart cleanup requires recovery; do not start another order.</p>}
@@ -210,6 +213,7 @@ export function CheckoutPage() {
           <Field label="Full Name" value={form.name} minLength={2} maxLength={120} placeholder="Enter your full name" onChange={(name) => setForm((current) => ({ ...current, name }))} />
           <Field label="Email" type="email" value={form.email} maxLength={254} placeholder="Enter your email address" onChange={(email) => setForm((current) => ({ ...current, email }))} />
           <Field label="Phone" type="tel" value={form.phone} minLength={7} maxLength={40} placeholder="Enter your phone number" onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
+          <label className="flex items-start gap-3"><input type="checkbox" checked={whatsappConsent} disabled={isSubmitting} onChange={event => setWhatsappConsent(event.target.checked)} /><span>Send me an order confirmation on WhatsApp at the phone number above (optional). This does not consent to marketing messages.</span></label>
         </CheckoutPanel>
         <CheckoutPanel title="Shipping Details">
           <Field label="Address" value={form.address} minLength={4} maxLength={500} placeholder="Enter your complete delivery address" onChange={(address) => setForm((current) => ({ ...current, address }))} />

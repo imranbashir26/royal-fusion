@@ -1,6 +1,7 @@
 // Every backend test file appears exactly once. Native groups use fresh owned
 // clusters; unit includes the existing embedded PGlite SQL regressions.
 export const nativeGroups={
+ whatsapp019:['whatsapp019-native.test.js'],
  release008_security:['release008-security-validation-native.test.js'],
  security_chain:['release008-platform-guard.test.js'],
  coupon_sale:['coupon-sale-native.test.js'],
@@ -27,6 +28,7 @@ export const dedicatedGroups={
  seo015:{files:['seo015-disposable.test.js'],runner:'test-seo015-disposable.mjs'},
 }
 export const unitFiles=[
+ 'whatsapp-admin.test.js',
  'fragrance-copy-read.test.js',
  'scheduled-sales-backend.test.js',
  'admin-categories-v1.test.js','admin-collections-v1.test.js','admin-fulfillment-sql.test.js','admin-media-v1.test.js',

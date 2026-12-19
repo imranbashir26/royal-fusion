@@ -255,6 +255,8 @@ export type PurchaseLineV2Request =
   | { kind: 'configurable_tester_pack'; packId: string; definitionRevision: string; quantity: number; selections: Array<{ variantId: string; quantityPerPack: number }> }
 
 export interface CanonicalOrderRequest {
+  /** Optional only for historical attempts; transactional confirmation, no marketing. */
+  whatsappConsent?: boolean
   idempotencyKey: string
   items?: CanonicalOrderItemRequest[]
   lines?: PurchaseLineV2Request[]

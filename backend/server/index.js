@@ -12,6 +12,7 @@ import { createAuthV1Router } from './routes/authV1.js'
 import { createCustomerAccountV1Router } from './routes/customerAccountV1.js'
 import {GuestConfirmationService} from './services/guestConfirmationService.js'
 import {createGuestConfirmationOperationsV1Router} from './routes/guestConfirmationOperationsV1.js'
+import { createWhatsAppAdminV1Router } from './routes/whatsappAdminV1.js'
 import {claimBodyParser} from './routes/guestOrderClaimsV1.js'
 import { adminRouter } from './routes/admin.js'
 import { createAdminProductsV1Router } from './routes/adminProductsV1.js'
@@ -145,6 +146,7 @@ app.use('/api/v1/admin/settings', createAdminSettingsV1Router(authRuntime))
 app.use('/api/v2/public', createOrdersV2Router(authRuntime))
   app.use('/api/v1/admin/orders', createAdminOrdersV1Router(authRuntime))
 app.use('/api/v1/admin/order-confirmations',createGuestConfirmationOperationsV1Router(authRuntime,guestConfirmations))
+app.use('/api/v1/admin/whatsapp', createWhatsAppAdminV1Router(authRuntime))
 app.use('/api/v1/admin/reports', createAdminReportsV1Router(authRuntime))
 app.use('/api/v1/admin/blogs', createAdminBlogsV1Router(authRuntime))
 app.use('/api/v1/admin/policies', createAdminPoliciesV1Router(authRuntime))

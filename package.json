@@ -9,7 +9,8 @@
   "workspaces": [
     "frontend",
     "backend",
-    "sanity"
+    "sanity",
+    "whatsapp-service"
   ],
   "scripts": {
     "dev": "npm run dev --workspace frontend",

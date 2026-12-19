@@ -108,6 +108,8 @@ export function validPurchasedLines(value: unknown, itemsOrLines?: unknown): val
 export function validIntent(value: unknown): value is CheckoutIntent {
   if (!object(value) || !keys(value, ['request', 'lines']) || !object(value.request)) return false
   const request = value.request
+  const hasConsent = Object.hasOwn(request, 'whatsappConsent')
+  if (hasConsent && typeof request.whatsappConsent !== 'boolean') return false
   const confirmation = Object.hasOwn(request, 'quoteFingerprint')
   if (confirmation && (typeof request.quoteFingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(request.quoteFingerprint))) return false
 
@@ -115,7 +117,7 @@ export function validIntent(value: unknown): value is CheckoutIntent {
   const hasItems = Array.isArray(request.items)
   if (!hasLines && !hasItems) return false
 
-  const expectedFields = ['idempotencyKey', hasLines ? 'lines' : 'items', 'contact', 'shipping', 'paymentMethod', 'couponCode', ...(confirmation ? ['quoteFingerprint'] : [])]
+  const expectedFields = ['idempotencyKey', hasLines ? 'lines' : 'items', 'contact', 'shipping', 'paymentMethod', 'couponCode', ...(confirmation ? ['quoteFingerprint'] : []), ...(hasConsent ? ['whatsappConsent'] : [])]
   if (!keys(request, expectedFields) || !isVariantId(request.idempotencyKey)) return false
 
   if (hasLines && !aggregateRequestLines(request.lines)) return false

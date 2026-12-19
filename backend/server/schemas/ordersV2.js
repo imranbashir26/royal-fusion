@@ -24,6 +24,7 @@ const email=z.string().trim().toLowerCase().max(254).pipe(z.email())
 const couponCode=text(0,40).regex(/^[A-Za-z0-9_-]*$/).transform(s=>s.toUpperCase()).default('')
 export const quoteV2Schema=z.strictObject({contractVersion:z.literal(2),lines,shipping:z.strictObject({city:text(2,100),province:text(2,100)}),email:z.union([email,z.literal('')]).default(''),couponCode})
 export const orderV2Schema=z.strictObject({contractVersion:z.literal(2),idempotencyKey:uuid,lines,
+ whatsappConsent:z.boolean().optional(),
  contact:z.strictObject({name:text(2,120),email,phone:text(7,40)}),
  shipping:z.strictObject({address:text(4,500),city:text(2,100),province:text(2,100),notes:text(0,1000).default('')}),
  paymentMethod:z.enum(paymentMethods),couponCode,quoteFingerprint:z.string().regex(/^[0-9a-f]{64}$/)})

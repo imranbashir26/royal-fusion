@@ -1,0 +1,15 @@
+.wa-admin { display:grid; gap:1rem; min-width:0; }
+.wa-admin .admin-panel { padding:1.25rem; min-width:0; }
+.wa-admin h1 { font-size:1.8rem; margin-bottom:.5rem; }
+.wa-admin h2 { font-size:1.25rem; margin-bottom:.5rem; }
+.wa-admin p { margin:.65rem 0; overflow-wrap:anywhere; }
+.wa-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; margin:1rem 0; }
+.wa-admin button { border:1px solid #8b5c66; border-radius:.5rem; padding:.6rem .85rem; background:#fffaf6; color:#57172a; }
+.wa-admin button:disabled { opacity:.5; cursor:not-allowed; }
+.wa-admin button:focus-visible,.wa-table:focus-visible { outline:3px solid #57172a; outline-offset:3px; }
+.wa-table { max-width:100%; overflow:auto; }
+.wa-table table { border-collapse:collapse; width:100%; min-width:760px; }
+.wa-table th,.wa-table td { padding:.75rem; text-align:left; border-bottom:1px solid #e5d6cd; max-width:240px; overflow-wrap:anywhere; }
+.wa-table th { position:static; }
+.wa-qr { display:grid; gap:.75rem; justify-items:start; }
+.wa-qr img { max-width:100%; height:auto; }

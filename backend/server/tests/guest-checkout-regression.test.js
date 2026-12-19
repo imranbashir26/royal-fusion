@@ -159,7 +159,7 @@ const fixedId = '30000000-0000-4000-8000-000000000001', configurableId = '400000
 const componentA = 'a0000000-0000-4000-8000-000000000001', componentB = 'b0000000-0000-4000-8000-000000000001'
 const components = [{ variantId: componentA, quantityPerPack: 2 }, { variantId: componentB, quantityPerPack: 1 }]
 
-async function checkoutPageFixture(selected, { normalize = false, mutate, response = 'valid', holdCompletion = false } = {}) {
+async function checkoutPageFixture(selected, { normalize = false, mutate, response = 'valid', holdCompletion = false, whatsappConsent = false } = {}) {
   const standard = { ...mapProduct(productRow), variants: [mapProductVariant(variantRow)] }
   const other = { ...standard, id: otherProduct, variants: [{ ...standard.variants[0], id: secondVariantId, productId: otherProduct }] }
   const tester = { ...standard, id: testerId, commerceKind: 'tester', variants: [{ ...standard.variants[0], id: testerVariant, productId: testerId, optionValue: '5 ml' }] }
@@ -210,7 +210,7 @@ async function checkoutPageFixture(selected, { normalize = false, mutate, respon
   const scope = { ...cart.getState(), products: [standard, other, tester], testerPacks: [fixed, configurable], isLoading: false, packsLoading: false, packsRefreshing: false, packsError: '',
     payments: [{ name: 'Cash on Delivery', active: true }],
     form: { name: 'Fixture Customer', email: 'guest@example.invalid', phone: '00000000000', address: 'Fixture address', city: 'Karachi', province: 'Sindh', notes: '' },
-    paymentMethod: 'Cash on Delivery', couponCode: '', quote: null, quoteClock: 12345, acceptedQuote: null, resolveCartItem, quoteAcceptanceKey, isDefinitiveQuoteRejection, CheckoutClientError,
+    paymentMethod: 'Cash on Delivery', couponCode: '', whatsappConsent, quote: null, quoteClock: 12345, acceptedQuote: null, resolveCartItem, quoteAcceptanceKey, isDefinitiveQuoteRejection, CheckoutClientError,
     completionAvailable: checkoutCompletionAvailable(), checkoutCompletionAvailable, useMemo: fn => fn(), Landmark: null, Wallet: null,
     inFlight: { current: false }, useCheckoutIntentStore: store, orderService: client, Date: { now: () => 12345 },
     capturePurchase: lines => { const captured = cart.getState().capturePurchase(lines); captures.push(structuredClone(captured)); return captured },
@@ -235,6 +235,7 @@ test('actual checkout page sends only selected standard guest items through V1 a
   await f.page.handleSubmit({ preventDefault() {} })
   assert.deepEqual(f.calls.map(call => call.url), ['/api/v1/public/checkout/quote', '/api/v1/public/orders'])
   assert.deepEqual(f.calls[1].body.items, [{ variantId, quantity: 2 }]); assert.equal('lines' in f.calls[1].body, false)
+  assert.equal(f.calls[1].body.whatsappConsent, false)
   assert.equal(f.captures[0].length, 1); assert.equal(f.captures[0][0].lineId, getCartLineId(productId, variantId)); assert.equal(f.captures[0][0].quantity, 2)
   assert.deepEqual(f.events, ['complete-start', 'complete-end', 'navigate']); assert.equal(f.navigation.length, 1)
   assert.equal(f.cart.getState().items.length, 4); assert.equal(f.store.getState().completion.receipt.total, 7583)

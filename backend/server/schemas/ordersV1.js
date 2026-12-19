@@ -15,6 +15,7 @@ const items = z.array(item).min(1).max(100).superRefine((value, ctx) => {
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email())
 const couponCode = text(0, 40).regex(/^[A-Za-z0-9_-]*$/).transform((value) => value.toUpperCase()).default('')
 export const orderRequestSchema = z.strictObject({
+  whatsappConsent: z.boolean().optional(),
   idempotencyKey: uuid,
   items,
   contact: z.strictObject({ name: text(2, 120), email, phone: text(7, 40) }),

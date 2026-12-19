@@ -24,6 +24,9 @@ sanity/.env.*
 *.p12
 *.pfx
 credentials.json
+auth_info/
+auth_info_baileys/
+whatsapp-service/session/
 service-account*.json
 
 node_modules/

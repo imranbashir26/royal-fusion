@@ -32,6 +32,12 @@ import {stripTypeScriptTypes} from 'node:module'
 // Pre-launch checkpoint 6e0ff97: reconcile only the five already-approved configuration/Studio
 // texts (delivery controls, native Sanity publication and fixed policy editing). All
 // other 36 checkpoints, including every migration and excluded checkout test, remain pinned.
+// Release 019 local candidate review: checkoutAttempt.ts adds only an optional,
+// strictly boolean whatsappConsent field to the exact saved-request key set.
+// No identity/quantity/quote/recovery boundary changes. Reviewed diff and explicit
+// old/new fingerprint evidence: docs/WHATSAPP_RELEASE019_REVIEW.md. Executable
+// consent freeze/hydration/legacy/malformed tests: frontend/tests/whatsappConsent.test.mjs.
+// This single checkpoint advances; all other 40 pins and mutation tests remain.
 const expectedLF={
   "backend/.env.example": "C1AFC4055C4CB17033941378A0EA9EB7F32BD12FFE5FD41BEC5BBA8815D57198",
   "backend/server/auth/config.js": "24378615C55D7FE64E2F8A0687C8E5C2F5DA4BB2A0C470E04F55091BC87DE1F2",
@@ -57,7 +63,7 @@ const expectedLF={
   "frontend/.env.example": "2AFFA64AE8FD7488AB86E7D7757E9D4664394CF2EBDE6049CBE784BBEBD592DE",
   "frontend/src/store/cartPersistence.ts": "E5E7727C857661F042E60C8B7F30B530BFFB6444CB19AC6C9F6C486AC8FCD42F",
   "frontend/src/store/cartStore.ts": "0624092890E8794F589D2A25F9D869C6CD3CADF0B528FDF96C5257EBC960D565",
-  "frontend/src/store/checkoutAttempt.ts": "7CA902086C0E5B21080864D985AFE212EABE2D63000C8751EC10D332285B601D",
+  "frontend/src/store/checkoutAttempt.ts": "7F5BE2AB71E1004DAA47500A24A7E0460E6DAAACDF64E64A96DBEB06F1445C7D",
   "frontend/src/store/checkoutIntentStore.ts": "EEC9CBE221D1F08081EB182617DB3C1538CD3215B4FDC9749CAC1B1A5E278FE0",
   "frontend/src/store/customerAuthStore.ts": "709047150CBDE8408FF602CE3EC068F79D54AA697460645292BE153424A8A010",
   "frontend/src/store/wishlistStore.ts": "04E959CFBF7A7DF0ACBE0FC16A0AFA65E230F56B95BDCA125750FF587FDF21A3",

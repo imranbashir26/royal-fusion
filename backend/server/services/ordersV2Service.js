@@ -12,7 +12,9 @@ export class OrdersV2Service {
   if(!this.policy.orderingEnabled)throw unavailable()
   const diagnostics=new CheckoutQuoteV2Service(this.client,{logger:this.logger,requestId})
   let result
-  try{result=await this.client?.rpc('create_order_transaction_v2',{p_request:input,p_customer_id:customerId})}
+  try{result=input.whatsappConsent===undefined
+   ?await this.client?.rpc('create_order_transaction_v2',{p_request:input,p_customer_id:customerId})
+   :await this.client?.rpc('whatsapp_checkout_019',{p_version:2,p_request:input,p_customer_id:customerId,p_request_id:requestId})}
   catch{throw diagnostics.failure(null,'create_order_transaction_v2')}
   if(!result||result.error)throw diagnostics.failure(result?.error,'create_order_transaction_v2')
   try{return receipt(result.data,input)}catch{throw diagnostics.failure({code:'INVALID_RECEIPT'},'create_order_transaction_v2')}

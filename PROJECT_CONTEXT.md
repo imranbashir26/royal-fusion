@@ -1,5 +1,39 @@
 # Royal Fusion Project Context
 
+## WhatsApp order-confirmation local candidate — 19 December 2026
+
+Implemented locally on `main` at `eaf406a`; no commit/push/deployment, production
+SQL, real pairing/message or ordering/dispatch activation. The prior uncommitted
+Release 018 closure remains intact; its recorded deployment outcomes were not
+independently reverified during this task. Root vercel.json deletion and excluded
+checkoutIntegration.test.mjs bytes are preserved.
+
+Optional unchecked transactional consent is frozen with checkout retries. Proposed
+additive Release 019 atomically delegates to unchanged checkout RPCs and records one
+notification from saved order/item/component snapshots. Release 017 encrypted email
+outbox/claim/Resend semantics remain intact. The separate Baileys 7.2.4 Node workspace
+adds encrypted PostgreSQL auth, exclusive session ownership, bounded reconnect and
+durable attempt fencing. Ambiguous sends require review, never blind resending;
+delivered needs matching provider evidence. Owner Admin page includes private QR,
+connection/worker status, fixed self-test, enable/pause, history/counts and eligible
+bounded retries using existing auth/CSRF/Origin/recent-auth controls.
+
+Final feature/regression evidence: native PostgreSQL 17.11 **17 PASS**, focused
+backend/gateway **163 PASS**, frontend contracts **44 PASS**, Chrome browser **3 PASS**;
+all zero failures/skips/cancellations. TypeScript/production build, lint (existing
+warnings), exhaustive inventories and protected-source checks pass. Native commerce
+schema is reconstructed from actual migrations with synthetic auth/data; browser and
+transport use isolated fixtures. No live Supabase/WhatsApp delivery acceptance claimed.
+
+Deploy only after independent review and separately authorized 019 PRE/install/POST,
+dedicated session login/secret/backup/HTTPS hosting setup, authorized real QR pairing
+and delivery acceptance. Automatic integration, worker and SQL control default off.
+New explicit-consent checkout requires 019 before application rollout. Existing
+ordering gates remain unchanged. See `docs/WHATSAPP_ORDER_CONFIRMATIONS_RELEASE019.md`,
+`WHATSAPP_RELEASE019_VERIFICATION.md` and `WHATSAPP_RELEASE019_REVIEW.md` for operations,
+exact inventory/results, initial fixture/setup failures and the one reviewed source
+fingerprint change. No historical migration was edited or rerun in production.
+
 ## Request a Fragrance browser verification completed — 16 December 2026
 
 **PASS — ready for separately authorized deployment.** The three outstanding browser

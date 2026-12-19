@@ -20,7 +20,9 @@ export class OrdersV1Service {
     }
     let result
     for (let attempt = 0; attempt < 3; attempt++) {
-      try { result = await this.client.rpc('create_order_transaction_v1_checked', args) }
+      try { result = input.whatsappConsent === undefined
+        ? await this.client.rpc('create_order_transaction_v1_checked', args)
+        : await this.client.rpc('whatsapp_checkout_019', { p_version: 1, p_request: input, p_customer_id: customerId, p_request_id: requestId }) }
       catch { scopedQuote.diagnostic('rpc', 'create_order_transaction_v1_checked', 'TRANSPORT_FAILURE'); throw unavailable() }
       // This known collision rolled back. Never replace the checkout token.
       if (!(result?.error?.code === '23505' && result.error.message?.includes('orders_order_number_key'))) break
