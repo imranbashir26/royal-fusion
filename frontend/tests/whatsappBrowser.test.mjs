@@ -5,27 +5,28 @@ import { productId,variantId } from './variantFixtures.mjs'
 const lineId=JSON.stringify([productId,variantId])
 const cart=()=>({version:2,state:{items:[{lineId,productId,variantId,identity:'canonical',size:'50 ml',quantity:1}],selectedLineIds:[lineId]}})
 const consentName=/Send me an order confirmation on WhatsApp/
-test('actual checkout defaults unchecked; keyboard opt-in survives reload and identical lost-response retry', {timeout:90000},async t=>{
+test('checkout has no consent checkbox; explicit false survives reload and identical lost-response retry', {timeout:90000},async t=>{
   const checkout={mode:'network'}, {page,orders}=await pageFixture(t,{legacy:cart(),checkout})
   await page.goto(origin+'/checkout')
+  await page.getByRole('heading',{name:'Contact Details',exact:true}).waitFor()
   const consent=page.getByRole('checkbox',{name:consentName})
-  assert.equal(await consent.isChecked(),false);assert.equal(await consent.evaluate(el=>el.required),false)
+  assert.equal(await consent.count(),0)
+  assert.equal(await page.getByText('WhatsApp confirmations are currently unavailable. Your order will not request a WhatsApp confirmation.',{exact:true}).count(),0)
   for(const width of [320,375,768,1440]){
     await page.setViewportSize({width,height:900})
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   }
-  await consent.focus();await page.keyboard.press('Space');assert.equal(await consent.isChecked(),true)
   for(const [label,value] of [['Full Name','Fictional Customer'],['Email','fixture@example.invalid'],['Phone Number','+1 202 555 0100'],['Complete Address','Fictional Address'],['City','Lahore'],['Province / Region','Punjab']])await (label === 'Province / Region' ? page.getByLabel(label,{exact:true}).selectOption(value) : page.getByLabel(label,{exact:true}).fill(value))
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Place Order')?.disabled===false)
   await page.getByRole('button',{name:'Place Order',exact:true}).click()
   await page.getByRole('heading',{name:'Saved checkout attempt'}).waitFor()
-  await page.getByRole('alert').waitFor();assert.equal(orders.length,1);assert.equal(orders[0].whatsappConsent,true)
-  await page.reload();await page.getByText(/Requested for the saved phone number/).waitFor()
+  await page.getByRole('alert').waitFor();assert.equal(orders.length,1);assert.equal(orders[0].whatsappConsent,false)
+  await page.reload();await page.getByText(/WhatsApp order confirmation: Not requested/).waitFor()
   assert.equal(await page.getByRole('checkbox',{name:consentName}).count(),0)
   await page.getByRole('button',{name:'Retry saved attempt'}).click();await page.getByRole('alert').waitFor()
   assert.equal(orders.length,2);assert.deepEqual(orders[1],orders[0])
   const stored=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('royal-fusion-checkout-intent-v1')))
-  assert.equal(stored.intent.request.whatsappConsent,true)
+  assert.equal(stored.intent.request.whatsappConsent,false)
 })
 const ownerSession=permissions=>({authenticated:true,csrfToken:'fixture-csrf',identity:{id:'71000000-0000-4000-8000-000000000001',email:'owner@example.invalid',emailVerified:true},administrator:{userId:'71000000-0000-4000-8000-000000000001',name:'Fixture Owner',role:'Owner',roleKey:'admin',permissions}})
 test('actual Owner Admin controls, private QR, real fixture pagination, keyboard and responsive containment', {timeout:90000},async t=>{

@@ -34,9 +34,23 @@ interface NavbarProps {
 
 type DropdownKey = 'shop' | 'help' | null
 
+// Only single-slash internal paths may be reused by tracking links or cleanup.
+// Reject decoded separators, controls and nested escapes that URL parsers may reinterpret.
+export function internalTrackingPath(pathname: string): string {
+  let decoded: string
+  try { decoded = decodeURIComponent(pathname) } catch { return '/' }
+  if (!pathname.startsWith('/') || pathname.startsWith('//')
+    || !decoded.startsWith('/') || decoded.startsWith('//')
+    || /[\\\u0000-\u0020\u007f]/.test(decoded) || /%[0-9a-f]{2}/i.test(decoded)) return '/'
+  return pathname
+}
+
 export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
   const { settings } = useStorefront()
   const location = useLocation()
+  const accountSearch = new URLSearchParams(location.search)
+  accountSearch.set('account', 'orders')
+  const myOrdersDestination = `${internalTrackingPath(location.pathname)}?${accountSearch}${location.hash}`
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [openMenu, setOpenMenu] = useState<DropdownKey>(null)
@@ -424,8 +438,8 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                         <DropdownItem
                           icon={<Package className="h-4 w-4" />}
                           label="Track Your Order"
-                          subtitle="Concierge tracking"
-                          to="/contact?topic=order-tracking"
+                          subtitle="My Orders & order status"
+                          to={myOrdersDestination}
                         />
                       </li>
                       <li>
@@ -639,7 +653,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                         transition={{ duration: 0.2 }}
                       >
                         <MobileLink to="/contact">Contact Us</MobileLink>
-                        <MobileLink to="/contact?topic=order-tracking">Track Your Order</MobileLink>
+                        <MobileLink to={myOrdersDestination}>Track Your Order</MobileLink>
                         <MobileLink to="/returns-refunds">Returns & Exchanges</MobileLink>
                         <MobileLink to="/about#faqs">FAQs</MobileLink>
                         {mapsUrl && <a

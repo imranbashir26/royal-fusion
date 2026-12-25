@@ -149,6 +149,7 @@ function AnimatedRoutes() {
         <Route path="/blogs" element={publicPage(BlogsPage)} />
         <Route path="/blogs/:slug" element={publicPage(BlogDetailsPage)} />
         <Route path="/about" element={publicPage(AboutPage)} />
+        <Route path="/account" element={<Navigate replace to="/" />} />
         <Route path="/contact" element={publicPage(ContactPage)} />
         <Route path="/cart" element={publicPage(CartPage)} />
         <Route path="/checkout" element={publicPage(CheckoutPage)} />
