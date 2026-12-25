@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { pageFixture, origin } from './support/variantBrowserHarness.mjs'
+
+async function assertWhatsAppIcon(img) {
+  const src=await img.getAttribute('src')
+  if(src.startsWith('data:')) {
+    const svg=decodeURIComponent(src.slice(src.indexOf(',')+1))
+    const approved=readFileSync(new URL('../src/assets/icons/whatsapp-official.svg',import.meta.url),'utf8')
+    for(const [,path]of approved.matchAll(/\sd="([^"]+)"/g))assert.ok(svg.includes(path))
+  } else assert.match(src,/whatsapp-official/)
+  assert.equal(await img.evaluate(el=>el.complete&&el.naturalWidth>0),true)
+}
 
 const adminFixture = (permissions = ['*']) => ({ paths: [], session: {
   authenticated: true, csrfToken: 'fixture-csrf',
@@ -24,6 +35,51 @@ async function fillForm(page) {
   await page.getByLabel('Email', { exact: true }).fill('customer@example.com')
   await page.getByLabel('Message', { exact: true }).fill('Please help me choose a fragrance.')
 }
+
+test('Help links render tracking support and published returns destination, including same-page navigation',async t=>{
+  const page=await setup(t)
+  await page.route('**/rest/v1/public_site_settings*',route=>route.fulfill({json:[
+    {key:'contact',value:{whatsapp:'+1 202 555 0100'}},
+    {key:'payments',value:[{name:'Cash on Delivery',active:true}]}
+  ]}))
+  for(const width of [1280,375]){
+    await page.setViewportSize({width,height:900})
+    await page.goto(`${origin}/contact`)
+    await page.getByRole('link',{name:/WhatsApp Orders/}).waitFor()
+    await page.getByLabel('Name',{exact:true}).fill('Preserved Customer')
+    const nav=page.getByRole('navigation',{name:width<768?'Mobile navigation':'Primary navigation',exact:true})
+    const openHelp=async()=>{
+      if(width<768){await page.getByRole('button',{name:'Open menu',exact:true}).click();await page.getByRole('button',{name:'Help & Contact',exact:true}).click()}
+      else {
+        await page.getByRole('heading',{name:'Your Royal Concierge',exact:true}).hover()
+        await page.getByRole('button',{name:'Help & Contact',exact:true}).hover()
+      }
+    }
+    await openHelp()
+    await nav.getByRole('link',{name:/Track Your Order/}).click()
+    await page.getByRole('heading',{name:'Track your order with our concierge'}).waitFor()
+    assert.equal(new URL(page.url()).search,'?topic=order-tracking')
+    assert.equal(await page.getByLabel('Name',{exact:true}).inputValue(),'Preserved Customer')
+    const card=page.getByRole('link',{name:/WhatsApp Orders/})
+    assert.equal(await card.count(),1)
+    assert.equal(await card.getAttribute('href'),'https://wa.me/12025550100')
+    await assertWhatsAppIcon(card.locator('img'))
+    await openHelp()
+    const community=nav.getByRole('link',{name:'Join Our WhatsApp Community',exact:true})
+    assert.equal(await community.count(),1)
+    assert.equal(await community.getAttribute('href'),'https://wa.me/12025550100')
+    {
+      await assertWhatsAppIcon(community.locator('img'))
+      assert.equal(await community.getAttribute('target'),'_blank')
+    }
+    assert.equal(await nav.getByRole('link',{name:'Returns & Exchanges',exact:true}).getAttribute('href'),'/returns-refunds')
+    await nav.getByRole('link',{name:'Returns & Exchanges',exact:true}).click()
+    await page.waitForURL('**/returns-refunds')
+    await page.getByRole('heading',{name:'Returns, Refunds & Exchanges',exact:true}).waitFor()
+    await page.getByRole('heading',{name:'Track your order with our concierge'}).waitFor({state:'hidden'})
+    assert.equal(await page.getByRole('heading',{name:'Track your order with our concierge'}).count(),0)
+  }
+})
 test('contact form validates, submits once while pending, confirms success and resets', async t => {
   const page = await setup(t), requests = []
   let release

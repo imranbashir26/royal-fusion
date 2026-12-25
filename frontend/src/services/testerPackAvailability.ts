@@ -1,5 +1,15 @@
 import type { PublicTesterPack } from './publicTesterPacksApi'
 
+export function testerPackUnavailableReason(pack: PublicTesterPack): string {
+  if (pack.status !== 'Published' || !pack.active) return 'This pack is not currently published for shopping.'
+  const reasons: string[] = []
+  if (pack.manualAvailable !== true) reasons.push('This pack is paused in the catalog.')
+  if (pack.orderingEnabled === false || pack.purchasable === false) reasons.push('Public ordering is currently paused.')
+  if (pack.stockAvailable === false) reasons.push('There is not enough eligible tester stock for this pack.')
+  if (!reasons.length && !pack.available) reasons.push('The pack configuration or tester availability needs review.')
+  return reasons.join(' ')
+}
+
 /** Display state only. Purchasing still requires the authoritative checkout quote. */
 export function testerPackAvailability(pack: PublicTesterPack) {
   const purchasingDisabled = pack.status !== 'Published' || !pack.active

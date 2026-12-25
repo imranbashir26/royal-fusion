@@ -284,8 +284,8 @@ test('destroyed responses distinguish transport POST retransmissions from one ch
 test('ordering denial survives navigation without freezing an intent or submitting an order', async t => {
   const { page, state } = await integrationPage(t, { seedCart: true, orderingEnabled: false })
   await page.goto(`${origin}/checkout`)
-  for (const [label,value] of [['Full Name','Fixture Customer'],['Email','customer@example.invalid'],['Phone','00000000000'],['Address','Fixture Address'],['City','Lahore'],['Province / Region','Punjab']]) await page.getByLabel(label,{exact:true}).fill(value)
-  await page.getByText('Ordering is temporarily unavailable. Your cart has been saved.', { exact: true }).waitFor()
+  for (const [label,value] of [['Full Name','Fixture Customer'],['Email','customer@example.invalid'],['Phone Number','00000000000'],['Complete Address','Fixture Address'],['City','Lahore'],['Province / Region','Punjab']]) await (label==='Province / Region'?page.getByLabel(label,{exact:true}).selectOption(value):page.getByLabel(label,{exact:true}).fill(value))
+  await page.getByText('Public ordering is currently paused. You can review your quote; your cart has been saved.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Place Order', exact: true }).isDisabled(), true)
   await journalFromHeader(page); await shopFromHtml(page)
   assert.equal(await page.evaluate(key => sessionStorage.getItem(key), intentKey), null)

@@ -159,7 +159,7 @@ before(async () => {
     server: { host: '127.0.0.1', port: 0, hmr: false },
   })
   await vite.listen(); origin = `http://127.0.0.1:${vite.httpServer.address().port}`
-  browser = await playwright.chromium.launch({ headless: true, channel: 'chromium', timeout: 15000 })
+  browser = await playwright.chromium.launch({ headless: true, channel: process.env.RF_BROWSER_CHANNEL || 'chromium', timeout: 15000 })
 }, { timeout: 60000 })
 after(async () => { await browser?.close(); await vite?.close(); network.restore(); assert.deepEqual(network.attempts, []) })
 
@@ -261,9 +261,6 @@ export async function projectedCart(page) {
   })
 }
 export async function fillCheckout(page) {
-  for (const [label,value] of [['Full Name','Fixture Customer'],['Email','customer@example.invalid'],['Phone','00000000000'],['Address','Fixture Address'],['City','Lahore'],['Province / Region','Punjab']]) await page.getByLabel(label,{exact:true}).fill(value)
-  const confirmation = page.getByRole('checkbox', { name: /I confirm the quoted total of Rs/ })
-  await confirmation.waitFor({ state: 'visible' })
-  await confirmation.check()
+  for (const [label,value] of [['Full Name','Fixture Customer'],['Email','customer@example.invalid'],['Phone Number','00000000000'],['Complete Address','Fixture Address'],['City','Lahore'],['Province / Region','Punjab']]) await (label==='Province / Region'?page.getByLabel(label,{exact:true}).selectOption(value):page.getByLabel(label,{exact:true}).fill(value))
   await page.waitForFunction(() => { const button = [...document.querySelectorAll('button')].find(button => button.textContent.includes('Place Order')); return Boolean(button && !button.disabled) })
 }
