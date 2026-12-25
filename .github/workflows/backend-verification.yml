@@ -32,6 +32,8 @@ jobs:
         run: npm test --workspace backend -- --pg-bin /usr/lib/postgresql/17/bin --output "$RUNNER_TEMP/royal-fusion-backend"
       - name: WhatsApp simulated gateway verification
         run: npm test --workspace @royal-fusion/whatsapp-service
+      - name: Shared container process supervision
+        run: node --test scripts/tests/container-supervisor.test.mjs
   frontend-verification:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

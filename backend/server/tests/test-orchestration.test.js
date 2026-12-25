@@ -79,13 +79,14 @@ test('CI code evidence rejects missing or tampered content while accepting CRLF 
  }finally{fs.unlinkSync(file);fs.rmdirSync(dir)}
 })
 
-test('Belmo packaging contract requires repository root, backend-only install and compatible Node',()=>{
+test('Belmo packaging contract requires repository root, both runtime workspaces and compatible Node',()=>{
  const root=new URL('../../../',import.meta.url),plan=fs.readFileSync(new URL('nixpacks.toml',root),'utf8')
  const workspace=JSON.parse(fs.readFileSync(new URL('package.json',root),'utf8'))
  assert(workspace.workspaces.includes('backend'));assert(workspace.workspaces.includes('sanity'))
  assert.equal(workspace.scripts.start,undefined,'npm start at repository root is not the backend entry')
- assert.match(plan,/--workspace @royal-fusion\/backend --include-workspace-root=false --omit=dev --ignore-scripts/)
- assert.match(plan,/cmd = "npm run start --workspace @royal-fusion\/backend"/)
+ assert.match(plan,/--workspace @royal-fusion\/backend --workspace @royal-fusion\/whatsapp-service --include-workspace-root=false --omit=dev --ignore-scripts/)
+ assert.match(plan,/cmd = "node scripts\/start-container.mjs"/)
+ assert(fs.existsSync(new URL('scripts/start-container.mjs',root)))
  assert.equal((plan.match(/major!==22\|\|minor<20/g)||[]).length,2)
  assert.match(workspace.engines.node,/\^22\.20\.0/)
  for(const f of ['package-lock.json','shared/metadataPolicy.js','backend/package.json','backend/server/index.js'])assert(fs.existsSync(new URL(f,root)),f)

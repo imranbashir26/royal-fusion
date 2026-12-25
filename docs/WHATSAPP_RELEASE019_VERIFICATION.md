@@ -1,5 +1,73 @@
 # Release 019 verification and exact file inventory
 
+## Local single-container integration checkpoint
+
+The existing Nixpacks plan now installs both runtime workspaces and starts a small
+Node parent supervising Express and the unchanged gateway. Gateway startup remains
+opt-in; disabled startup is skipped. Gateway failures receive eight bounded retries
+without terminating Express. API exit terminates the gateway for platform recovery;
+SIGTERM cancels retries, drains the API and bounds child shutdown. Only exact
+`http://127.0.0.1:4188` (optional trailing slash) is newly allowed by the production
+proxy, with existing authentication/remote HTTPS restrictions retained. No gateway
+session/auth-store/worker, checkout, consent/outbox or migration source was changed.
+
+Focused results: 3 Admin/proxy tests, 6 supervisor checks (including real synthetic
+child process failure/shutdown), and 1 selected packaging contract PASS. JavaScript
+syntax and diff checks PASS. The new supervisor suite has its own backend CI step;
+existing test inventories are unchanged. A first subprocess assertion assumed Unix
+SIGTERM semantics on Windows; the corrected platform-specific expectation passes.
+No timeouts were increased, no unrelated suites or migrations were repeated, and no
+real gateway/backend, provider socket or production SQL was started by these checks.
+
+Migration 019 remains canonical LF SHA-256
+`5d979cda439cfa6bdccd0b2c1645f01bfdfe82168d37f0a5b3492a9e2e5e2c7e`.
+Existing exclusions are preserved. Changes are local and unstaged, with no commit,
+push, host configuration, deploy, pairing or activation. Hosted readiness remains
+conditional on Belmo multiprocess allowance, container recovery/grace/handover
+behavior, direct DB/outbound connectivity and shared 512 MB resource validation.
+See the current section of `WHATSAPP_RELEASE019_HOSTING.md` for exact settings.
+
+## Production installation checkpoint — POST inventory accepted
+
+After verified application commit `12d68de8d4a4ac1b5837742bd38ada7d1a5061f5`,
+the Owner reports successful production installation of Migration 019 on Supabase
+PostgreSQL 17.6 as postgres. Reported PRE/POST comparisons exactly preserve the
+47 existing tables, 108 functions, 55 policies, 85 non-internal triggers and 24
+default ACL definitions. Four new WhatsApp tables and six functions are reported
+present, new-table RLS enabled, and automatic WhatsApp dispatch disabled.
+
+Approved canonical LF migration SHA-256:
+`5d979cda439cfa6bdccd0b2c1645f01bfdfe82168d37f0a5b3492a9e2e5e2c7e`.
+The supplied production POST export
+`C:/Users/DCS/Downloads/royal-fusion-release019-post-results.json` has now been
+compared with the exact approved Migration 019 source. **Database installation
+verdict: PASS / GO for the supplied POST inventory.** This closes the pending
+new-object comparison; the previously completed preservation review is reused.
+
+All four expected table names/schemas match, are owned by postgres, have RLS
+enabled and owner-only table privileges. The three public tables have explicit
+owner-only ACLs; `whatsapp_private.auth_state` has a null ACL, meaning PostgreSQL's
+implicit owner-only table default, not PUBLIC access. All six function signatures
+and canonical LF body SHA-256 values match the migration. The three definer RPCs
+have empty search_path, lock_timeout=5s and only postgres/service_role EXECUTE;
+the three invoker helpers have empty search_path and only postgres EXECUTE.
+Control is singleton=true, enabled=false, revision=0. Consent, notification and auth
+row counts are all zero. No new-object discrepancy was identified.
+
+Acceptance is review of the supplied export, not a fresh production connection or
+proof of live delivery. The export does not report private-schema ACLs, exposed API
+schemas or new constraint/index definitions; those are not independently attested
+by this inventory. Dedicated gateway-role provisioning, hosting and activation
+remain separate, unauthorized steps. The prepared hosting guide is unchanged;
+its earlier pending-POST note is superseded by this checkpoint.
+
+This checkpoint involved documentation only: no database connection/write,
+migration execution, repeated tests, deployment, secret provisioning, pairing or
+activation. Existing ordering restrictions and intentional Git exclusions are
+preserved. Earlier local-only statements below describe their historical checkpoints.
+Hosting preparation and unresolved Belmo networking requirements are recorded in
+`WHATSAPP_RELEASE019_HOSTING.md`.
+
 19 December 2026. Local candidate only. Base main/HEAD:
 `eaf406acce5e05de12c98b929918b614b2abd096`. No branch switch, staging, commit,
 push, deployment, production migration/write, real QR pairing or recipient send.

@@ -180,10 +180,26 @@ app.use(createRedactedErrorHandler())
 
 await maybeCreateFirstAdmin(authConfig)
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   guestConfirmations.start()
   console.log(`Royal Fusion API running on http://127.0.0.1:${port}`)
 })
+
+let shuttingDown = false
+function shutdown() {
+  if (shuttingDown) return
+  shuttingDown = true
+  guestConfirmations.stop()
+  const deadline = setTimeout(() => {
+    server.closeAllConnections()
+    process.exit(1)
+  }, 15000)
+  deadline.unref()
+  server.close(() => { clearTimeout(deadline); process.exit(0) })
+  server.closeIdleConnections()
+}
+process.once('SIGTERM', shutdown)
+process.once('SIGINT', shutdown)
 
 async function maybeCreateFirstAdmin(config) {
   if (config.environment === 'production' || config.adminProvider !== 'prototype') return

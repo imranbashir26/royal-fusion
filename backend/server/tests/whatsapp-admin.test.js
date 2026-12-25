@@ -51,3 +51,24 @@ test('gateway proxy remains default disabled, requires remote HTTPS and never fo
   env.WHATSAPP_GATEWAY_URL='https://gateway.invalid'
   await assert.rejects(service.gateway(),e=>e.code==='WHATSAPP_UNAVAILABLE'&&!e.message.includes('PRIVATE'));assert.equal(fetches,1)
 })
+
+test('production HTTP is restricted to the exact container loopback base and retains bearer auth',async()=>{
+  const env={NODE_ENV:'production',WHATSAPP_INTEGRATION_ENABLED:'true',WHATSAPP_GATEWAY_SECRET:'s'.repeat(32)}
+  let calls=0
+  const service=new WhatsAppAdminService({env,fetcher:async(url,options)=>{
+    calls++
+    assert.equal(url.href,'http://127.0.0.1:4188/status')
+    assert.equal(options.headers.Authorization,'Bearer '+env.WHATSAPP_GATEWAY_SECRET)
+    assert.equal(options.redirect,'error')
+    return new Response(JSON.stringify({state:'disconnected',number:null,reconnects:0}))
+  }})
+  for(const base of ['http://127.0.0.1:4188','http://127.0.0.1:4188/']){
+    env.WHATSAPP_GATEWAY_URL=base;assert.equal((await service.gateway()).state,'disconnected')
+  }
+  for(const base of ['http://localhost:4188','http://[::1]:4188','http://127.0.0.1:4189',
+    'http://127.0.0.2:4188','http://2130706433:4188','http://127.0.0.1:4188/path',
+    'http://127.0.0.1:4188/?x=1','http://user@127.0.0.1:4188','http://remote.invalid']){
+    env.WHATSAPP_GATEWAY_URL=base;await assert.rejects(service.gateway())
+  }
+  assert.equal(calls,2)
+})

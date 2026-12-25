@@ -21,7 +21,7 @@ nixOverlays = []
 [phases.install]
 cmds = [
   '''node -e "const [major,minor]=process.versions.node.split('.').map(Number); if(major!==22||minor<20) throw new Error('Node 22.20+ within 22.x required'); console.log(process.version)"''',
-  "env -u NPM_CONFIG_PRODUCTION npm ci --workspace @royal-fusion/backend --include-workspace-root=false --omit=dev --ignore-scripts --no-audit --no-fund"
+  "env -u NPM_CONFIG_PRODUCTION npm ci --workspace @royal-fusion/backend --workspace @royal-fusion/whatsapp-service --include-workspace-root=false --omit=dev --ignore-scripts --no-audit --no-fund"
 ]
 
 [phases.build]
@@ -31,4 +31,4 @@ cmds = [
 ]
 
 [start]
-cmd = "npm run start --workspace @royal-fusion/backend"
+cmd = "node scripts/start-container.mjs"

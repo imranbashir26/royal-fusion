@@ -21,7 +21,10 @@ export class WhatsAppAdminService {
     if (!this.configured) return operation === null ? { state: 'disabled', number: null, reconnects: 0 } : Promise.reject(new WhatsAppError())
     try {
       const url = new URL(this.env.WHATSAPP_GATEWAY_URL)
-      const local = this.env.NODE_ENV !== 'production' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname)
+      // The only production HTTP exception is the fixed, private container listener.
+      // Compare the raw base as well: reject URL-normalized aliases and paths.
+      const containerLocal = ['http://127.0.0.1:4188','http://127.0.0.1:4188/'].includes(this.env.WHATSAPP_GATEWAY_URL)
+      const local = containerLocal || (this.env.NODE_ENV !== 'production' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname))
       if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash
         || !['','/'].includes(url.pathname) || (this.env.WHATSAPP_GATEWAY_SECRET || '').length < 32) throw Error()
       const response = await this.fetch(new URL(operation ? '/operation' : '/status', url), { method: operation ? 'POST' : 'GET',
