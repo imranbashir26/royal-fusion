@@ -9,6 +9,7 @@ import { useCustomerAuthStore, type CustomerProfileUpdate } from '../../store/cu
 import { cn } from '../../utils/cn'
 
 interface AccountModalProps {
+  initialTab?: CustomerTab
   isOpen: boolean
   onClose: () => void
 }
@@ -25,7 +26,7 @@ const emptyAuthForm = {
   confirmPassword: '',
 }
 
-export function AccountModal({ isOpen, onClose }: AccountModalProps) {
+export function AccountModal({ isOpen, onClose, initialTab = 'profile' }: AccountModalProps) {
   const currentCustomer = useCustomerAuthStore((state) => state.currentCustomer)
   const isRestoring = useCustomerAuthStore(state => state.isRestoring)
   const sessionMessage = useCustomerAuthStore(state => state.sessionMessage)
@@ -39,7 +40,7 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
   const logout = useCustomerAuthStore((state) => state.logout)
   const restoreSession = useCustomerAuthStore((state) => state.restoreSession)
   const [mode, setMode] = useState<AccountMode>('signin')
-  const [customerTab, setCustomerTab] = useState<CustomerTab>('profile')
+  const [customerTab, setCustomerTab] = useState<CustomerTab>(initialTab)
   const [authForm, setAuthForm] = useState(emptyAuthForm)
   const [profileOwnerId, setProfileOwnerId] = useState('')
   const [profileForm, setProfileForm] = useState<CustomerProfileUpdate>({
@@ -61,7 +62,8 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
     if (!isOpen) return
     setErrors({})
     setMessage('')
-  }, [isOpen])
+    setCustomerTab(initialTab)
+  }, [isOpen, initialTab])
 
   useEffect(() => {
     if (isOpen) void restoreSession().catch(error => setErrors({ form: error instanceof Error ? error.message : 'Account unavailable.' }))
@@ -69,7 +71,7 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
 
   useEffect(() => {
     if (!currentCustomer) {
-      setProfileForm({ name: '', phone: '' }); setProfileOwnerId(''); setCustomerTab('profile')
+      setProfileForm({ name: '', phone: '' }); setProfileOwnerId('')
       return
     }
     setProfileOwnerId(currentCustomer.id)
@@ -96,6 +98,12 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
     return () => { cancelAnimationFrame(frame); window.removeEventListener('keydown', keyboard); if (trigger?.isConnected) trigger.focus() }
   }, [isOpen])
 
+  useEffect(() => {
+    if (isOpen && currentCustomer && customerTab === 'orders') {
+      try { localStorage.removeItem('rf:account-destination') } catch { /* Storage is optional. */ }
+    }
+  }, [isOpen, currentCustomer, customerTab])
+
   const visibleProfileForm = currentCustomer && profileOwnerId !== currentCustomer.id
     ? { name: currentCustomer.name, phone: currentCustomer.phone } : profileForm
   const panelTitle = useMemo(() => {
@@ -116,7 +124,7 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
     try {
       if (mode === 'signin') {
         await signIn({ identifier: authForm.email, password: authForm.password })
-        setMessage('Welcome back. Your profile is ready.')
+        setMessage(customerTab === 'orders' ? 'Welcome back. Your orders are ready.' : 'Welcome back. Your profile is ready.')
       } else {
         await signUp({
           name: authForm.name,
@@ -195,6 +203,11 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+              {!currentCustomer && customerTab === 'orders' && <div className="mb-4 space-y-2 text-sm text-brownroyal/80">
+                <p>Sign in to My Orders to view your order status and any saved courier name or tracking number. This is not live courier tracking.</p>
+                <p>Ordered as a guest? Create or sign in to a verified account using the original checkout email. Where guest claiming is available, use the private one-time code from your confirmation email to add the order. Codes expire seven days after order creation; matching email alone does not grant access.</p>
+                <Link to="/contact?topic=order-tracking" onClick={onClose} className="underline">Missing or expired code, or claiming unavailable? Contact order support.</Link>
+              </div>}
               {isRestoring ? <p role="status">Checking your account session...</p> : currentCustomer ? (
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 rounded-full border border-champagne/30 bg-marble p-1">

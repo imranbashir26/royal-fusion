@@ -36,7 +36,8 @@ export function CheckoutPage() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', city: '', province: '', notes: '' })
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('Cash on Delivery')
   const [couponCode, setCouponCode] = useState('')
-  const [whatsappConsent, setWhatsappConsent] = useState(false)
+  // New checkouts do not opt in. Existing frozen attempts retain their own value.
+  const whatsappConsent = false
   const [quote, setQuote] = useState<{ signature: string; data: CheckoutQuoteResponse; at: number } | null>(null)
   const [quoteError, setQuoteError] = useState('')
   const [orderError, setOrderError] = useState('')
@@ -219,7 +220,6 @@ export function CheckoutPage() {
           <Field label="Full Name" value={form.name} minLength={2} maxLength={120} placeholder="Enter your full name" onChange={(name) => setForm((current) => ({ ...current, name }))} />
           <Field label="Email" type="email" value={form.email} maxLength={254} placeholder="Enter your email address" onChange={(email) => setForm((current) => ({ ...current, email }))} />
           <Field label="Phone Number" type="tel" value={form.phone} minLength={7} maxLength={40} placeholder="Enter your phone number" onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
-          <label className="flex items-start gap-3"><input type="checkbox" checked={whatsappConsent} disabled={isSubmitting} onChange={event => setWhatsappConsent(event.target.checked)} /><span>Send me an order confirmation on WhatsApp at the phone number above (optional). This does not consent to marketing messages.</span></label>
         </CheckoutPanel>
         <CheckoutPanel title="Shipping Details">
           <Field label="Complete Address" value={form.address} minLength={4} maxLength={500} placeholder="Enter your complete delivery address" onChange={(address) => setForm((current) => ({ ...current, address }))} />

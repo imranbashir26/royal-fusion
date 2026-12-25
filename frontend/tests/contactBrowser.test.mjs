@@ -36,7 +36,7 @@ async function fillForm(page) {
   await page.getByLabel('Message', { exact: true }).fill('Please help me choose a fragrance.')
 }
 
-test('Help links render tracking support and published returns destination, including same-page navigation',async t=>{
+test('Help links open My Orders and retain tracking support and published returns destination, including same-page navigation',async t=>{
   const page=await setup(t)
   await page.route('**/rest/v1/public_site_settings*',route=>route.fulfill({json:[
     {key:'contact',value:{whatsapp:'+1 202 555 0100'}},
@@ -49,7 +49,11 @@ test('Help links render tracking support and published returns destination, incl
     await page.getByLabel('Name',{exact:true}).fill('Preserved Customer')
     const nav=page.getByRole('navigation',{name:width<768?'Mobile navigation':'Primary navigation',exact:true})
     const openHelp=async()=>{
-      if(width<768){await page.getByRole('button',{name:'Open menu',exact:true}).click();await page.getByRole('button',{name:'Help & Contact',exact:true}).click()}
+      if(width<768){
+        await page.getByRole('button',{name:'Open menu',exact:true}).click()
+        const help=page.getByRole('button',{name:'Help & Contact',exact:true})
+        if(await help.getAttribute('aria-expanded')!=='true')await help.click()
+      }
       else {
         await page.getByRole('heading',{name:'Your Royal Concierge',exact:true}).hover()
         await page.getByRole('button',{name:'Help & Contact',exact:true}).hover()
@@ -57,6 +61,9 @@ test('Help links render tracking support and published returns destination, incl
     }
     await openHelp()
     await nav.getByRole('link',{name:/Track Your Order/}).click()
+    await page.getByRole('heading',{name:'Sign in to Royal Fusion'}).waitFor()
+    assert.equal(new URL(page.url()).pathname,'/contact')
+    await page.getByRole('link',{name:/Missing or expired code/}).click()
     await page.getByRole('heading',{name:'Track your order with our concierge'}).waitFor()
     assert.equal(new URL(page.url()).search,'?topic=order-tracking')
     assert.equal(await page.getByLabel('Name',{exact:true}).inputValue(),'Preserved Customer')

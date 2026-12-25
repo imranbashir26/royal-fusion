@@ -98,7 +98,8 @@ test('CheckoutPage provides links to Terms, Privacy, Shipping, and Returns befor
   assert.match(checkout, /to="\/privacy-policy"/)
   assert.match(checkout, /to="\/shipping-policy"/)
   assert.match(checkout, /to="\/returns-refunds"/)
-  assert.match(checkout, /I confirm the quoted total of/)
+  assert.match(checkout, /By placing your order, you agree to our/)
+  assert.doesNotMatch(checkout, /I confirm the quoted total of/)
   assert.match(checkout, /Place Order/)
 })
 

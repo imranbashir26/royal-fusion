@@ -60,6 +60,11 @@ export function CustomerOrderHistory({ onExploreClick }: CustomerOrderHistoryPro
   if (!customerId) return null
   return (
     <div className="space-y-4">
+      <section className="space-y-2 rounded-xl border border-champagne/40 p-4 text-sm text-brownroyal/80" aria-label="Order status help">
+        <p>View your saved order status below, including courier name and tracking number when available. This is not live courier tracking.</p>
+        <p>For a guest order, your verified account must use the original checkout email and you must provide the private one-time code from your confirmation email. Where claiming is available, use the form below. Codes expire seven days after order creation.</p>
+        <Link to="/contact?topic=order-tracking" onClick={onExploreClick} className="underline">Missing or expired code, or claiming unavailable? Contact order support.</Link>
+      </section>
       <GuestOrderClaimForm onClaimed={()=>void loadOrders(1)} />
       {/* Loading State */}
       {loading && (
