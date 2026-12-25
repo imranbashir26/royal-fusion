@@ -1,5 +1,5 @@
 import { configurablePackLimit, minimumPackUnits, testerCatalogPrice } from '../../services/testerPackShopping'
-import { testerPackAvailability } from '../../services/testerPackAvailability'
+import { testerPackAvailability, testerPackUnavailableReason } from '../../services/testerPackAvailability'
 import { getConfigurablePackLineId } from '../../store/cartPersistence'
 import {
   AlertCircle,
@@ -228,6 +228,7 @@ export function ConfigurablePackBuilder({
 
       <div className="mx-auto w-full max-w-md lg:mx-0">
         <p className="mb-3 text-sm font-semibold text-royal-burgundy">{availability.label}</p>
+        {!availability.canPurchase && <p role="status" className="mb-3 text-sm text-brownroyal">{testerPackUnavailableReason(pack)}</p>}
         <PackImageGallery name={pack.name} main={pack.image} gallery={pack.gallery} videos={pack.videos} />
       </div>
 
@@ -532,7 +533,7 @@ export function ConfigurablePackBuilder({
               <span className="font-medium text-espresso">{totalUnits} units</span>
             </div>
             <div className="flex justify-between items-baseline pt-1">
-              <span className="font-serif text-lg font-bold text-royal-burgundy">Catalog estimate:</span>
+              <span className="font-serif text-lg font-bold text-royal-burgundy">Estimate per pack:</span>
               <span className="font-serif text-2xl font-bold text-royal-burgundy">
                 {formatCheckoutCurrency(calculatedUnitPrice)}
               </span>
@@ -568,6 +569,7 @@ export function ConfigurablePackBuilder({
           </div>
 
           {/* Action Buttons */}
+          <p className="text-sm font-semibold text-burgundy">Estimate for {packQuantity} {packQuantity === 1 ? 'pack' : 'packs'}: {formatCheckoutCurrency(calculatedUnitPrice * packQuantity)}</p>
           <div className="space-y-2.5 pt-2">
             <button
               type="button"
@@ -627,7 +629,7 @@ export function ConfigurablePackBuilder({
             {totalUnits} tester units selected {maxUnits ? `(maximum ${maxUnits})` : `(minimum ${minUnits})`}
           </p>
           <p className="font-serif text-lg font-bold text-royal-burgundy">
-            Estimate: {formatCheckoutCurrency(calculatedUnitPrice)}
+            Estimate: {formatCheckoutCurrency(calculatedUnitPrice * packQuantity)}
           </p>
         </div>
         <button

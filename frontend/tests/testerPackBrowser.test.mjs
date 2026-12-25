@@ -144,6 +144,30 @@ async function setupTesterPackMock(page) {
   })
 }
 
+test('3–9 builder preserves repeated tester stock across pack quantities and explicit removals',async t=>{
+  const {page}=await pageFixture(t)
+  const pack={...configurablePack,minimumUnits:3,maximumUnits:9}
+  await page.route('**/api/v2/public/tester-packs**',route=>route.fulfill({json:{data:route.request().url().includes(pack.id)?pack:{items:[pack],total:1,totalPages:1}}}))
+  await page.setViewportSize({width:1280,height:900})
+  await page.goto(`${origin}/discovery-packs/${pack.id}`)
+  const add=page.getByRole('button',{name:'Add Custom Pack to Cart',exact:true})
+  for(let count=0;count<3;count++)await page.getByRole('button',{name:`Increase Royal Oud 5 ml quantity in pack, currently ${count}`,exact:true}).click()
+  assert.equal(await add.isDisabled(),false)
+  await page.getByRole('button',{name:'Increase pack quantity',exact:true}).click()
+  await page.getByText('Estimate for 2 packs: Rs 2,700.00',{exact:true}).waitFor()
+  for(let count=3;count<5;count++)await page.getByRole('button',{name:`Increase Royal Oud 5 ml quantity in pack, currently ${count}`,exact:true}).click()
+  assert.equal(await page.getByRole('button',{name:'Increase Royal Oud 5 ml quantity in pack, currently 5',exact:true}).isDisabled(),true)
+  await page.getByRole('button',{name:'Decrease pack quantity',exact:true}).click()
+  for(let count=0;count<4;count++)await page.getByRole('button',{name:`Increase Velvet Rose 5 ml quantity in pack, currently ${count}`,exact:true}).click()
+  await page.getByText('9 of 9 Testers Selected',{exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Increase Amber Night 5 ml quantity in pack, currently 0',exact:true}).isDisabled(),true)
+  await page.getByRole('button',{name:'Remove Velvet Rose 5 ml from pack',exact:true}).click()
+  for(let count=5;count>2;count--)await page.getByRole('button',{name:`Decrease Royal Oud 5 ml quantity in pack, currently ${count}`,exact:true}).click()
+  assert.equal(await page.getByRole('button',{name:'Select at least 3 testers',exact:true}).isDisabled(),true)
+  await page.setViewportSize({width:375,height:812})
+  assert.equal(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+})
+
 test('fixed and configurable details show distinct pack images while tester images remain independent', async t => {
   const { page } = await pageFixture(t)
   page.setDefaultTimeout(15000)
@@ -348,8 +372,8 @@ test('mixed cart persists pack quantities, uses V2 quotes and keeps all items wh
   assert.equal(before.items.find(item => item.kind === 'fixed_tester_pack').quantity, 2)
   await page.getByRole('link', { name: 'Proceed to Checkout' }).click()
   await page.getByLabel('City', { exact: true }).fill('Karachi')
-  await page.getByLabel('Province / Region', { exact: true }).fill('Sindh')
-  await page.getByText('Ordering is temporarily unavailable. Your cart has been saved.', { exact: true }).waitFor()
+  await page.getByLabel('Province / Region', { exact: true }).selectOption('Sindh')
+  await page.getByText('Public ordering is currently paused. You can review your quote; your cart has been saved.', { exact: true }).waitFor()
   assert.ok(quotes.some(q => q.lines.some(l => l.kind === 'normal_variant') && q.lines.some(l => l.kind === 'fixed_tester_pack' && l.quantity === 2)))
   assert.equal(await page.getByRole('button', { name: 'Place Order', exact: true }).isDisabled(), true)
   assert.deepEqual(orders, [])

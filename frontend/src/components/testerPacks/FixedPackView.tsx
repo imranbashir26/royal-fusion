@@ -2,7 +2,7 @@ import { Package, ShieldCheck, ShoppingBag, Sparkles, Truck, Zap } from 'lucide-
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { PublicTesterPack } from '../../services/publicTesterPacksApi'
-import { testerPackAvailability } from '../../services/testerPackAvailability'
+import { testerPackAvailability, testerPackUnavailableReason } from '../../services/testerPackAvailability'
 import { getFixedPackLineId, useCartStore } from '../../store/cartStore'
 import { buttonClasses } from '../../utils/buttonClasses'
 import { formatCheckoutCurrency } from '../../utils/checkoutMoney'
@@ -67,6 +67,7 @@ export function FixedPackView({ pack, onAddToCartSuccess }: FixedPackViewProps) 
 
       {/* Set Details and Action Controls */}
       <div className="space-y-6">
+        {!availability.canPurchase && <p role="status" className="text-sm text-brownroyal">{testerPackUnavailableReason(pack)}</p>}
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-champagne/40 bg-champagne/15 px-3 py-1 text-xs font-medium text-royal-burgundy">

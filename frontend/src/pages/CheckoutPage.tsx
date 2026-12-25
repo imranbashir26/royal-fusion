@@ -17,6 +17,9 @@ import type { CanonicalOrderRequest, CheckoutPaymentMethod, CheckoutQuoteRespons
 import { cn } from '../utils/cn'
 import { formatCheckoutCurrency } from '../utils/checkoutMoney'
 
+// Explicit values are sent unchanged to the existing text-based shipping contract.
+const deliveryRegions = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Azad Jammu and Kashmir', 'Gilgit-Baltistan']
+
 export function CheckoutPage() {
   const { products, payments, isLoading } = useStorefront()
   const { items, selectedLineIds, removeItems, capturePurchase } = useCartStore()
@@ -37,7 +40,7 @@ export function CheckoutPage() {
   const [quote, setQuote] = useState<{ signature: string; data: CheckoutQuoteResponse; at: number } | null>(null)
   const [quoteError, setQuoteError] = useState('')
   const [orderError, setOrderError] = useState('')
-  const [acceptedQuote, setAcceptedQuote] = useState<string | null>(null)
+  const lastQuotedTotal = useRef<number | null>(null)
   const [quoteNotice, setQuoteNotice] = useState('')
   const [quoteReload, setQuoteReload] = useState(0)
   const [quoteClock, setQuoteClock] = useState(() => Date.now())
@@ -73,9 +76,7 @@ export function CheckoutPage() {
   const quoteExpired = quote !== null && quoteClock - quote.at >= 120000
   const currentQuote = eligible && !quoteExpired && quote?.signature === quoteKey ? quote.data : null
   const acceptanceKey = quoteAcceptanceKey(quoteKey, currentQuote, paymentMethod)
-  const confirmed = acceptanceKey !== null && acceptedQuote === acceptanceKey
-  useEffect(() => { if (!eligible) { setQuote(null); setAcceptedQuote(null) } }, [eligible])
-  useEffect(() => { setAcceptedQuote(null) }, [signature, paymentMethod, currentQuote?.quoteFingerprint])
+  useEffect(() => { if (!eligible) setQuote(null) }, [eligible])
   useEffect(() => {
     if (!quote) return
     const updateClock = () => setQuoteClock(Date.now())
@@ -103,9 +104,14 @@ export function CheckoutPage() {
     const load = async () => {
       if (running || !active) return
       running = true
+      setQuote(null) // Never submit a quote while its replacement is in flight.
       try {
         const data = await orderService.quote(JSON.parse(signature))
-        if (active) { setQuote({ signature: quoteKey, data, at: Date.now() }); setQuoteError('') }
+        if (active) {
+          if (lastQuotedTotal.current !== null && lastQuotedTotal.current !== data.total) setQuoteNotice('Your payable total has changed. Review the updated summary, then click Place Order to accept it.')
+          lastQuotedTotal.current = data.total
+          setQuote({ signature: quoteKey, data, at: Date.now() }); setQuoteError('')
+        }
       } catch (error) {
         if (active) {
           setQuote(null)
@@ -134,8 +140,8 @@ export function CheckoutPage() {
       if (isDefinitiveQuoteRejection(error)) {
         try {
           rejectQuote(frozen.request.idempotencyKey)
-          setAcceptedQuote(null); setQuote(null); setQuoteError('')
-          setQuoteNotice('No order was created. Checkout prices or charges changed. Review the updated total and confirm it again.')
+          setQuote(null); setQuoteError('')
+          setQuoteNotice('No order was created. Checkout prices or charges changed. Review the updated total and click Place Order again.')
           setQuoteReload(value => value + 1)
         } catch { setOrderError('The saved checkout attempt requires recovery. Retry its original request before starting another attempt.') }
       }
@@ -148,7 +154,7 @@ export function CheckoutPage() {
     if (useCheckoutIntentStore.getState().intent) return submitFrozen()
     if (useCheckoutIntentStore.getState().recovery) { setOrderError('The saved attempt requires recovery before starting another order.'); return }
     if (!checkoutCompletionAvailable()) { setOrderError('Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.'); return }
-    if (checkoutBlocked || !confirmed || !quote || Date.now() - quote.at >= 120000) { setOrderError('Review and confirm the current checkout total before ordering. Your cart has been saved.'); return }
+    if (checkoutBlocked || !quote || Date.now() - quote.at >= 120000) { setOrderError('Wait for a valid delivery quote, then review the total and click Place Order. Your cart has been saved.'); return }
     const contact = { name: form.name.trim(), email: form.email.trim().toLowerCase(), phone: form.phone.trim() }
     const shipping = { address: form.address.trim(), city: form.city.trim(), province: form.province.trim(), notes: form.notes.trim() }
     if (contact.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) || contact.phone.length < 7 || shipping.address.length < 4) {
@@ -208,18 +214,22 @@ export function CheckoutPage() {
   return <>
     <PageHeader eyebrow="Checkout" title="Complete Your Royal Order" description="Review your selected fragrances and delivery details." />
     <section className="container-lux grid gap-8 py-12 md:py-16 lg:grid-cols-[1fr_380px]">
-      <form className="space-y-6" onSubmit={handleSubmit}>
+      <form id="checkout-form" className="space-y-6" onSubmit={handleSubmit}>
         <CheckoutPanel title="Contact Details">
           <Field label="Full Name" value={form.name} minLength={2} maxLength={120} placeholder="Enter your full name" onChange={(name) => setForm((current) => ({ ...current, name }))} />
           <Field label="Email" type="email" value={form.email} maxLength={254} placeholder="Enter your email address" onChange={(email) => setForm((current) => ({ ...current, email }))} />
-          <Field label="Phone" type="tel" value={form.phone} minLength={7} maxLength={40} placeholder="Enter your phone number" onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
+          <Field label="Phone Number" type="tel" value={form.phone} minLength={7} maxLength={40} placeholder="Enter your phone number" onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
           <label className="flex items-start gap-3"><input type="checkbox" checked={whatsappConsent} disabled={isSubmitting} onChange={event => setWhatsappConsent(event.target.checked)} /><span>Send me an order confirmation on WhatsApp at the phone number above (optional). This does not consent to marketing messages.</span></label>
         </CheckoutPanel>
         <CheckoutPanel title="Shipping Details">
-          <Field label="Address" value={form.address} minLength={4} maxLength={500} placeholder="Enter your complete delivery address" onChange={(address) => setForm((current) => ({ ...current, address }))} />
+          <Field label="Complete Address" value={form.address} minLength={4} maxLength={500} placeholder="Enter your complete delivery address" onChange={(address) => setForm((current) => ({ ...current, address }))} />
           <Field label="City" value={form.city} minLength={2} maxLength={100} placeholder="Enter your city" onChange={(city) => setForm((current) => ({ ...current, city }))} />
-          <Field label="Province / Region" value={form.province} minLength={2} maxLength={100} placeholder="Enter your province or region" onChange={(province) => setForm((current) => ({ ...current, province }))} />
-          <Field label="Order Notes" value={form.notes} maxLength={1000} required={false} placeholder="Any special instructions for your order? (Optional)" onChange={(notes) => setForm((current) => ({ ...current, notes }))} />
+          <label><span className="mb-2 block font-bold">Province / Region <span className="text-red-600" aria-hidden="true">*</span></span>
+            <select aria-label="Province / Region" required value={form.province} onChange={event => setForm(current => ({ ...current, province: event.target.value }))} className="h-12 w-full rounded-full border border-champagne/35 bg-marble px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy">
+              <option value="" disabled>Select your province or region</option>
+              {deliveryRegions.map(region => <option key={region} value={region}>{region}</option>)}
+            </select>
+          </label>
         </CheckoutPanel>
         <CheckoutPanel title="Payment Method" required><div className="grid gap-3 md:grid-cols-2" role="group" aria-label="Payment Method (required)">
           {activePaymentMethods.map((method) => <button type="button" key={method.label} aria-pressed={paymentMethod === method.label} onClick={() => setPaymentMethod(method.label)} className={cn('rounded-lg border p-4 text-left', paymentMethod === method.label ? 'bg-burgundy text-ivory' : 'bg-marble text-brownroyal')}>
@@ -227,12 +237,11 @@ export function CheckoutPage() {
           </button>)}
         </div></CheckoutPanel>
         <CheckoutPanel title="Coupon">{couponCode && <button type="button" className="underline" onClick={()=>setCouponCode('')}>Remove coupon</button>}<Field label="Coupon code" value={couponCode} maxLength={40} required={false} onChange={(value) => setCouponCode(value.toUpperCase())} /></CheckoutPanel>
-        {checkoutBlocked && <p role="status">{!completionAvailable ? 'Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.' : packsRefreshing && !packsLoading ? 'Checking current discovery pack availability before ordering.' : currentQuote?.orderingEnabled === false ? 'Ordering is temporarily unavailable. Your cart has been saved.' : 'Complete your destination and resolve unavailable items to receive a checkout quote.'}</p>}
+        {checkoutBlocked && (!completionAvailable || packsRefreshing || currentQuote) && <p role="status">{!completionAvailable ? 'Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.' : packsRefreshing && !packsLoading ? 'Checking current discovery pack availability before ordering.' : currentQuote?.orderingEnabled === false ? 'Public ordering is currently paused. You can review your quote; your cart has been saved.' : activePaymentMethods.length === 0 ? 'No payment method is available. Please contact support before ordering.' : quoteStatus}</p>}
         {packsError && <p role="alert">{packsError} <button type="button" onClick={refreshPacks} className="underline">Retry pack availability</button></p>}
         {quoteError && <p role="alert" className="text-burgundy">{quoteError} <button type="button" className="underline" onClick={() => { refreshPacks(); setQuoteReload(value => value + 1) }}>Refresh checkout quote</button></p>}
         {quoteNotice && <p role="status" className="text-burgundy">{quoteNotice}</p>}
         {orderError && <p role="alert" className="text-burgundy">{orderError}</p>}
-        <label className="flex items-start gap-3"><input type="checkbox" aria-required="true" checked={confirmed} disabled={checkoutBlocked || isSubmitting} onChange={event => setAcceptedQuote(event.target.checked ? acceptanceKey : null)} /><span>I confirm the quoted total of {currentQuote ? formatCheckoutCurrency(currentQuote.total) : 'the current checkout quote'}. <span className="text-red-600" aria-hidden="true">*</span></span></label>
         <p className="text-xs text-brownroyal/75 leading-relaxed">
           By placing your order, you agree to our{' '}
           <Link to="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-burgundy">Terms and Conditions</Link>
@@ -244,9 +253,8 @@ export function CheckoutPage() {
           <Link to="/returns-refunds" target="_blank" rel="noopener noreferrer" className="underline hover:text-burgundy">Returns &amp; Exchanges</Link>
           {' policies.'}
         </p>
-        <Button disabled={checkoutBlocked || !confirmed || isSubmitting || activePaymentMethods.length === 0} size="lg" type="submit"><PackageCheck className="h-5 w-5" aria-hidden="true" />{isSubmitting ? 'Placing Order...' : 'Place Order'}</Button>
       </form>
-      <aside className="h-fit rounded-lg border border-champagne/25 bg-ivory/90 p-6 lg:sticky lg:top-24">
+      <aside className="h-fit rounded-2xl border border-champagne/50 bg-ivory p-6 shadow-lg shadow-burgundy/5 lg:sticky lg:top-24">
         <h2 className="font-serif text-3xl text-burgundy">Order Summary</h2>
         {quoteStatus && <p role="status" className="mt-3 text-sm text-brownroyal">{quoteStatus}</p>}
         <div className="mt-5 space-y-4">{enrichedItems.map((item) => <div className="border-b border-champagne/20 pb-3" key={item.lineId}>
@@ -265,7 +273,9 @@ export function CheckoutPage() {
           name: (('name' in line && line.name) as string | undefined) || ('variantId' in line && line.variantId ? enrichedItems.find(item=>item.variantId?.toLowerCase()===(line.variantId as string).toLowerCase())?.product.name : undefined)
         }))} />}
         <CheckoutPricingDetails outcome={currentQuote?.pricingOutcome} />
-        <dl className="mt-5 space-y-3">{(['subtotal', 'discount', 'shippingFee', 'total'] as const).map((field) => <div className="flex justify-between" key={field}><dt>{({ subtotal: 'Subtotal', discount: 'Discount', shippingFee: 'Shipping', total: 'Total' })[field]}</dt><dd>{amount(field)}</dd></div>)}</dl>
+        <dl className="mt-5 space-y-3">{(['subtotal', 'discount', 'shippingFee', 'total'] as const).map((field) => <div className={cn('flex justify-between gap-4', field === 'total' && 'border-t border-champagne/60 pt-4 text-xl font-bold text-burgundy')} key={field}><dt>{({ subtotal: 'Subtotal', discount: 'Discount', shippingFee: 'Shipping', total: 'Total' })[field]}</dt><dd>{amount(field)}</dd></div>)}</dl>
+        <div className="mt-6 border-t border-champagne/40 pt-5"><Field form="checkout-form" label="Order Notes" value={form.notes} maxLength={1000} required={false} placeholder="Any special instructions for your order? (Optional)" onChange={(notes) => setForm((current) => ({ ...current, notes }))} /></div>
+        <Button form="checkout-form" className="mt-5 w-full" disabled={checkoutBlocked || isSubmitting || activePaymentMethods.length === 0} size="lg" type="submit"><PackageCheck className="h-5 w-5" aria-hidden="true" />{isSubmitting ? 'Placing Order...' : 'Place Order'}</Button>
       </aside>
     </section>
   </>
@@ -273,8 +283,8 @@ export function CheckoutPage() {
 function CheckoutPanel({ title, children, required = false }: { title: string; children: ReactNode; required?: boolean }) {
   return <section className="rounded-lg border border-champagne/25 bg-ivory p-6"><h2 className="mb-5 font-serif text-3xl text-burgundy">{title}{required && <> <span className="text-red-600" aria-hidden="true">*</span></>}</h2><div className="grid gap-4">{children}</div></section>
 }
-function Field({ label, value, onChange, type = 'text', required = true, minLength, maxLength, placeholder }: {
-  label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; minLength?: number; maxLength?: number; placeholder?: string
+function Field({ label, value, onChange, type = 'text', required = true, minLength, maxLength, placeholder, form }: {
+  label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; minLength?: number; maxLength?: number; placeholder?: string; form?: string
 }) {
-  return <label><span className="mb-2 block font-bold">{label}{required && <> <span className="text-red-600" aria-hidden="true">*</span></>}</span><input className="h-12 w-full rounded-full border border-champagne/35 bg-marble px-4" aria-label={label} value={value} type={type} required={required} minLength={minLength} maxLength={maxLength} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span className="mb-2 block font-bold">{label}{required && <> <span className="text-red-600" aria-hidden="true">*</span></>}</span><input form={form} className="h-12 w-full rounded-full border border-champagne/35 bg-marble px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy" aria-label={label} value={value} type={type} required={required} minLength={minLength} maxLength={maxLength} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>
 }

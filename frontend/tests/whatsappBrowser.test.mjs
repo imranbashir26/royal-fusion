@@ -15,10 +15,9 @@ test('actual checkout defaults unchecked; keyboard opt-in survives reload and id
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   }
   await consent.focus();await page.keyboard.press('Space');assert.equal(await consent.isChecked(),true)
-  for(const [label,value] of [['Full Name','Fictional Customer'],['Email','fixture@example.invalid'],['Phone','+1 202 555 0100'],['Address','Fictional Address'],['City','Lahore'],['Province / Region','Punjab']])await page.getByLabel(label,{exact:true}).fill(value)
-  const confirm=page.getByRole('checkbox',{name:/I confirm the quoted total/})
-  await page.waitForFunction(()=>[...document.querySelectorAll('input[type=checkbox]')].some(i=>i.getAttribute('aria-required')==='true'&&!i.disabled))
-  await confirm.check();await page.getByRole('button',{name:'Place Order',exact:true}).click()
+  for(const [label,value] of [['Full Name','Fictional Customer'],['Email','fixture@example.invalid'],['Phone Number','+1 202 555 0100'],['Complete Address','Fictional Address'],['City','Lahore'],['Province / Region','Punjab']])await (label === 'Province / Region' ? page.getByLabel(label,{exact:true}).selectOption(value) : page.getByLabel(label,{exact:true}).fill(value))
+  await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Place Order')?.disabled===false)
+  await page.getByRole('button',{name:'Place Order',exact:true}).click()
   await page.getByRole('heading',{name:'Saved checkout attempt'}).waitFor()
   await page.getByRole('alert').waitFor();assert.equal(orders.length,1);assert.equal(orders[0].whatsappConsent,true)
   await page.reload();await page.getByText(/Requested for the saved phone number/).waitFor()

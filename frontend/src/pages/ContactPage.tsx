@@ -1,4 +1,6 @@
-import { Mail, MapPin, MessageCircle, Phone, Send } from 'lucide-react'
+import { Mail, MapPin, Phone, Send } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import whatsappLogo from '../assets/icons/whatsapp-official.svg'
 import type { FormEvent, ReactElement } from 'react'
 import { useRef, useState } from 'react'
 import { Button } from '../components/common/Button'
@@ -8,6 +10,8 @@ import { useStorefront } from '../storefront/StorefrontProvider'
 import { publicAddress, publicEmail, publicPhone, whatsappUrl } from '../utils/contactDetails'
 
 export function ContactPage() {
+  const [searchParams] = useSearchParams()
+  const topic = searchParams.get('topic')
   const { settings } = useStorefront()
   const phone = publicPhone(settings.phoneNumber)
   const email = publicEmail(settings.emailAddress)
@@ -51,6 +55,14 @@ export function ContactPage() {
         eyebrow="Contact Us"
         title="Your Royal Concierge"
       />
+      {topic === 'order-tracking' && <section className="container-lux pt-8" aria-label="Order tracking support">
+        <h2 className="font-serif text-2xl text-burgundy">Track your order with our concierge</h2>
+        <p>Send your order number and checkout email using the form below. Our team can help with your order status. This page does not provide live courier tracking.</p>
+      </section>}
+      {topic === 'returns' && <section className="container-lux pt-8" aria-label="Returns support">
+        <h2 className="font-serif text-2xl text-burgundy">Returns &amp; Exchanges support</h2>
+        <p><Link className="underline" to="/returns-refunds">Read our Returns &amp; Exchanges Policy</Link>, then contact our team below with your order number and question.</p>
+      </section>}
       <section className="container-lux grid gap-8 py-12 md:py-16 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-4">
           {phone && <ContactCard icon={<Phone />} label="Phone" value={phone} />}
@@ -65,7 +77,7 @@ export function ContactPage() {
             rel="noreferrer"
             target="_blank"
           >
-            <MessageCircle className="h-6 w-6" aria-hidden="true" />
+            <img src={whatsappLogo} className="h-7 w-7 rounded-full bg-white p-0.5" alt="" aria-hidden="true" />
             <span>
               <span className="block font-serif text-2xl font-semibold">WhatsApp Orders</span>
               <span className="text-sm text-white/80">Fast support for fragrance selection</span>

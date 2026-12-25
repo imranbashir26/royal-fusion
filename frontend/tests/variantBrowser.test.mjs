@@ -352,9 +352,9 @@ test('unavailable canonical lines share unavailable amounts/removal in cart, dra
   const before = await storedCart(page)
   await page.locator('main form').evaluate((form) => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   await page.getByRole('alert').waitFor()
-  for (const [label, value] of [['Full Name', 'Test Customer'], ['Phone', '03001234567'], ['Email', 'fixture@example.test'],
-    ['Address', 'Test Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) {
-    await page.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, value] of [['Full Name', 'Test Customer'], ['Phone Number', '03001234567'], ['Email', 'fixture@example.test'],
+    ['Complete Address', 'Test Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) {
+    await (label==='Province / Region'?page.getByLabel(label,{exact:true}).selectOption(value):page.getByLabel(label,{exact:true}).fill(value))
   }
   // Force-enable the DOM submitter and use native Enter submission to exercise the handler guard.
   await page.getByRole('button', { name: 'Place Order', exact: true }).evaluate((button) => { button.disabled = false })

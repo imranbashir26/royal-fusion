@@ -132,7 +132,7 @@ const pageFactory = (async () => {
   assert.equal(pages.length, 1)
   const statements = pages[0].body.statements
   const variables = ['selectedLineIdSet', 'selectedCartItems', 'hasPacks', 'enrichedItems', 'usesV2', 'eligible',
-    'requestLines', 'signature', 'quoteKey', 'quoteExpired', 'currentQuote', 'acceptanceKey', 'confirmed', 'configuredPaymentMethods', 'activePaymentMethods', 'checkoutBlocked']
+    'requestLines', 'signature', 'quoteKey', 'quoteExpired', 'currentQuote', 'acceptanceKey', 'configuredPaymentMethods', 'activePaymentMethods', 'checkoutBlocked']
   const declarations = variables.map(name => {
     const matches = statements.filter(node => ts.isVariableStatement(node)
       && node.declarationList.declarations.some(d => ts.isIdentifier(d.name) && d.name.text === name))

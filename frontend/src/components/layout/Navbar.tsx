@@ -1,4 +1,5 @@
 import { BlogNavigationLink } from '../blog/BlogNavigationLink'
+import whatsappLogo from '../../assets/icons/whatsapp-official.svg'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
@@ -431,7 +432,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                         <DropdownItem
                           icon={<RotateCcw className="h-4 w-4" />}
                           label="Returns & Exchanges"
-                          to="/contact?topic=returns"
+                          to="/returns-refunds"
                         />
                       </li>
                       <li>
@@ -452,7 +453,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                       {whatsappLink && <li>
                         <DropdownExternalItem
                           href={whatsappLink}
-                          icon={<MessageCircle className="h-4 w-4" />}
+                          icon={<img src={whatsappLogo} className="h-4 w-4" alt="" aria-hidden="true" />}
                           label="Join Our WhatsApp Community"
                         />
                       </li>}
@@ -639,7 +640,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                       >
                         <MobileLink to="/contact">Contact Us</MobileLink>
                         <MobileLink to="/contact?topic=order-tracking">Track Your Order</MobileLink>
-                        <MobileLink to="/contact?topic=returns">Returns & Exchanges</MobileLink>
+                        <MobileLink to="/returns-refunds">Returns & Exchanges</MobileLink>
                         <MobileLink to="/about#faqs">FAQs</MobileLink>
                         {mapsUrl && <a
                           className="block rounded-md px-3 py-2 text-sm text-espresso/80 transition hover:bg-champagne/12 hover:text-royal-burgundy"
@@ -655,7 +656,7 @@ export function Navbar({ onAccountOpen, onSearchOpen }: NavbarProps) {
                           rel="noreferrer"
                           target="_blank"
                         >
-                          Join Our WhatsApp Community
+                          <img src={whatsappLogo} className="mr-2 inline h-4 w-4" alt="" aria-hidden="true" />Join Our WhatsApp Community
                         </a>}
                       </motion.div>
                     )}

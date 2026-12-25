@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { productId, variantId, secondVariantId, productRow, variantRow } from './variantFixtures.mjs'
 import { pageFixture, storedCart, origin, otherId } from './support/variantBrowserHarness.mjs'
 
@@ -9,16 +12,11 @@ const cart = () => ({ version: 2, state: { items: [
   { lineId: JSON.stringify([otherId, secondVariantId]), productId: otherId, variantId: secondVariantId, identity: 'canonical', size: '100 ml', quantity: 1 },
 ], selectedLineIds: [lineId] } })
 async function fill(page, { accept = true } = {}) {
-  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone', '00000000000'], ['Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) {
-    await page.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone Number', '00000000000'], ['Complete Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) {
+    await (label === 'Province / Region' ? page.getByLabel(label, { exact: true }).selectOption(value) : page.getByLabel(label, { exact: true }).fill(value))
   }
-  await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).waitFor({ state: 'visible' })
-  // Optional WhatsApp consent is enabled before the authoritative quote is ready.
-  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"][aria-required="true"]')?.disabled === false)
-  if (accept) {
-    await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).check()
-    await page.waitForFunction(() => ![...document.querySelectorAll('button')].find((button) => button.textContent.includes('Place Order'))?.disabled)
-  }
+  await page.waitForFunction(() => document.querySelector('aside dl')?.textContent.includes('—') === false)
+  if (accept) await page.waitForFunction(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Place Order')?.disabled === false)
 }
 
 async function financialRows(page,selector){
@@ -26,6 +24,33 @@ async function financialRows(page,selector){
   row.querySelector('dt').textContent,row.querySelector('dd').textContent.replaceAll('\u00a0',' '),
  ])))
 }
+
+test('province dropdown requires an explicit canonical region and summary is usable on desktop and mobile',{timeout:90000},async t=>{
+ const checkout={}, {page,orders}=await pageFixture(t,{legacy:cart(),checkout})
+ await page.goto(`${origin}/checkout`)
+ const region=page.getByRole('combobox',{name:'Province / Region',exact:true})
+ assert.equal(await region.inputValue(),'')
+ assert.equal(await region.evaluate(el=>el.required),true)
+ assert.deepEqual(await region.locator('option').evaluateAll(options=>options.map(o=>o.value)),['','Punjab','Sindh','Khyber Pakhtunkhwa','Balochistan','Islamabad Capital Territory','Azad Jammu and Kashmir','Gilgit-Baltistan'])
+ assert.equal(await page.getByRole('button',{name:'Place Order',exact:true}).isDisabled(),true)
+ await fill(page)
+ assert.ok(checkout.quotes.every(q=>q.shipping.province==='Punjab'))
+ const changed=page.waitForResponse(r=>r.url().includes('/checkout/quote'))
+ await region.selectOption('Sindh')
+ assert.equal(await page.getByRole('button',{name:'Place Order',exact:true}).isDisabled(),true)
+ await changed
+ await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Place Order')?.disabled===false)
+ assert.equal(checkout.quotes.at(-1).shipping.province,'Sindh')
+ assert.equal(await page.getByRole('checkbox',{name:/I confirm the quoted total/}).count(),0)
+ assert.equal(await page.getByLabel('Order Notes',{exact:true}).evaluate(el=>el.form.id),'checkout-form')
+ for(const width of [1280,375]){
+   await page.setViewportSize({width,height:900})
+   assert.equal(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+   const path=join(tmpdir(),`royal-checkout-${width}-${randomUUID()}.png`)
+   await page.screenshot({path,fullPage:true});console.log('Checkout visual evidence:',path)
+ }
+ assert.equal(orders.length,0)
+})
 
 test('standard checkout explains missing destination and renders only the authoritative V1 quote', { timeout: 90000 }, async t => {
   const amounts = { subtotal: 2900, discount: 100, shippingFee: 250, total: 3050 }
@@ -35,14 +60,17 @@ test('standard checkout explains missing destination and renders only the author
   await page.goto(`${origin}/checkout`)
   for (const [label, placeholder] of [
     ['Full Name', 'Enter your full name'], ['Email', 'Enter your email address'],
-    ['Phone', 'Enter your phone number'], ['Address', 'Enter your complete delivery address'],
-    ['City', 'Enter your city'], ['Province / Region', 'Enter your province or region'],
+    ['Phone Number', 'Enter your phone number'], ['Complete Address', 'Enter your complete delivery address'],
+    ['City', 'Enter your city'],
   ]) {
     const field = page.getByLabel(label, { exact: true })
     assert.equal(await field.evaluate(input => input.required), true)
     assert.equal(await field.getAttribute('placeholder'), placeholder)
     assert.equal(await field.locator('xpath=..').locator('span').first().textContent(), `${label} *`)
   }
+  const region=page.getByRole('combobox',{name:'Province / Region',exact:true})
+  assert.equal(await region.inputValue(),'')
+  assert.equal(await region.evaluate(el=>el.required),true)
   for (const label of ['Order Notes', 'Coupon code']) {
     const field = page.getByLabel(label, { exact: true })
     assert.equal(await field.evaluate(input => input.required), false)
@@ -53,12 +81,12 @@ test('standard checkout explains missing destination and renders only the author
   const paymentGroup = page.getByRole('group', { name: 'Payment Method (required)' })
   assert.equal(await paymentGroup.getByRole('button', { name: 'Cash on Delivery' }).getAttribute('aria-pressed'), 'true')
   assert.equal(await paymentGroup.getByRole('button', { name: 'Bank Transfer' }).count(), 0)
-  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).getAttribute('aria-required'), 'true')
+  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).count(), 0)
   await page.getByText('Enter your city and province to request a delivery quote.').waitFor()
   assert.equal(checkout.quotes?.length ?? 0, 0)
   await page.getByLabel('City', { exact: true }).fill('Lahore')
-  await page.getByLabel('Province / Region', { exact: true }).fill('Punjab')
-  await page.getByText('Ordering is temporarily unavailable. Your cart has been saved.', { exact: true }).waitFor()
+  await page.getByLabel('Province / Region', { exact: true }).selectOption('Punjab')
+  await page.getByText('Public ordering is currently paused. You can review your quote; your cart has been saved.', { exact: true }).waitFor()
   assert.deepEqual(checkout.quotePaths, ['/api/v1/public/checkout/quote'])
   assert.deepEqual(await financialRows(page, 'aside'), {
     Subtotal: 'Rs 2,900.00', Discount: 'Rs 100.00', Shipping: 'Rs 250.00', Total: 'Rs 3,050.00',
@@ -76,20 +104,18 @@ test('unavailable authoritative quote keeps amounts and confirmation blocked wit
     quotes++
     assert.deepEqual(route.request().postDataJSON().items, [{ variantId, quantity: 1 }])
     return route.fulfill({ status: 503, json: { error: {
-      code: 'CHECKOUT_UNAVAILABLE', message: 'Ordering is temporarily unavailable. Your cart has been saved.',
+      code: 'CHECKOUT_UNAVAILABLE', message: 'Public ordering is currently paused. You can review your quote; your cart has been saved.',
     } } })
   })
   await page.goto(`${origin}/checkout`)
   const before = (await storedCart(page)).state.items
-  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone', '00000000000'], ['Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) {
-    await page.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone Number', '00000000000'], ['Complete Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) {
+    await (label === 'Province / Region' ? page.getByLabel(label, { exact: true }).selectOption(value) : page.getByLabel(label, { exact: true }).fill(value))
   }
   await page.getByRole('alert').filter({ hasText: 'Checkout pricing is temporarily unavailable.' }).waitFor()
   assert.ok(quotes >= 1)
   assert.deepEqual(await financialRows(page, 'aside'), { Subtotal: '—', Discount: '—', Shipping: '—', Total: '—' })
-  const confirmation = page.getByRole('checkbox', { name: /I confirm the quoted total/ })
-  assert.equal(await confirmation.isDisabled(), true)
-  assert.equal(await confirmation.isChecked(), false)
+  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Place Order', exact: true }).isDisabled(), true)
   await page.locator('main form').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   assert.equal(orders.length, 0)
@@ -108,7 +134,7 @@ for (const notes of ['', '  Please call before delivery.  ']) {
     assert.equal(await field.evaluate(input => input.required), false)
     const issuedCount = checkout.issuedQuotes.length
     await field.fill(notes)
-    assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).isChecked(), true)
+    assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).count(), 0)
     assert.deepEqual(await financialRows(page, 'aside'), {
       Subtotal: 'Rs 2,900.00', Discount: 'Rs 100.00', Shipping: 'Rs 250.00', Total: 'Rs 3,050.00',
     })
@@ -170,10 +196,10 @@ test('returning to checkout from another tab keeps form, accepted quote and cart
   assert.equal(await page.getByLabel('Province / Region', { exact: true }).inputValue(), 'Punjab')
   assert.equal(await page.getByLabel('Full Name', { exact: true }).inputValue(), 'Fictional Customer')
   assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), 'customer@example.invalid')
-  assert.equal(await page.getByLabel('Phone', { exact: true }).inputValue(), '00000000000')
-  assert.equal(await page.getByLabel('Address', { exact: true }).inputValue(), 'Fictional Address')
+  assert.equal(await page.getByLabel('Phone Number', { exact: true }).inputValue(), '00000000000')
+  assert.equal(await page.getByLabel('Complete Address', { exact: true }).inputValue(), 'Fictional Address')
   assert.match(await page.getByRole('button', { name: 'Cash on Delivery' }).getAttribute('class'), /bg-burgundy/)
-  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).isChecked(), true)
+  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).count(), 0)
   assert.deepEqual(await financialRows(page, 'aside'), {
     Subtotal: 'Rs 5,800.00', Discount: 'Rs 0.00', Shipping: 'Rs 777.00', Total: 'Rs 6,577.00',
   })
@@ -187,7 +213,7 @@ test('returning to checkout from another tab keeps form, accepted quote and cart
     Date.now = () => clock() + 121000
     window.dispatchEvent(new Event('focus'))
   })
-  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"]')?.checked === false)
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Place Order')?.disabled === true)
   assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), true)
   assert.equal(orders.length, 0)
   } catch (error) {
@@ -212,7 +238,7 @@ test('coupon rejection replaces pending amounts with a clear unavailable state',
   await page.goto(`${origin}/checkout`)
   await page.getByLabel('Coupon code', { exact: true }).fill('INVALID')
   await page.getByLabel('City', { exact: true }).fill('Lahore')
-  await page.getByLabel('Province / Region', { exact: true }).fill('Punjab')
+  await page.getByLabel('Province / Region', { exact: true }).selectOption('Punjab')
   await page.getByRole('alert').filter({ hasText: 'This coupon cannot be applied' }).waitFor()
   await page.getByText('The checkout quote is unavailable. Check the error and retry.').waitFor()
   assert.deepEqual(await financialRows(page, 'aside'), { Subtotal: '—', Discount: '—', Shipping: '—', Total: '—' })
@@ -231,7 +257,7 @@ test('expired quote loses confirmation and cannot submit an order', { timeout: 9
     window.dispatchEvent(new Event('focus'))
   })
   await page.getByText('The previous quote expired. Waiting for a fresh quote.').waitFor()
-  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).isChecked(), false)
+  assert.equal(await page.getByRole('checkbox', { name: /I confirm the quoted total/ }).count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), true)
   assert.equal(orders.length, 0)
 })
@@ -244,13 +270,14 @@ test('catalog price change requires a new authoritative quote and confirmation',
   const firstFingerprint = checkout.issuedQuotes[0].quoteFingerprint
   catalog.priceOverrides[variantId] = { effectivePrice: 2800, price: 2800, salePrice: 2800, saleActive: true }
   const refreshed = page.waitForResponse(response => response.url().includes('/v2/public/catalog/variant-prices'))
+  const requoted = page.waitForResponse(response => response.url().includes('/checkout/quote'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await refreshed
-  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"][aria-required="true"]')?.checked === false)
-  await page.waitForFunction(() => document.querySelector('main form input[type="checkbox"][aria-required="true"]')?.disabled === false)
+  await requoted
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Place Order')?.disabled === false)
   assert.equal(checkout.quotes.length, 2)
   assert.notEqual(checkout.issuedQuotes[1].quoteFingerprint, firstFingerprint)
-  assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), false)
   assert.equal(orders.length, 0)
 })
 test('fractional standard quote is explicitly confirmed and retained in the mobile receipt', { timeout: 90000 }, async t=>{
@@ -259,13 +286,12 @@ test('fractional standard quote is explicitly confirmed and retained in the mobi
  const {page,orders}=await pageFixture(t,{legacy:saved,checkout,products:[{...productRow,price:3600.99,sale_price:3500.55}],variants:[{...variantRow,regular_price:3600.99,sale_price:3500.55}]})
  await page.setViewportSize({width:390,height:844});await page.goto(`${origin}/checkout`)
  await page.getByLabel('Coupon code',{exact:true}).fill('DISPLAY10');await fill(page,{accept:false})
- const checkbox=page.getByRole('checkbox',{name:/I confirm the quoted total of Rs\s+3,150\.49\./})
- assert.equal(await checkbox.isChecked(),false);assert.equal(await page.getByRole('button',{name:'Place Order',exact:true}).isDisabled(),true)
+ assert.equal(await page.getByRole('checkbox',{name:/I confirm the quoted total/}).count(),0);assert.equal(await page.getByRole('button',{name:'Place Order',exact:true}).isDisabled(),false)
  const expected={Subtotal:'Rs 3,500.55',Discount:'Rs 350.06',Shipping:'Rs 0.00',Total:'Rs 3,150.49'}
  assert.deepEqual(await financialRows(page,'aside'),expected)
  assert.match(await page.locator('aside').innerText(),/Catalog estimate: Rs\s+3,500\.55/)
  assert.equal(await page.locator('main form').evaluate(element=>element.scrollWidth<=element.clientWidth+1),true)
- await checkbox.check();await page.getByRole('button',{name:'Place Order',exact:true}).click()
+ await page.getByRole('button',{name:'Place Order',exact:true}).click()
  await page.getByRole('heading',{name:/thank you/i}).waitFor()
  assert.equal(orders.length,1)
  const issued=checkout.issuedQuotes.find(quote=>quote.idempotencyKey===orders[0].idempotencyKey)
@@ -290,7 +316,6 @@ test('standalone tester quote preserves fractional coupon and shipping amounts o
  const expected={Subtotal:'Rs 225.09',Discount:'Rs 22.51',Shipping:'Rs 47.91',Total:'Rs 250.49'}
  assert.deepEqual(await financialRows(page,'aside'),expected)
  assert.match(await page.locator('aside').innerText(),/Catalog estimate: Rs\s+225\.09/)
- await page.getByRole('checkbox',{name:/I confirm the quoted total of Rs\s+250\.49\./}).check()
  await page.getByRole('button',{name:'Place Order',exact:true}).click();await page.getByRole('heading',{name:/thank you/i}).waitFor()
  assert.equal(orders.length,1);assert.deepEqual(orders[0].items,[{variantId,quantity:1}])
  const receipt=await financialRows(page,'main');for(const [label,value] of Object.entries(expected))assert.equal(receipt[label],value)
@@ -398,8 +423,8 @@ test('rendered production availability fence disables submit without freezing an
   const checkout = { orderingEnabled: false }
   const { page, orders } = await pageFixture(t, { legacy: cart(), checkout })
   await page.goto(`${origin}/checkout`)
-  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone', '00000000000'], ['Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) await page.getByLabel(label, { exact: true }).fill(value)
-  await page.getByText('Ordering is temporarily unavailable. Your cart has been saved.', { exact: true }).waitFor()
+  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone Number', '00000000000'], ['Complete Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) await (label === 'Province / Region' ? page.getByLabel(label, { exact: true }).selectOption(value) : page.getByLabel(label, { exact: true }).fill(value))
+  await page.getByText('Public ordering is currently paused. You can review your quote; your cart has been saved.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), true)
   await page.locator('main form').evaluate((form) => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   await page.getByRole('alert').waitFor()
@@ -462,7 +487,7 @@ test('browser without Web Locks blocks a fresh checkout before token creation or
   await page.goto(`${origin}/checkout`)
   await page.getByRole('heading', { name: 'Order Summary', exact: true }).waitFor()
   const before = (await storedCart(page)).state.items
-  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone', '00000000000'], ['Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) await page.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, value] of [['Full Name', 'Fictional Customer'], ['Email', 'customer@example.invalid'], ['Phone Number', '00000000000'], ['Complete Address', 'Fictional Address'], ['City', 'Lahore'], ['Province / Region', 'Punjab']]) await (label === 'Province / Region' ? page.getByLabel(label, { exact: true }).selectOption(value) : page.getByLabel(label, { exact: true }).fill(value))
   await page.getByText('Checkout is unavailable in this browser. Your cart has been saved; no order was submitted.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Place Order' }).isDisabled(), true)
   await page.evaluate(() => {
@@ -517,18 +542,18 @@ test('browser without Web Locks preserves and retries an existing token, shows r
 test('stale quote refreshes amounts and requires a second customer confirmation without resubmitting', {timeout:90000}, async t=>{
  const checkout={mode:'quoteChanged'},fixture=await pageFixture(t,{legacy:cart(),checkout}),{page,orders}=fixture
  await page.goto(`${origin}/checkout`);await fill(page);await page.getByRole('button',{name:'Place Order'}).click()
- await page.getByText(/No order was created/).waitFor();await page.getByRole('checkbox',{name:/I confirm the quoted total of .*6,800/}).waitFor()
- assert.equal(orders.length,1);assert.equal(await page.getByRole('checkbox',{name:/I confirm the quoted total/}).isChecked(),false)
- assert.equal(await page.getByRole('button',{name:'Place Order'}).isDisabled(),true)
- await page.locator('main form').evaluate(form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+ await page.getByText(/No order was created/).waitFor();await page.waitForFunction(()=>document.querySelector('aside dl')?.textContent.includes('6,800'))
+ assert.equal(orders.length,1);assert.equal(await page.getByRole('checkbox',{name:/I confirm the quoted total/}).count(),0)
+ assert.equal(await page.getByRole('button',{name:'Place Order'}).isDisabled(),false)
+ // A refreshed total never submits automatically; a new deliberate click is required.
  assert.equal(orders.length,1)
- await page.getByRole('checkbox',{name:/I confirm the quoted total/}).check();await page.getByRole('button',{name:'Place Order'}).click()
+ await page.getByRole('button',{name:'Place Order'}).click()
  await page.getByRole('heading',{name:/thank you/i}).waitFor();assert.equal(orders.length,2)
  for(const order of orders){const issued=checkout.issuedQuotes.find(q=>q.idempotencyKey===order.idempotencyKey);assert.ok(issued);assert.equal(order.quoteFingerprint,issued.quoteFingerprint)}
  assert.notEqual(orders[0].quoteFingerprint,orders[1].quoteFingerprint);assert.notEqual(orders[0].idempotencyKey,orders[1].idempotencyKey)
 })
 test('material destination change cancels acceptance before another submission', {timeout:90000}, async t=>{
  const {page,orders}=await pageFixture(t,{legacy:cart(),checkout:{}});await page.goto(`${origin}/checkout`);await fill(page)
- await page.getByLabel('City',{exact:true}).fill('Karachi');await page.waitForFunction(()=>!document.querySelector('main form input[type="checkbox"]')?.checked)
+ await page.getByLabel('City',{exact:true}).fill('Karachi');await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Place Order')?.disabled===true)
  assert.equal(await page.getByRole('button',{name:'Place Order'}).isDisabled(),true);assert.equal(orders.length,0)
 })
