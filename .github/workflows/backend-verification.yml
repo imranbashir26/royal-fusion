@@ -67,8 +67,8 @@ jobs:
           const defaultFiles = new Set(selected)
           const remaining = available.filter(file => !defaultFiles.has(file))
           const browserFiles = remaining.filter(file => file.endsWith('Browser.test.mjs'))
-          if (available.length !== 76 || selected.length !== 24 || defaultFiles.size !== 24 ||
-              !selected.every(file => available.includes(file)) || remaining.length !== 52 || browserFiles.length !== 32) {
+          if (available.length !== 77 || selected.length !== 24 || defaultFiles.size !== 24 ||
+              !selected.every(file => available.includes(file)) || remaining.length !== 53 || browserFiles.length !== 33) {
             throw new Error('Frontend test inventory changed; review default selection and additional tests')
           }
           console.log(`Frontend inventory: ${selected.length} default, ${remaining.length} additional (${browserFiles.length} browser)`)
