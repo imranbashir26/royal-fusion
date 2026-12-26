@@ -12,6 +12,7 @@ import { SupabaseSessionRepository } from '../services/sessionRepository.js'
 import { createAuthV1Router } from '../routes/authV1.js'
 import { createCustomerAccountV1Router } from '../routes/customerAccountV1.js'
 import { createOrdersV1Router } from '../routes/ordersV1.js'
+import {checkoutExecutionPolicy} from '../services/checkoutExecutionPolicy.js'
 import { authErrorHandler, createAdminIdentity, requestContext } from '../middleware/authSecurity.js'
 
 test('trusted customer HTTP cookies, own profile, verification, checkout identity and signout', async t => {
@@ -35,7 +36,7 @@ test('trusted customer HTTP cookies, own profile, verification, checkout identit
   const app=express();app.use(express.json(),cookieParser(),requestContext)
   app.use('/api/v1/auth',createAuthV1Router(runtime))
   app.use('/api/v1/customer',createCustomerAccountV1Router(runtime))
-  app.use('/api/v1',createOrdersV1Router(runtime,{logger:{warn(){}}}))
+  app.use('/api/v1',createOrdersV1Router(runtime,{logger:{warn(){}},checkoutPolicy:checkoutExecutionPolicy({environment:'test',allowNonProductionOrders:true})}))
   app.get('/admin-fixture',createAdminIdentity(runtime),(_req,res)=>res.sendStatus(204))
   app.use(authErrorHandler(config))
   const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(()=>new Promise(r=>server.close(r)))

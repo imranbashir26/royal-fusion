@@ -7,6 +7,8 @@ import {getAuthCookieNames,getSessionCsrfToken} from '../auth/cookies.js'
 import {requestContext,authErrorHandler} from '../middleware/authSecurity.js'
 import {createOrdersV2Router} from '../routes/ordersV2.js'
 import {OrdersV1Service} from '../services/ordersV1Service.js'
+import {OrdersV2Service} from '../services/ordersV2Service.js'
+import {checkoutExecutionPolicy,checkoutPolicyFromEnvironment} from '../services/checkoutExecutionPolicy.js'
 import {AdminOrdersV1Service} from '../services/adminOrdersV1Service.js'
 import {CheckoutQuoteV2Service} from '../services/checkoutQuoteV2Service.js'
 import {fixtureV2,clientV2,quoteRequest,fixedLine,normalLine,requestV2,orderV2} from './support/checkoutV2Database.js'
@@ -85,4 +87,64 @@ test('actual API parser redacts malformed JSON on canonical and case/trailing-sl
    assert.doesNotMatch(JSON.stringify(body),/private-value|customer_secret|stack|SyntaxError/)
   }
  }finally{await api.stop()}
+})
+
+
+test('ordering switch V2 explicit immutable denial wins over test opt-ins and ambient-looking input',async()=>{
+ const denied=checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'false'})
+ const enabled=checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'true'})
+ const client={rpc(){throw Error('Unexpected mutation RPC')}}
+ const input=await requestV2(f.db,[normalLine(f.normal.variant)])
+ for(const environment of ['production','development','test']){
+  const service=new OrdersV2Service(client,{checkoutPolicy:denied,environment,allowNonProductionOrders:true})
+  assert.equal(service.policy,denied)
+  await assert.rejects(()=>service.create(input),{code:'CHECKOUT_UNAVAILABLE'})
+ }
+ assert.equal(new OrdersV2Service(client).policy.orderingEnabled,false)
+ assert.equal(new OrdersV2Service(client,{environment:'development'}).policy.orderingEnabled,false)
+ assert.equal(new OrdersV2Service(client,{environment:'production',allowNonProductionOrders:true}).policy.orderingEnabled,false)
+ assert.equal(new OrdersV2Service(client,{checkoutPolicy:enabled}).policy,enabled)
+ assert.equal(checkoutExecutionPolicy({environment:'unknown',orderingEnabled:true}).orderingEnabled,false)
+})
+
+test('ordering switch production V2 quotes and transactions retain security, stock and exact replay',async t=>{
+ const policies={on:checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'true'}),off:checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'false'})}
+ const seen=[],native=clientV2(f.db),client={...native,async rpc(name,args){
+  seen.push({name,args:structuredClone(args)})
+  if(name==='whatsapp_checkout_019'){
+   // Observe false-consent wrapper selection; delegate commerce to disposable SQL.
+   assert.equal(args.p_version,2);assert.equal(args.p_request.whatsappConsent,false)
+   const request={...args.p_request};delete request.whatsappConsent
+   return native.rpc('create_order_transaction_v2',{p_request:request,p_customer_id:args.p_customer_id})
+  }
+  return native.rpc(name,args)
+ }}
+ const runtime={config,repository:{client},sessionService:{restore:async()=>({record:{sessionClass:'administrator'},identity:{id:f.admin}})}}
+ const app=express();app.use(requestContext,cookieParser(),express.json())
+ for(const [mount,checkoutPolicy]of Object.entries(policies))app.use('/'+mount,createOrdersV2Router(runtime,{client,checkoutPolicy,logger:{warn(){}}}))
+ const owned=app.listen(0,'127.0.0.1');await new Promise(r=>owned.once('listening',r));t.after(()=>new Promise(r=>owned.close(r)))
+ const post=async(mount,path,body,options={})=>{
+  const headers={'Content-Type':'application/json',Origin:options.origin??origin}
+  if(options.actor){const token=getSessionCsrfToken('synthetic-handle',config);headers.Cookie=`${names.access}=admin; ${names.refresh}=refresh; ${names.session}=synthetic-handle; ${names.csrf}=${token}`}
+  const response=await fetch(`http://127.0.0.1:${owned.address().port}/${mount}${path}`,{method:'POST',headers,body:JSON.stringify(body)})
+  return {status:response.status,body:await response.json()}
+ }
+ const lines=[normalLine(f.normal.variant)],q=quoteRequest(lines)
+ for(const mount of ['on','off']){const r=await post(mount,'/checkout/quote',q);assert.equal(r.status,200);assert.equal(r.body.data.orderingEnabled,mount==='on')}
+ const request={...await requestV2(f.db,lines),whatsappConsent:false},frozen=JSON.stringify(request)
+ const count=seen.length;assert.equal((await post('off','/orders',request)).status,503);assert.equal(seen.length,count)
+ assert.equal((await post('on','/orders',request,{origin:'https://evil.example.invalid'})).status,403)
+ assert.equal((await post('on','/orders',request,{actor:true})).status,403)
+ assert.equal((await post('on','/orders',{...request,orderingEnabled:true})).status,400)
+ const created=await post('on','/orders',request);assert.equal(created.status,201)
+ const snapshot=JSON.stringify((await f.db.query('select id,stock_quantity from product_variants order by id')).rows)
+ const replay=await post('on','/orders',request);assert.equal(replay.status,200);assert.equal(replay.body.data.id,created.body.data.id)
+ assert.equal(JSON.stringify((await f.db.query('select id,stock_quantity from product_variants order by id')).rows),snapshot)
+ assert.equal((await post('off','/orders',request)).status,503);assert.equal(JSON.stringify(request),frozen)
+ assert(seen.some(call=>call.name==='whatsapp_checkout_019'&&call.args.p_request.whatsappConsent===false))
+ // A new, unauthoritative fingerprint cannot create an order even when globally enabled.
+ const before=(await f.db.query('select count(*)::int n from orders')).rows[0].n
+ const forged={...request,idempotencyKey:'d0000000-0000-4000-8000-000000000099',quoteFingerprint:'f'.repeat(64)}
+ assert.notEqual((await post('on','/orders',forged)).status,201)
+ assert.equal((await f.db.query('select count(*)::int n from orders')).rows[0].n,before)
 })

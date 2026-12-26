@@ -5,8 +5,8 @@ import {AUTH_ERROR_CODES} from '../auth/contracts.js'
 import {CheckoutApiError} from '../services/checkoutQuoteService.js'
 import {CheckoutQuoteV2Service} from '../services/checkoutQuoteV2Service.js'
 import {OrdersV2Service} from '../services/ordersV2Service.js'
-export function createOrdersV2Router(runtime,{client=runtime.repository.client,logger=console,quoteLimit=60,orderLimit=20,allowNonProductionOrders=false}={}){
- const router=Router(),quote=new CheckoutQuoteV2Service(client,{logger}),orders=new OrdersV2Service(client,{logger,environment:runtime.config.environment,allowNonProductionOrders})
+export function createOrdersV2Router(runtime,{client=runtime.repository.client,logger=console,quoteLimit=60,orderLimit=20,allowNonProductionOrders=false,checkoutPolicy}={}){
+ const router=Router(),quote=new CheckoutQuoteV2Service(client,{logger}),orders=new OrdersV2Service(client,{logger,environment:runtime.config.environment,allowNonProductionOrders,checkoutPolicy})
  const limiter=(limit,windowMs)=>rateLimit({limit,windowMs,standardHeaders:true,legacyHeaders:false,
   handler:(req,res)=>res.status(429).json({error:{code:'CHECKOUT_RATE_LIMITED',message:'Please wait before trying checkout again.',requestId:req.requestId}})})
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next()})

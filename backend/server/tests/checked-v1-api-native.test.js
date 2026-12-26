@@ -8,6 +8,7 @@ import {createAuthConfig} from '../auth/config.js'
 import {getAuthCookieNames,getSessionCsrfToken} from '../auth/cookies.js'
 import {authErrorHandler,requestContext} from '../middleware/authSecurity.js'
 import {createOrdersV1Router} from '../routes/ordersV1.js'
+import {checkoutExecutionPolicy} from '../services/checkoutExecutionPolicy.js'
 import { nativeFixture, connection } from './support/release005NativeFixture.js'
 import { apply005 } from './support/post014DefaultAclHardening.js'
 import { state014 } from './support/fulfillmentV2Database.js'
@@ -214,12 +215,16 @@ test('Checked V1 issued-token application adapters against native PG17; stop on 
     const jwt=`e30.${Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')}.sig`
     let sessionClass='customer'
     const runtime={config:{...config,environment:'test'},repository:{client},sessionService:{restore:async()=>({identity:{id:customerId},record:{sessionClass}})}}
-    const app=express();app.use(requestContext,express.json(),cookieParser());app.use('/api',createOrdersV1Router(runtime,{client,logger,orderLimit:20}));app.use(authErrorHandler(config))
+    const app=express();app.use(requestContext,express.json(),cookieParser())
+    app.use('/api',createOrdersV1Router(runtime,{client,logger,orderLimit:20,checkoutPolicy:checkoutExecutionPolicy({environment:'test',allowNonProductionOrders:true})}))
+    const pausedRuntime={...runtime,config:{...config,environment:'production',secureCookies:true,allowDevelopmentLoopback:false}}
+    app.use('/paused',createOrdersV1Router(pausedRuntime,{client,logger,checkoutPolicy:checkoutExecutionPolicy()}))
+    app.use(authErrorHandler(config))
     const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve))
-    const request=async(path,body,{actor=false,csrfValid=true,requestOrigin=origin}={})=>{
+    const request=async(path,body,{actor=false,csrfValid=true,requestOrigin=origin,paused=false}={})=>{
       const headers={'Content-Type':'application/json',Origin:requestOrigin}
       if(actor){headers.Cookie=`${names.access}=${jwt}; ${names.refresh}=fixture-refresh; ${names.session}=fixture-handle; ${names.csrf}=${csrf}`;if(csrfValid)headers['X-RF-CSRF']=csrf}
-      const response=await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`,{method:'POST',headers,body:JSON.stringify(body)})
+      const response=await fetch(`http://127.0.0.1:${server.address().port}/${paused?'paused':'api'}/${path}`,{method:'POST',headers,body:JSON.stringify(body)})
       return {status:response.status,body:await response.json()}
     }
     try{
@@ -240,10 +245,9 @@ test('Checked V1 issued-token application adapters against native PG17; stop on 
       assert.equal((await db.query('select state from checkout_v1_attempts where token=$1',['checkout:'+stale.idempotencyKey])).rows[0].state,'retired')
       const fresh=(await request('checkout/quote',quotedInput())).body.data;assert.notEqual(fresh.idempotencyKey,stale.idempotencyKey)
       assert.equal((await request('orders',orderInput(fresh))).status,201)
-      runtime.config.environment='production';runtime.config.secureCookies=true;const callCount=client.calls.length
-      assert.equal((await request('orders',orderInput(fresh))).status,503);assert.equal(client.calls.length,callCount)
-      const preview=await request('checkout/quote',quotedInput());assert.equal(preview.status,200);assert.equal(preview.body.data.orderingEnabled,false)
-      runtime.config.environment='test';runtime.config.secureCookies=false
+      const callCount=client.calls.length
+      assert.equal((await request('orders',orderInput(fresh),{paused:true})).status,503);assert.equal(client.calls.length,callCount)
+      const preview=await request('checkout/quote',quotedInput(),{paused:true});assert.equal(preview.status,200);assert.equal(preview.body.data.orderingEnabled,false)
       let limited=false
       for(let i=0;i<25;i++){const result=await request('orders',{...body,items:[]});if(result.status===429){assert.equal(result.body.error.code,'CHECKOUT_RATE_LIMITED');limited=true;break}assert.equal(result.status,400)}
       assert.equal(limited,true)

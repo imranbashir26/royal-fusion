@@ -5,11 +5,11 @@ import {packDefinitionSchema} from '../schemas/testerCatalog.js'
 import {fiveImageCollectionError,imageFieldsChanged} from '../utils/fiveImageCollection.js'
 import {scheduledWriteRequested,toSaleTimestamp} from '../schemas/saleSchedule.js'
 import {createSaleSchedulingPolicy} from './saleSchedulingPolicy.js'
-import {checkoutExecutionPolicy} from './checkoutExecutionPolicy.js'
+import {resolveCheckoutExecutionPolicy} from './checkoutExecutionPolicy.js'
 
 const tables = ['tester_pack_components','tester_pack_allowed_variants']
 export class TesterCatalogService {
-  constructor(client,logger=console,{requestId,saleScheduling=createSaleSchedulingPolicy(client)}={}) { this.client=client; this.logger=logger; this.requestId=requestId; this.saleScheduling=saleScheduling }
+  constructor(client,logger=console,{requestId,saleScheduling=createSaleSchedulingPolicy(client),checkoutPolicy}={}) { this.client=client; this.logger=logger; this.requestId=requestId; this.saleScheduling=saleScheduling; this.checkoutPolicy=resolveCheckoutExecutionPolicy(checkoutPolicy) }
   requireClient() { if(!this.client) throw new ProductApiError(503,'TESTER_SERVICE_UNAVAILABLE','Tester catalog is unavailable.'); return this.client }
   async read(table,filters,columns='*') {
     const large=filters.findIndex(([op,,v])=>op==='in' && v.length>100)
@@ -101,7 +101,7 @@ export class TesterCatalogService {
         fixedSalePrice:isPublic?pricing.salePrice:numberOrNull(d.fixed_sale_price),
         ...(!isPublic?{configuredSalePrice:numberOrNull(d.fixed_sale_price),fixedSaleStartsAt:toSaleTimestamp(d.fixed_sale_starts_at),fixedSaleEndsAt:toSaleTimestamp(d.fixed_sale_ends_at)}:{}),
         manualAvailable:d.manual_available,available,availablePackCount:count,stockAvailable,
-        orderingEnabled:checkoutExecutionPolicy().orderingEnabled,purchasable:false,
+        orderingEnabled:this.checkoutPolicy.orderingEnabled,purchasable:this.checkoutPolicy.orderingEnabled&&available,
         diagnostics:!isPublic?{structurallyComplete:d.mode==='fixed'?complete:eligible.length>0,hiddenOrInactiveCount:memberships.length-eligible.length}:undefined,
         components:d.mode==='fixed'?visible.map(m=>({...safeOption(options.get(m.tester_variant_id),isPublic),testerVariantId:m.tester_variant_id,quantityPerPack:m.quantity_per_pack,displayOrder:m.display_order})):[],
         allowedVariants:d.mode==='configurable'?visible.map(m=>({...safeOption(options.get(m.tester_variant_id),isPublic),testerVariantId:m.tester_variant_id,active:m.active,displayOrder:m.display_order})):[],

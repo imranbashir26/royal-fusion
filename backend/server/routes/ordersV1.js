@@ -5,9 +5,11 @@ import { AUTH_ERROR_CODES } from '../auth/contracts.js'
 import { parseCheckout, orderRequestSchema, quoteRequestSchema } from '../schemas/ordersV1.js'
 import { CheckoutApiError, CheckoutQuoteService, unavailable } from '../services/checkoutQuoteService.js'
 import { OrdersV1Service } from '../services/ordersV1Service.js'
+import { resolveCheckoutExecutionPolicy } from '../services/checkoutExecutionPolicy.js'
 
-export function createOrdersV1Router(runtime, { client = runtime.repository.client, logger = console, orderLimit = 20, quoteLimit = 60 } = {}) {
+export function createOrdersV1Router(runtime, { client = runtime.repository.client, logger = console, orderLimit = 20, quoteLimit = 60, checkoutPolicy } = {}) {
   const router = Router(), quote = new CheckoutQuoteService(client, { logger }), orders = new OrdersV1Service(client, { logger, quoteService: quote })
+  const policy = resolveCheckoutExecutionPolicy(checkoutPolicy)
   const limiter = (limit, windowMs) => rateLimit({ limit, windowMs, standardHeaders: true, legacyHeaders: false,
     handler: (req, res) => res.status(429).json({ error: { code: 'CHECKOUT_RATE_LIMITED', message: 'Please wait before trying checkout again.', requestId: req.requestId } }) })
   const secure = [createOriginGuard(runtime.config), createOptionalIdentity(runtime), (req, res, next) => {
@@ -20,15 +22,14 @@ export function createOrdersV1Router(runtime, { client = runtime.repository.clie
   }]
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   router.post('/orders', limiter(orderLimit, 15 * 60 * 1000), ...secure, route(async (req, res) => {
-    // Launch gate: relational fulfillment is not implemented. Never enable production purchasing implicitly.
-    if (runtime.config.environment === 'production') throw unavailable()
+    if (!policy.orderingEnabled) throw unavailable()
     const input = parseCheckout(orderRequestSchema, req.body)
     const data = await orders.create(input, req.auth?.identity.id ?? null, req.requestId)
     res.status(data.idempotent ? 200 : 201).json({ data, meta: { requestId: req.requestId } })
   }))
   router.post('/checkout/quote', limiter(quoteLimit, 60 * 1000), ...secure, route(async (req, res) => {
     const data = await quote.withRequestId(req.requestId).quote(parseCheckout(quoteRequestSchema, req.body), req.auth?.identity.id ?? null)
-    res.json({ data: { ...data, orderingEnabled: runtime.config.environment !== 'production' }, meta: { requestId: req.requestId } })
+    res.json({ data: { ...data, orderingEnabled: policy.orderingEnabled }, meta: { requestId: req.requestId } })
   }))
   router.use((error, req, res, next) => {
     if (Object.values(AUTH_ERROR_CODES).includes(error.code)) return next(error)

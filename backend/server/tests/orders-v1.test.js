@@ -9,6 +9,12 @@ import { authErrorHandler, requestContext } from '../middleware/authSecurity.js'
 import { createOrdersV1Router } from '../routes/ordersV1.js'
 import { publicRouter } from '../routes/public.js'
 import { OrdersV1Service } from '../services/ordersV1Service.js'
+import {checkoutExecutionPolicy,checkoutPolicyFromEnvironment,resolveCheckoutExecutionPolicy} from '../services/checkoutExecutionPolicy.js'
+import {spawnSync} from 'node:child_process'
+import {mkdtemp,rm} from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import { CheckoutQuoteService, checkoutCalendarDate } from '../services/checkoutQuoteService.js'
 import { LegacyQuoteOracle } from './support/v1QuoteOracle.js'
 import { parseCheckout, orderRequestSchema } from '../schemas/ordersV1.js'
@@ -269,14 +275,15 @@ test('new-order commerce rejection comes from RPC; diagnostics preserve public e
 })
 
 const origin = 'https://checkout.example.invalid'
-async function api(t, { production = false, orderLimit = 20 } = {}) {
+async function api(t, { production = false, orderLimit = 20, client = memoryClient(), injectPolicy = true, checkoutPolicy = checkoutExecutionPolicy({environment:production?'production':'test',allowNonProductionOrders:!production}) } = {}) {
   const config = createAuthConfig({ NODE_ENV: 'test', CLIENT_ORIGIN: origin, AUTH_CSRF_SECRET: 'checkout-test-secret-at-least-32-characters' })
-  const client = memoryClient(), app = express(), names = getAuthCookieNames(config)
+  const app = express()
   const runtime = { config: { ...config, environment: production ? 'production' : 'test', secureCookies: production }, repository: { client }, sessionService: {
     async restore(cookies) { return { identity: { id: customerId }, record: { sessionClass: cookies.accessToken === 'admin' ? 'administrator' : 'customer' } } },
   } }
+  const names = getAuthCookieNames(runtime.config)
   app.use(requestContext, express.json(), cookieParser())
-  app.use('/api/v1/public', createOrdersV1Router(runtime, { logger, orderLimit }))
+  app.use('/api/v1/public', createOrdersV1Router(runtime, { logger, orderLimit, ...(injectPolicy?{checkoutPolicy}:{}) }))
   app.use(authErrorHandler(config))
   const server = app.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve))
   t.after(() => new Promise((resolve) => server.close(resolve)))
@@ -320,8 +327,8 @@ test('HTTP rate limit and malformed body have safe envelopes', async (t) => {
   assert.equal((await server.request(input())).body.error.code, 'CHECKOUT_RATE_LIMITED')
 })
 test('production legacy order and coupon paths are fenced before JSON access', async (t) => {
-  const previous = process.env.NODE_ENV; process.env.NODE_ENV = 'production'
-  t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous })
+  const previous = process.env.NODE_ENV, previousOrdering = process.env.CHECKOUT_ORDERING_ENABLED; process.env.NODE_ENV = 'production'; process.env.CHECKOUT_ORDERING_ENABLED = 'true'
+  t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; if (previousOrdering === undefined) delete process.env.CHECKOUT_ORDERING_ENABLED; else process.env.CHECKOUT_ORDERING_ENABLED = previousOrdering })
   const app = express(); app.use(express.json()); app.use('/api/public', publicRouter)
   const server = app.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve))
   t.after(() => new Promise((resolve) => server.close(resolve)))
@@ -521,4 +528,74 @@ test('Release010 V1 projections allowlist SQL evidence and never perform a secon
  })
  assert.deepEqual(quote,originalQuote,'Receipt fixtures must not mutate issuance evidence')
  assert.equal(q.pricingOutcome.acceptedQuoteFingerprint,body.quoteFingerprint)
+})
+
+
+test('ordering switch parses exact server values, freezes policy and rejects invalid or forged policies',()=>{
+ for(const environment of ['production','development','test']){
+  for(const value of [undefined,'false','true']){
+   const policy=checkoutPolicyFromEnvironment({NODE_ENV:environment,...(value===undefined?{}:{CHECKOUT_ORDERING_ENABLED:value})})
+   assert.equal(policy.orderingEnabled,value==='true');assert(Object.isFrozen(policy))
+   assert.throws(()=>{policy.orderingEnabled=!policy.orderingEnabled},TypeError)
+   assert.equal(resolveCheckoutExecutionPolicy(policy,{environment:'test',allowNonProductionOrders:true}),policy)
+  }
+ }
+ assert.equal(resolveCheckoutExecutionPolicy().orderingEnabled,false)
+ assert.equal(checkoutPolicyFromEnvironment({VITE_CHECKOUT_ORDERING_ENABLED:'true',orderingEnabled:true}).orderingEnabled,false)
+ for(const value of ['',null,true,1,'TRUE','1',' true','false ',{orderingEnabled:true},'synthetic-do-not-print']){
+  assert.throws(()=>checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:value}),{name:'TypeError',message:'CHECKOUT_ORDERING_ENABLED must be true or false.'})
+ }
+ for(const policy of [null,true,{orderingEnabled:true},Object.freeze({orderingEnabled:true})])assert.throws(()=>resolveCheckoutExecutionPolicy(policy),{message:'Invalid checkout execution policy.'})
+})
+
+test('ordering switch invalid production startup exits before clients with a sanitized diagnostic',async t=>{
+ const directory=await mkdtemp(path.join(os.tmpdir(),'rf-ordering-startup-'))
+ assert.equal(path.dirname(directory),path.resolve(os.tmpdir()))
+ t.after(()=>rm(directory,{recursive:true,force:true}))
+ const sentinel='postgres://synthetic:ordering-password-must-not-leak@example.invalid/private'
+ const env=Object.fromEntries(['PATH','Path','SystemRoot','SYSTEMROOT','WINDIR','TEMP','TMP','USERPROFILE'].filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]]))
+ Object.assign(env,{NODE_ENV:'production',CLIENT_ORIGIN:'https://checkout.example.invalid',CUSTOMER_AUTH_PROVIDER:'supabase',ADMIN_AUTH_PROVIDER:'supabase',ENABLE_ADMIN_MFA:'true',ENABLE_GUEST_ORDER_LINKING:'false',AUTH_CSRF_SECRET:'synthetic-ordering-startup-secret-1234567890123456789',AUTH_CALLBACK_URL:'https://api.example.invalid/api/v1/auth/verify/callback',AUTH_SECURE_COOKIES:'true',AUTH_TRUST_PROXY:'true',AUTH_ALLOW_DEV_LOOPBACK:'false',SUPABASE_URL:'https://synthetic.example.invalid',SUPABASE_SECRET_KEY:'synthetic-server-secret-must-not-leak',CHECKOUT_ORDERING_ENABLED:sentinel,WHATSAPP_GATEWAY_ENABLED:'false',WHATSAPP_WORKER_ENABLED:'false',WHATSAPP_INTEGRATION_ENABLED:'false',ORDER_CONFIRMATION_WORKER_ENABLED:'false'})
+ const child=spawnSync(process.execPath,[fileURLToPath(new URL('../index.js',import.meta.url))],{cwd:directory,env,encoding:'utf8',windowsHide:true,timeout:20000})
+ assert.ifError(child.error);assert.notEqual(child.status,0)
+ const output=(child.stdout??'')+(child.stderr??'')
+ assert.match(output,/CHECKOUT_ORDERING_ENABLED must be true or false\./)
+ assert(!output.includes(sentinel));assert(!output.includes('ordering-password-must-not-leak'));assert(!output.includes(env.SUPABASE_SECRET_KEY))
+})
+
+test('ordering switch V1 production enabled preserves false consent, auth, replay and cached-quote denial',async t=>{
+ const enabled=checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'true'})
+ const disabled=checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'false'})
+ const on=await api(t,{production:true,checkoutPolicy:enabled})
+ const off=await api(t,{production:true,checkoutPolicy:disabled,client:on.client})
+ const original=on.client.rpc.bind(on.client),consents=[]
+ on.client.rpc=async(name,args)=>{
+  if(name!=='whatsapp_checkout_019')return original(name,args)
+  assert.equal(args.p_version,1);consents.push(args.p_request.whatsappConsent)
+  const b=args.p_request
+  return original('create_order_transaction_v1_checked',{p_idempotency_key:'checkout:'+b.idempotencyKey,p_items:b.items,p_contact:b.contact,p_shipping:b.shipping,p_payment_method:b.paymentMethod,p_coupon_code:b.couponCode||null,p_shipping_method_id:null,p_customer_id:args.p_customer_id,p_quote_fingerprint:b.quoteFingerprint??null})
+ }
+ const quoted=await on.issue(input({whatsappConsent:false})),frozen=JSON.stringify(quoted)
+ const cold=await off.issue(input({whatsappConsent:false}))
+ const before=on.client.calls.length
+ assert.equal((await off.request(cold)).status,503);assert.equal(on.client.calls.length,before)
+ for(const options of [{actor:'admin'},{actor:'customer',csrf:false},{requestOrigin:'https://evil.example.invalid'}])assert.equal((await on.request(quoted,options)).status,403)
+ const created=await on.request(quoted);assert.equal(created.status,201)
+ const id=created.body.data.id,state=JSON.stringify(on.client.db)
+ assert.equal((await off.request(quoted)).status,503);assert.equal(JSON.stringify(on.client.db),state)
+ const replay=await on.request(quoted);assert.equal(replay.status,200);assert.equal(replay.body.data.id,id)
+ assert.equal(JSON.stringify(on.client.db),state);assert.equal(JSON.stringify(quoted),frozen);assert.deepEqual(consents,[false,false])
+ const customer=await on.issue(input(),{actor:'customer'})
+ assert.equal((await on.request(customer,{actor:'customer'})).status,201)
+})
+
+test('ordering switch uninjected V1 denies in test and production; request fields cannot enable it',async t=>{
+ for(const production of [false,true]){
+  const server=await api(t,{production,injectPolicy:false}),body=await server.issue()
+  const before=server.client.calls.length
+  assert.equal((await server.request({...body,orderingEnabled:true,CHECKOUT_ORDERING_ENABLED:'true'})).status,503)
+  assert.equal(server.client.calls.length,before)
+ }
+ const enabled=await api(t,{production:true,checkoutPolicy:checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'true'})})
+ const body=await enabled.issue(),before=enabled.client.calls.length
+ assert.equal((await enabled.request({...body,orderingEnabled:true})).status,400);assert.equal(enabled.client.calls.length,before)
 })

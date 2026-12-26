@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto'
 import {cents,unavailable,publicPricingOutcome} from './checkoutQuoteService.js'
 import {CheckoutQuoteV2Service} from './checkoutQuoteV2Service.js'
-import {checkoutExecutionPolicy} from './checkoutExecutionPolicy.js'
+import {resolveCheckoutExecutionPolicy} from './checkoutExecutionPolicy.js'
 import {parseV2,orderV2Schema} from '../schemas/ordersV2.js'
 export class OrdersV2Service {
- constructor(client,{environment='production',allowNonProductionOrders=false,logger=console}={}){
-  this.client=client;this.policy=checkoutExecutionPolicy({environment,allowNonProductionOrders});this.logger=logger
+ constructor(client,{environment='production',allowNonProductionOrders=false,logger=console,checkoutPolicy}={}){
+  this.client=client;this.policy=resolveCheckoutExecutionPolicy(checkoutPolicy,{environment,allowNonProductionOrders});this.logger=logger
  }
  async create(raw,customerId=null,requestId=''){
   const input=parseV2(orderV2Schema,raw)

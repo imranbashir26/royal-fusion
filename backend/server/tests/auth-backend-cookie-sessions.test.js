@@ -32,6 +32,7 @@ import {
 } from '../middleware/authSecurity.js'
 import { createAuthV1Router } from '../routes/authV1.js'
 import { createOrdersV1Router } from '../routes/ordersV1.js'
+import {checkoutExecutionPolicy} from '../services/checkoutExecutionPolicy.js'
 import { createOrdersV2Router } from '../routes/ordersV2.js'
 import { AuthSessionError } from '../services/authSessionService.js'
 import { AdminAuthorizationService } from '../services/adminAuthorizationService.js'
@@ -794,7 +795,7 @@ test('checkout logging correlates V1/V2 quote and order success/RPC/transport fa
   } }
   const config = testConfig(), runtime = { config, repository: { client }, sessionService: { restore: async () => { throw Error('No synthetic auth cookies expected') } } }
   const app = express(); app.use(requestContext, createRedactedRequestLogger(logger), express.json(), cookieParser())
-  app.use('/api/v1/public', createOrdersV1Router(runtime, { client, logger }))
+  app.use('/api/v1/public', createOrdersV1Router(runtime, { client, logger, checkoutPolicy:checkoutExecutionPolicy({environment:'test',allowNonProductionOrders:true}) }))
   app.use('/api/v2/public', createOrdersV2Router(runtime, { client, logger, allowNonProductionOrders: true }))
   app.use(authErrorHandler(config), createRedactedErrorHandler(logger))
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve))

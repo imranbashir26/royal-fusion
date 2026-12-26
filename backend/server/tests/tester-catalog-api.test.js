@@ -8,6 +8,7 @@ import {getAuthCookieNames,getSessionCsrfToken} from '../auth/cookies.js'
 import {requestContext,authErrorHandler} from '../middleware/authSecurity.js'
 import {createTesterPacksV2Router} from '../routes/testerPacksV2.js'
 import {TesterCatalogService} from '../services/testerCatalogService.js'
+import {checkoutPolicyFromEnvironment} from '../services/checkoutExecutionPolicy.js'
 import {ProductAdminService} from '../services/productAdminService.js'
 import {AdminOrdersV1Service} from '../services/adminOrdersV1Service.js'
 import {toProductDto} from '../mappers/productAdminMapper.js'
@@ -264,4 +265,41 @@ test('configurable availability sums stocked active memberships and excludes man
  await a.update({testerAvailable:false})
  dto=await service.get(saved.product.id,true);assert.equal(dto.available,false);assert.deepEqual(dto.allowedVariants.map(v=>v.testerVariantId),[b.tester.variant_id])
  assert.deepEqual((await db.query('select to_jsonb(d) definition from public.tester_packs d where product_id=$1',[saved.product.id])).rows[0].definition,definition)
+})
+
+
+test('ordering switch pack projection shares policy on public and Admin mounts and keeps manual/stock gates independent',async t=>{
+ const tester=await testerFixture(db,admin,{stockQuantity:4}),product=productPatch();delete product.price
+ const saved=await savePack(db,admin,null,product,{mode:'fixed',fixedRegularPrice:500,components:[{testerVariantId:tester.tester.variant_id,quantityPerPack:1,displayOrder:0}]})
+ const policies={on:checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'true'}),off:checkoutPolicyFromEnvironment({NODE_ENV:'production',CHECKOUT_ORDERING_ENABLED:'false'})}
+ const runtime={config,repository:{client},sessionService:{restore:async()=>({record:{sessionClass:'administrator',mfaAssurance:'aal2'},identity:{id:admin,assuranceLevel:'aal2'}})},adminAuthorization:{resolve:async()=>({userId:admin,permissions:['*']})}}
+ const app=express();app.use(requestContext,cookieParser(),express.json())
+ for(const [mount,checkoutPolicy]of Object.entries(policies)){
+  app.use('/'+mount+'/public',createTesterPacksV2Router(runtime,{client,checkoutPolicy,publicOnly:true,logger:{error(){}}}))
+  app.use('/'+mount+'/admin',createTesterPacksV2Router(runtime,{client,checkoutPolicy,logger:{error(){}}}))
+ }
+ const owned=app.listen(0,'127.0.0.1');await new Promise(r=>owned.once('listening',r));t.after(()=>new Promise(r=>owned.close(r)))
+ const read=async(mount,audience)=>{
+  const headers={}
+  if(audience==='admin'){const token=getSessionCsrfToken('synthetic-handle',config);headers.Cookie=`${names.access}=${admin}; ${names.refresh}=refresh; ${names.session}=synthetic-handle; ${names.csrf}=${token}`}
+  const response=await fetch(`http://127.0.0.1:${owned.address().port}/${mount}/${audience}/${saved.product.id}`,{headers})
+  assert.equal(response.status,200);return (await response.json()).data
+ }
+ const definition=async()=>JSON.stringify((await db.query('select to_jsonb(d) definition from tester_packs d where product_id=$1',[saved.product.id])).rows[0].definition)
+ for(const manual of [false,true])for(const stock of [0,4]){
+  // Fixture-only data changes; catalogue reads themselves must never change them.
+  const current=await service.get(saved.product.id)
+  await savePack(db,admin,saved.product.id,{}, {manualAvailable:manual},current.catalogRevision,current.definitionRevision)
+  await db.query('update product_variants set stock_quantity=$1 where id=$2',[stock,tester.tester.variant_id])
+  const before=await definition()
+  for(const mount of ['off','on'])for(const audience of ['public','admin']){
+   const dto=await read(mount,audience)
+   assert.equal(dto.orderingEnabled,mount==='on');assert.equal(dto.manualAvailable,manual);assert.equal(dto.stockAvailable,stock>0)
+   assert.equal(dto.purchasable,mount==='on'&&manual&&stock>0)
+  }
+  assert.equal(await definition(),before)
+ }
+ const defaultService=new TesterCatalogService(client,{error(){}})
+ assert.equal((await defaultService.get(saved.product.id,true)).purchasable,false)
+ assert.equal(new TesterCatalogService(client,{error(){}},{checkoutPolicy:policies.on}).checkoutPolicy,policies.on)
 })

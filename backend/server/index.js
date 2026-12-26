@@ -28,6 +28,7 @@ import { createAdminFragranceRequestsRouter, createPublicFragranceRequestsRouter
 import { createAdminPhase3V1Router } from './routes/adminPhase3V1.js'
 import { createOrdersV1Router } from './routes/ordersV1.js'
 import { createOrdersV2Router } from './routes/ordersV2.js'
+import { checkoutPolicyFromEnvironment } from './services/checkoutExecutionPolicy.js'
 import { createAdminOrdersV1Router } from './routes/adminOrdersV1.js'
 import { createAdminReportsV1Router } from './routes/adminReportsV1.js'
 import { createAdminBlogsV1Router } from './routes/adminBlogsV1.js'
@@ -65,6 +66,10 @@ const app = express()
 const port = Number(process.env.PORT || 4177)
 
 const authConfig = validateRuntimeEnv()
+const checkoutPolicy = checkoutPolicyFromEnvironment({
+  NODE_ENV: authConfig.environment,
+  CHECKOUT_ORDERING_ENABLED: process.env.CHECKOUT_ORDERING_ENABLED,
+})
 const authRuntime = createAuthRuntime({ config: authConfig })
 const guestConfirmations = new GuestConfirmationService({client:authRuntime.repository.client,linkingEnabled:authConfig.guestOrderLinkingEnabled})
 const saleScheduling = createSaleSchedulingPolicy(authRuntime.repository.client, {enabled: saleSchedulingConfigured(process.env)})
@@ -128,8 +133,8 @@ app.use(cookieParser())
 app.use('/api/v1/auth', createAuthV1Router(authRuntime))
 app.use('/api/v1/customer', createCustomerAccountV1Router(authRuntime))
 app.use(sanitizeBody)
-app.use('/api/v2/admin/tester-packs', createTesterPacksV2Router(authRuntime, {saleScheduling}))
-app.use('/api/v2/public/tester-packs', createTesterPacksV2Router(authRuntime, { publicOnly: true }))
+app.use('/api/v2/admin/tester-packs', createTesterPacksV2Router(authRuntime, {saleScheduling,checkoutPolicy}))
+app.use('/api/v2/public/tester-packs', createTesterPacksV2Router(authRuntime, { publicOnly: true,checkoutPolicy }))
 app.use('/api/v2/public/catalog', createCatalogPricesV2Router(authRuntime))
 app.use('/api/v1/admin/products', createAdminProductsV1Router(authRuntime, {saleScheduling}))
 app.use('/api/v1/admin/categories', createAdminCategoriesV1Router(authRuntime))
@@ -142,8 +147,8 @@ app.use('/api/v1/public/fragrance-finder', createPublicFragranceFinderV1Router(a
 app.use('/api/v1/admin/reviews', createAdminReviewsV1Router(authRuntime))
 app.use('/api/v1/public/reviews', createPublicReviewsV1Router(authRuntime))
 app.use('/api/v1/admin/settings', createAdminSettingsV1Router(authRuntime))
-  app.use('/api/v1/public', createOrdersV1Router(authRuntime))
-app.use('/api/v2/public', createOrdersV2Router(authRuntime))
+  app.use('/api/v1/public', createOrdersV1Router(authRuntime,{checkoutPolicy}))
+app.use('/api/v2/public', createOrdersV2Router(authRuntime,{checkoutPolicy}))
   app.use('/api/v1/admin/orders', createAdminOrdersV1Router(authRuntime))
 app.use('/api/v1/admin/order-confirmations',createGuestConfirmationOperationsV1Router(authRuntime,guestConfirmations))
 app.use('/api/v1/admin/whatsapp', createWhatsAppAdminV1Router(authRuntime))
