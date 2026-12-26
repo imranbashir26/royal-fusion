@@ -38,8 +38,12 @@ import {stripTypeScriptTypes} from 'node:module'
 // old/new fingerprint evidence: docs/WHATSAPP_RELEASE019_REVIEW.md. Executable
 // consent freeze/hydration/legacy/malformed tests: frontend/tests/whatsappConsent.test.mjs.
 // This single checkpoint advances; all other 40 pins and mutation tests remain.
+// Ordering-control checkpoint 1d76ff2: the parent blob matches the prior .env.example
+// pin exactly. Its complete authorized diff adds only four explanatory comments and
+// CHECKOUT_ORDERING_ENABLED=false. Advance this one fixed LF hash; retain all 41
+// protected paths, the other 40 pins, canonicalization and mutation enforcement.
 const expectedLF={
-  "backend/.env.example": "C1AFC4055C4CB17033941378A0EA9EB7F32BD12FFE5FD41BEC5BBA8815D57198",
+  "backend/.env.example": "722C2CBBFE561FC9CDB77CBAB2A7FCE67B6BDF318D35763C649E847C549A384E",
   "backend/server/auth/config.js": "24378615C55D7FE64E2F8A0687C8E5C2F5DA4BB2A0C470E04F55091BC87DE1F2",
   "backend/server/auth/contracts.js": "1043A53E649E0A3066E924B73B253DE249162603F92061AD813AFEA967973606",
   "backend/server/auth/cookies.js": "40F9BBCDC7CBB197228002513C7190A1D52B43648511A9CA31268CD6BEF96C78",

@@ -32,12 +32,16 @@ const ownerSession=permissions=>({authenticated:true,csrfToken:'fixture-csrf',id
 test('actual Owner Admin controls, private QR, real fixture pagination, keyboard and responsive containment', {timeout:90000},async t=>{
   const {page}=await pageFixture(t,{admin:{session:ownerSession(['*'])}})
   let state='disconnected',enabled=false,revision=0;const actions=[]
+  let releasePageTwo
+  const pageTwoGate=new Promise(resolve=>{releasePageTwo=resolve})
+  t.after(()=>releasePageTwo())
   const messages=Array.from({length:25},(_,i)=>({id:`80000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`,order_id:null,kind:'test',state:i===0?'failed':i===1?'uncertain':'sent',attempt_count:1,revision:'1',created_at:'2026-12-19T00:00:00Z',sent_at:null,delivered_at:null,failure_code:i===0?'PRE_SEND_FAILURE':null,retry_eligible:i===0,next_attempt_at:'2026-01-01T00:00:00Z'}))
   await page.route('**/api/v1/admin/whatsapp/**',async route=>{
     const url=new URL(route.request().url())
     if(url.pathname.endsWith('/status'))return route.fulfill({json:{data:{state,number:state==='connected'?'12025550100':null,reconnects:0}}})
     if(url.pathname.endsWith('/history')){
       const pageNum=Number(url.searchParams.get('page')||1),counts={};for(const m of messages)counts[m.state]=(counts[m.state]||0)+1
+      if(pageNum===2)await pageTwoGate
       return route.fulfill({json:{data:{page:pageNum,pageSize:20,total:messages.length,counts,messages:messages.slice((pageNum-1)*20,pageNum*20),control:{enabled,revision:String(revision)}}}})
     }
     const body=route.request().postDataJSON();actions.push(body)
@@ -62,8 +66,27 @@ test('actual Owner Admin controls, private QR, real fixture pagination, keyboard
   await page.getByRole('button',{name:'Enable confirmations',exact:true}).click();await page.getByRole('button',{name:'Pause confirmations',exact:true}).waitFor()
   await page.getByRole('button',{name:'Pause confirmations',exact:true}).click();await page.getByRole('button',{name:'Enable confirmations',exact:true}).waitFor()
   await page.getByRole('button',{name:'Retry before-send failure'}).click();await page.getByRole('cell',{name:'pending',exact:true}).waitFor()
-  await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByText('Page 2 of 2',{exact:true}).waitFor();assert.equal(await page.locator('.wa-table tbody tr').count(),5)
+  const isSecondPage=url=>url.pathname.endsWith('/history')&&url.searchParams.get('page')==='2'
+  const secondRequest=page.waitForRequest(request=>isSecondPage(new URL(request.url())))
+  const secondResponse=page.waitForResponse(response=>isSecondPage(new URL(response.url())))
+  await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByText('Page 2 of 2',{exact:true}).waitFor()
+  try {
+    const request=await secondRequest
+    assert.equal(request.method(),'GET');assert.deepEqual([...new URL(request.url()).searchParams],[['page','2']])
+    // The requested-page label precedes the response. Hold it to reproduce the
+    // original race: these are still the first page's 20 rows, not page two.
+    assert.equal(await page.locator('.wa-table tbody tr').count(),20)
+  } finally { releasePageTwo() }
+  const response=await secondResponse;assert.equal(response.status(),200)
+  const {data:secondHistory}=await response.json()
+  assert.equal(secondHistory.page,2);assert.equal(secondHistory.pageSize,20);assert.equal(secondHistory.total,25)
+  assert.deepEqual(secondHistory.messages.map(message=>message.id),messages.slice(20).map(message=>message.id))
+  // Synchronize with rendered history, rather than the optimistic page label.
+  await page.waitForFunction(()=>document.querySelectorAll('.wa-table tbody tr').length===5)
+  assert.equal(await page.locator('.wa-table tbody tr').count(),5)
   await page.getByRole('button',{name:'Previous',exact:true}).click();await page.getByText('Page 1 of 2',{exact:true}).waitFor()
+  await page.waitForFunction(()=>document.querySelectorAll('.wa-table tbody tr').length===20)
+  assert.equal(await page.locator('.wa-table tbody tr').count(),20)
   state='connected';await page.getByRole('button',{name:'Refresh status'}).click();await page.getByText('Connected number: +12025550100',{exact:true}).waitFor()
   await page.getByRole('button',{name:'Queue fixed test to connected number'}).click();await page.getByText(/Test queued for the connected number/).waitFor()
   assert.equal(actions.filter(a=>a.action==='test').length,1);assert.equal(Object.hasOwn(actions.find(a=>a.action==='test'),'recipient'),false)
