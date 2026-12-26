@@ -58,7 +58,7 @@ export function CheckoutSuccessPage() {
     <div className="container-lux max-w-5xl px-4 py-8 md:py-12">
       <section aria-label="Order information" className="rounded-2xl border border-soft-border/80 bg-pure-white p-6 shadow-xs md:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-taupe">Order number</p>
-        <p className="mt-2 break-all font-serif text-2xl font-semibold text-royal-burgundy sm:text-3xl">{receipt.orderNumber}</p>
+        <p className="mt-2 break-all font-sans text-2xl font-semibold text-royal-burgundy sm:text-3xl">{receipt.orderNumber}</p>
         <dl className="mt-6 grid gap-5 border-t border-soft-border/70 pt-6 sm:grid-cols-3">
           <div><dt className="text-sm text-muted-taupe">Order status</dt><dd className="mt-1 font-semibold text-espresso">{receipt.status}</dd></div>
           <div><dt className="text-sm text-muted-taupe">Payment method</dt><dd className="mt-1 font-semibold text-espresso">{receipt.paymentMethod}</dd></div>
