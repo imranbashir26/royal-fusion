@@ -11,6 +11,8 @@ import { authRouter } from './routes/auth.js'
 import { createAuthV1Router } from './routes/authV1.js'
 import { createCustomerAccountV1Router } from './routes/customerAccountV1.js'
 import {GuestConfirmationService} from './services/guestConfirmationService.js'
+import {GuestOrderViewService} from './services/guestOrderViewService.js'
+import {createGuestOrderViewsV1Router} from './routes/guestOrderViewsV1.js'
 import {createGuestConfirmationOperationsV1Router} from './routes/guestConfirmationOperationsV1.js'
 import { createWhatsAppAdminV1Router } from './routes/whatsappAdminV1.js'
 import {claimBodyParser} from './routes/guestOrderClaimsV1.js'
@@ -72,6 +74,7 @@ const checkoutPolicy = checkoutPolicyFromEnvironment({
 })
 const authRuntime = createAuthRuntime({ config: authConfig })
 const guestConfirmations = new GuestConfirmationService({client:authRuntime.repository.client,linkingEnabled:authConfig.guestOrderLinkingEnabled})
+const guestViews = new GuestOrderViewService({client:authRuntime.repository.client})
 const saleScheduling = createSaleSchedulingPolicy(authRuntime.repository.client, {enabled: saleSchedulingConfigured(process.env)})
 if (authConfig.trustProxy) app.set('trust proxy', 1)
 
@@ -127,6 +130,7 @@ app.use((error,req,res,next)=>{
   next(error)
 })
 // Claim credentials belong only in this bounded JSON body, never parser error text.
+app.use('/api/v1/public/order-view',cookieParser(),createGuestOrderViewsV1Router(authRuntime,guestViews))
 app.use('/api/v1/customer/order-claims',...claimBodyParser())
 app.use(express.json({ limit: '1mb' }))
 app.use(cookieParser())
@@ -150,7 +154,7 @@ app.use('/api/v1/admin/settings', createAdminSettingsV1Router(authRuntime))
   app.use('/api/v1/public', createOrdersV1Router(authRuntime,{checkoutPolicy}))
 app.use('/api/v2/public', createOrdersV2Router(authRuntime,{checkoutPolicy}))
   app.use('/api/v1/admin/orders', createAdminOrdersV1Router(authRuntime))
-app.use('/api/v1/admin/order-confirmations',createGuestConfirmationOperationsV1Router(authRuntime,guestConfirmations))
+app.use('/api/v1/admin/order-confirmations',createGuestConfirmationOperationsV1Router(authRuntime,guestConfirmations,guestViews))
 app.use('/api/v1/admin/whatsapp', createWhatsAppAdminV1Router(authRuntime))
 app.use('/api/v1/admin/reports', createAdminReportsV1Router(authRuntime))
 app.use('/api/v1/admin/blogs', createAdminBlogsV1Router(authRuntime))
@@ -187,6 +191,7 @@ await maybeCreateFirstAdmin(authConfig)
 
 const server = app.listen(port, () => {
   guestConfirmations.start()
+  guestViews.worker.start()
   console.log(`Royal Fusion API running on http://127.0.0.1:${port}`)
 })
 
@@ -195,6 +200,7 @@ function shutdown() {
   if (shuttingDown) return
   shuttingDown = true
   guestConfirmations.stop()
+  guestViews.worker.stop()
   const deadline = setTimeout(() => {
     server.closeAllConnections()
     process.exit(1)

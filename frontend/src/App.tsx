@@ -1,3 +1,4 @@
+import {captureViewFragment} from './services/guestOrderViewClient'
 import { AnimatePresence } from 'framer-motion'
 import type { ElementType, ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useState } from 'react'
@@ -22,6 +23,7 @@ const BlogsPage = lazy(() => import('./pages/BlogsPage').then((module) => ({ def
 const CartPage = lazy(() => import('./pages/CartPage').then((module) => ({ default: module.CartPage })))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((module) => ({ default: module.CheckoutPage })))
 const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage').then((module) => ({ default: module.CheckoutSuccessPage })))
+const GuestOrderViewPage = lazy(() => import('./pages/GuestOrderViewPage').then(module => ({default:module.GuestOrderViewPage})))
 const CollectionsPage = lazy(() => import('./pages/CollectionsPage').then((module) => ({ default: module.CollectionsPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage').then((module) => ({ default: module.ContactPage })))
 const DiscoveryPacksPage = lazy(() => import('./pages/DiscoveryPacksPage').then((module) => ({ default: module.DiscoveryPacksPage })))
@@ -39,6 +41,8 @@ const ShippingPolicyPage = lazy(() => import('./pages/ShippingPolicyPage').then(
 const ReturnsRefundsPage = lazy(() => import('./pages/ReturnsRefundsPage').then((module) => ({ default: module.ReturnsRefundsPage })))
 
 function App({ blogIntegration }: { blogIntegration?: BlogIntegration } = {}) {
+  const location = useLocation()
+  if(location.pathname === '/orders/view'){captureViewFragment();return <Suspense fallback={<FullscreenLoader label="Opening private order page..." />}><GuestOrderViewPage /></Suspense>}
   return (
     <StorefrontProvider legacyBlogs={blogIntegration?.enabled !== true}>
       <AdminAuthProvider>

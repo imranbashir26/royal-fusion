@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../common/Button'
 import { CustomerOrderHistory } from './CustomerOrderHistory'
+import {GuestOrderLinkRequestForm} from './GuestOrderLinkRequestForm'
 import { useCustomerAuthStore, type CustomerProfileUpdate } from '../../store/customerAuthStore'
 import { cn } from '../../utils/cn'
 
@@ -204,6 +205,7 @@ export function AccountModal({ isOpen, onClose, initialTab = 'profile' }: Accoun
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
               {!currentCustomer && customerTab === 'orders' && <div className="mb-4 space-y-2 text-sm text-brownroyal/80">
+                <GuestOrderLinkRequestForm />
                 <p>Sign in to My Orders to view your order status and any saved courier name or tracking number. This is not live courier tracking.</p>
                 <p>Ordered as a guest? Create or sign in to a verified account using the original checkout email. Where guest claiming is available, use the private one-time code from your confirmation email to add the order. Codes expire seven days after order creation; matching email alone does not grant access.</p>
                 <Link to="/contact?topic=order-tracking" onClick={onClose} className="underline">Missing or expired code, or claiming unavailable? Contact order support.</Link>

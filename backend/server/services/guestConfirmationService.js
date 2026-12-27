@@ -4,7 +4,7 @@ import {ConfirmationError,confirmationConfig,jobSchema,validateJob,sealConfirmat
 
 const terminal=new Set(['accepted','expired','suppressed','abandoned','review'])
 const safeRpcCodes=new Set(['OUTBOX_STALE','OUTBOX_STALE_LEASE','OUTBOX_LEASE_BUSY','OUTBOX_RETRY_NOT_DUE','OUTBOX_RECOVERY_NOT_ALLOWED','OUTBOX_LEASE_ACTIVE','OUTBOX_UNAVAILABLE','OUTBOX_PERMISSION_DENIED'])
-const safeJob=j=>{const value=validateJob(j);return {id:value.id,orderId:value.orderId,state:value.state,revision:value.revision,
+const safeJob=(j,validate=validateJob)=>{const value=validate(j);return {id:value.id,orderId:value.orderId,state:value.state,revision:value.revision,
  attemptCount:value.attemptCount,expiresAt:value.expiresAt,firstAttemptAt:value.firstAttemptAt,nextAttemptAt:value.nextAttemptAt,
  providerMessageId:value.providerMessageId,purgedAt:value.purgedAt}}
 const orderColumns='id,customer_id,customer_email,order_number,total,currency,payment_method,payment_status,created_at,checkout_version'
@@ -17,15 +17,16 @@ async function providerJson(response){
   bytes=Buffer.concat(chunks);return JSON.parse(bytes.toString('utf8'))
  }catch{return null}finally{bytes?.fill(0);reader.releaseLock()}
 }
+const legacyProtocol=Object.freeze({version:17,rpcName:name=>'guest_confirmation_'+name+'_017',config:confirmationConfig,schema:jobSchema,validate:validateJob,seal:sealConfirmation,open:openConfirmation})
 export class GuestConfirmationService {
- #client;#config;#fetch;#clock;#logger;#permits=new Map();#running=false;#timer;#stopped=false;#recent=new Map();#last=null;#blocked=false
- constructor({client,environment=process.env,linkingEnabled=false,fetcher=fetch,clock=Date.now,logger=console}={}){
-  this.#client=client;this.#config=confirmationConfig(environment,linkingEnabled);this.#fetch=fetcher;this.#clock=clock;this.#logger=logger
+ #client;#config;#protocol;#fetch;#clock;#logger;#permits=new Map();#running=false;#timer;#stopped=false;#recent=new Map();#last=null;#blocked=false
+ constructor({client,environment=process.env,linkingEnabled=false,fetcher=fetch,clock=Date.now,logger=console,deliveryProtocol=legacyProtocol}={}){
+  this.#client=client;this.#protocol=deliveryProtocol;this.#config=deliveryProtocol.config(environment,linkingEnabled);this.#fetch=fetcher;this.#clock=clock;this.#logger=logger
  }
  get status(){return {dispatchEnabled:this.#config.dispatchEnabled&&!this.#blocked,workerEnabled:this.#config.workerEnabled,
   code:this.#blocked?'CONFIRMATION_REVIEW_REQUIRED':this.#config.code,running:this.#running,lastCycle:this.#last,
   scope:'This process only; not an authoritative database backlog count.',recentJobs:[...this.#recent.values()]}}
- #observe(job){const value=safeJob(job);this.#recent.delete(value.id);this.#recent.set(value.id,value);while(this.#recent.size>10)this.#recent.delete(this.#recent.keys().next().value)}
+ #observe(job){const value=safeJob(job,this.#protocol.validate);this.#recent.delete(value.id);this.#recent.set(value.id,value);while(this.#recent.size>10)this.#recent.delete(this.#recent.keys().next().value)}
  #report(error,requestId,id){const code=error instanceof ConfirmationError?error.code:'CONFIRMATION_UNAVAILABLE';
   this.#logger.warn?.({event:'guest_confirmation.processing_failed',requestId,code,...(id?{eventId:id}:{})})
   if(['CREDENTIAL_AUTHENTICATION_FAILED','ORDER_BINDING_INVALID','INVALID_RPC_RESPONSE'].includes(code))this.#blocked=true
@@ -34,7 +35,7 @@ export class GuestConfirmationService {
  async #rpc(name,args){
   if(!this.#client)throw new ConfirmationError()
   let r
-  try{const query=this.#client.rpc('guest_confirmation_'+name+'_017',args),controller=new AbortController();
+  try{const query=this.#client.rpc(this.#protocol.rpcName(name),args),controller=new AbortController();
    const timer=setTimeout(()=>controller.abort(),10000)
    try{r=await (typeof query.abortSignal==='function'?query.abortSignal(controller.signal):query)}finally{clearTimeout(timer)}
   }catch{throw new ConfirmationError('RPC_OUTCOME_UNCERTAIN')}
@@ -47,7 +48,7 @@ export class GuestConfirmationService {
   return r.data
  }
  #args(job,requestId){return {p_id:job.id,p_lease:job.leaseId,p_generation:job.leaseGeneration,p_request_id:requestId}}
- #bound(value,job,released=false){const parsed=validateJob(value)
+ #bound(value,job,released=false){const parsed=this.#protocol.validate(value)
   if(parsed.id!==job.id||parsed.orderId!==job.orderId||parsed.providerKey!==job.providerKey||Date.parse(parsed.expiresAt)!==Date.parse(job.expiresAt)
    ||BigInt(parsed.revision)<BigInt(job.revision)||parsed.attemptCount<job.attemptCount
    ||(job.firstAttemptAt&&parsed.firstAttemptAt!==job.firstAttemptAt)
@@ -57,14 +58,15 @@ export class GuestConfirmationService {
  }
  async #snapshot(job,attempt,requestId){
   const raw=await this.#rpc('snapshot',{...this.#args(job,requestId),p_attempt:attempt})
-  const parsed=z.object({...jobSchema.shape,purpose:z.enum(['recovery','dispatch']).optional(),material:z.unknown().optional()}).strict().safeParse(raw)
+  const parsed=z.object({...this.#protocol.schema.shape,purpose:z.enum(['recovery','dispatch']).optional(),material:z.unknown().optional()}).strict().safeParse(raw)
   if(!parsed.success)throw new ConfirmationError('INVALID_RPC_RESPONSE')
   const {purpose,material,...dto}=parsed.data,j=this.#bound(dto,job)
   if(terminal.has(j.state)||j.state==='intent'){if(purpose||material)throw new ConfirmationError('INVALID_RPC_RESPONSE');return {job:j}}
   if(purpose!==(attempt?'dispatch':'recovery')||!material||(attempt&&(j.state!=='sending'||j.attemptId!==attempt)))throw new ConfirmationError('INVALID_RPC_RESPONSE')
   return {job:j,material}
  }
- async #order(job){
+ async #order(job,requestId){
+  if(this.#protocol.loadOrder)return this.#protocol.loadOrder(this.#client,job,requestId)
   let r;try{r=await this.#client.from('orders').select(orderColumns).eq('id',job.orderId).maybeSingle()}catch{throw new ConfirmationError('ORDER_READ_UNAVAILABLE')}
   if(r?.error||!r?.data)throw new ConfirmationError('ORDER_READ_UNAVAILABLE');return r.data
  }
@@ -72,9 +74,9 @@ export class GuestConfirmationService {
  async #process(initial,requestId){
   let {job,material}=await this.#snapshot(initial,null,requestId)
   if(terminal.has(job.state))return
-  const order=await this.#order(job)
+  const order=await this.#order(job,requestId)
   if(job.state==='intent'){
-   const payload=sealConfirmation(this.#config,job,order)
+   const payload=this.#protocol.seal(this.#config,job,order)
    const value=await this.#rpc('prepare',{...this.#args(job,requestId),p_payload:payload})
    job=this.#bound(value,job)
    if(terminal.has(job.state))return
@@ -82,7 +84,7 @@ export class GuestConfirmationService {
   }
   if(terminal.has(job.state))return
   // Authenticate the saved bytes, original recipient and immutable request BEFORE registration.
-  let body=openConfirmation(this.#config,job,material,order)
+  let body=this.#protocol.open(this.#config,job,material,order)
   if(job.state==='prepared'){
    job=this.#bound(await this.#rpc('register',this.#args(job,requestId)),job)
    if(terminal.has(job.state))return
@@ -93,14 +95,14 @@ export class GuestConfirmationService {
   for(const [key,until] of this.#permits)if(until<=this.#clock())this.#permits.delete(key)
   if(this.#permits.size>=10000)throw new ConfirmationError('ATTEMPT_CAPACITY_REACHED')
   const attemptId=randomUUID(),raw=await this.#rpc('attempt',{...this.#args(job,requestId),p_attempt:attemptId})
-  const parsed=z.object({...jobSchema.shape,created:z.boolean().optional()}).strict().safeParse(raw)
+  const parsed=z.object({...this.#protocol.schema.shape,created:z.boolean().optional()}).strict().safeParse(raw)
   if(!parsed.success)throw new ConfirmationError('INVALID_RPC_RESPONSE')
   const {created,...dto}=parsed.data;job=this.#bound(dto,job)
   if(terminal.has(job.state))return
   if(created!==true||job.attemptId!==attemptId||job.state!=='sending')return
   const ready=await this.#snapshot(job,attemptId,requestId);job=ready.job
   if(terminal.has(job.state))return
-  const verified=openConfirmation(this.#config,job,ready.material,order)
+  const verified=this.#protocol.open(this.#config,job,ready.material,order)
   if(body!==verified)throw new ConfirmationError('CREDENTIAL_AUTHENTICATION_FAILED')
   body=verified
   const key=job.id+':'+attemptId,deadline=this.#deadline(job)
@@ -138,12 +140,13 @@ export class GuestConfirmationService {
   try{
    // Maintenance continues when an enabled worker is unable/unauthorized to send.
    const purge=await this.#rpc('purge',{p_limit:50,p_request_id:requestId})
-   if(!purge||purge.contractVersion!==17||!Array.isArray(purge.processed)||purge.processed.length>50)throw new ConfirmationError('INVALID_RPC_RESPONSE')
+   if(!purge||purge.contractVersion!==this.#protocol.version||!Array.isArray(purge.processed)||purge.processed.length>50)throw new ConfirmationError('INVALID_RPC_RESPONSE')
    for(const item of purge.processed)this.#observe(item)
    if(this.#config.dispatchEnabled&&!this.#blocked){
+    await this.#protocol.maintenance?.(this.#client,this.#config,requestId)
     const acquisition=randomUUID(),result=await this.#rpc('lease',{p_lease:acquisition,p_limit:10,p_request_id:requestId})
-    if(!result||result.contractVersion!==17||!Array.isArray(result.jobs)||result.jobs.length>10)throw new ConfirmationError('INVALID_RPC_RESPONSE')
-    const jobs=result.jobs.map(validateJob)
+    if(!result||result.contractVersion!==this.#protocol.version||!Array.isArray(result.jobs)||result.jobs.length>10)throw new ConfirmationError('INVALID_RPC_RESPONSE')
+    const jobs=result.jobs.map(this.#protocol.validate)
     if(new Set(jobs.map(j=>j.id)).size!==jobs.length||jobs.some(j=>j.leaseId!==acquisition||BigInt(j.leaseGeneration)<1n||!j.leaseUntil))throw new ConfirmationError('INVALID_RPC_RESPONSE')
     for(const job of jobs){
      this.#observe(job)
@@ -160,6 +163,6 @@ export class GuestConfirmationService {
  stop(){this.#stopped=true;clearInterval(this.#timer);this.#timer=undefined}
  async recover({id,revision,action,providerId=null},{actorId,requestId}){
   const value=await this.#rpc('recover',{p_id:id,p_actor:actorId,p_revision:revision,p_action:action,p_provider_id:providerId,p_request_id:requestId})
-  this.#observe(value);return safeJob(value)
+  this.#observe(value);return safeJob(value,this.#protocol.validate)
  }
 }

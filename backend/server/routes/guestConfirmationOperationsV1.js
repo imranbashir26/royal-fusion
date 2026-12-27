@@ -5,7 +5,7 @@ import {createAdminIdentity,createOriginGuard,requireAuthenticatedCsrf,requireRe
 import {AUTH_ERROR_CODES} from '../auth/contracts.js'
 import {ConfirmationError} from '../services/guestConfirmationCrypto.js'
 
-export function createGuestConfirmationOperationsV1Router(runtime,service){
+export function createGuestConfirmationOperationsV1Router(runtime,service,viewService){
  const router=Router()
  router.use((_req,res,next)=>{res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});next()})
  router.use(createAdminIdentity(runtime))
@@ -21,6 +21,13 @@ export function createGuestConfirmationOperationsV1Router(runtime,service){
    catch(error){const code=error instanceof ConfirmationError?error.code:'CONFIRMATION_UNAVAILABLE'
     res.status(code==='OUTBOX_PERMISSION_DENIED'?403:['OUTBOX_STALE','OUTBOX_STALE_LEASE','OUTBOX_LEASE_ACTIVE','OUTBOX_RECOVERY_NOT_ALLOWED'].includes(code)?409:503)
      .json({error:{code,message:'Recovery could not be completed. Reconcile the saved state before retrying.',requestId:req.requestId}})}
+  })
+ if(viewService)router.post('/view-access/revoke',createOriginGuard(runtime.config),requireAuthenticatedCsrf(runtime.config),requireRecentAuthentication(runtime.config),
+  rateLimit({windowMs:60000,limit:10,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{
+   const input=z.object({orderId:z.string().uuid()}).strict().safeParse(req.body)
+   if(!input.success||Object.keys(req.query).length)return res.status(400).json({error:{code:'VIEW_INVALID_REQUEST',message:'Please check your request.'}})
+   try{await viewService.revoke(input.data.orderId,req.administrator.userId,req.requestId);res.json({data:{revoked:true}})}
+   catch{res.status(503).json({error:{code:'VIEW_UNAVAILABLE',message:'Revocation could not be confirmed. Reconcile before retrying.'}})}
   })
  return router
 }

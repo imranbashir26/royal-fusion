@@ -16,9 +16,9 @@ test('native version attestation accepts matching PG17 patches and rejects wrong
   assert.throws(()=>assertOwnedPostgresVersion(server,binary))
 })
 test('required selection is exhaustive and unique; retirement and checked API are mandatory',()=>{
- assert.equal(verifySelection().length,78)
+ assert.equal(verifySelection().length,79)
  assert.equal(unitFiles.length,51)
- assert.equal(Object.values(nativeGroups).flat().length,25)
+ assert.equal(Object.values(nativeGroups).flat().length,26)
  assert.deepEqual(legacyAcceptanceFiles,['post014-default-acl-hardening.test.js','standard-availability-native.test.js','checked-v1-native.test.js','checked-v1-api-native.test.js','checkout-retirement-native.test.js','scheduled-sales-native.test.js','scheduled-sales-api-native.test.js'])
  assert(legacyAcceptanceFiles.every(file=>Object.values(nativeGroups).flat().includes(file)))
  assert.equal(Object.values(dedicatedGroups).flatMap(group=>group.files).length,2)
@@ -45,13 +45,13 @@ test('CI dedicated suites retain their owned runners and cannot pass without com
 })
 
 test('CI native assignments include all formerly missing migration and claim files without duplicates',()=>{
- for(const [name,file]of Object.entries({guest_claim016:'guest-claims016-native.test.js',guest_claim016_line_endings:'guest-claims016-line-endings-native.test.js',
+ for(const [name,file]of Object.entries({guest_view020:'guest-order-view020-native.test.js',guest_claim016:'guest-claims016-native.test.js',guest_claim016_line_endings:'guest-claims016-line-endings-native.test.js',
   confirmation017:'confirmation017-native.test.js',guest_claim_application:'guest-claim-application-native.test.js',media_v2:'product-media-migration.test.js'}))assert.deepEqual(nativeGroups[name],[file])
  for(const file of ['settings014-disposable.test.js','seo015-disposable.test.js','product-media-migration.test.js'])assert(!unitFiles.includes(file))
  assert.deepEqual(nativeGroups.checkout_retirement,['checkout-retirement-native.test.js'])
  assert.deepEqual(nativeGroups.scheduled_sale_native,['scheduled-sales-native.test.js'])
  assert.deepEqual(nativeGroups.scheduled_sale_api,['scheduled-sales-api-native.test.js'])
- assert.equal(new Set(verifySelection()).size,78)
+ assert.equal(new Set(verifySelection()).size,79)
 })
 
 test('CI code-only evidence preserves reviewed definitions and archived migration without private recovery inventories',async()=>{

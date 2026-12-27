@@ -1,6 +1,7 @@
 // Every backend test file appears exactly once. Native groups use fresh owned
 // clusters; unit includes the existing embedded PGlite SQL regressions.
 export const nativeGroups={
+ guest_view020:['guest-order-view020-native.test.js'],
  whatsapp019:['whatsapp019-native.test.js'],
  release008_security:['release008-security-validation-native.test.js'],
  security_chain:['release008-platform-guard.test.js'],
