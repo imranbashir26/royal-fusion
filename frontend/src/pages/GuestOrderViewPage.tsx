@@ -39,7 +39,7 @@ export function GuestOrderViewPage(){
       <p className="text-sm">This page shows saved order information, not live courier tracking.</p>
       <button className="underline" disabled={busy} onClick={()=>{setBusy(true);void guestOrderViewClient.detail().then(setOrder).catch(()=>{setOrder(null);setError('Access expired or was revoked. Request a fresh link or contact order support.')}).finally(()=>setBusy(false))}}>Refresh saved status</button>
     </section>}
-    <GuestOrderLinkRequestForm />
+    {!order&&<GuestOrderLinkRequestForm />}
     <p><Link className="underline" to="/contact?topic=order-tracking">Missing, expired or unavailable link? Contact order support.</Link></p>
     <p><Link className="underline" to="/">Return to Royal Fusion</Link></p>
   </main>
